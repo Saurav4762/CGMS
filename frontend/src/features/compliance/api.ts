@@ -1,8 +1,18 @@
 import { readJsonResponse, writeWithCsrf } from '../../shared/api'
 
+export type TaskStatus = 'Assigned' | 'InProgress' | 'AwaitingReview' | 'ChangesRequested' | 'Completed'
+export type Evidence = { id: string; fileName: string; note: string | null; submittedAt: string }
 export type Department = { id: string; name: string }
 export type Assignee = { id: string; displayName: string; email: string; departmentId: string }
-export type ComplianceTask = { id: string; ownerId: string; ownerName: string; dueDate: string; status: string }
+export type ComplianceTask = {
+  id: string
+  ownerId: string
+  ownerName: string
+  dueDate: string
+  status: TaskStatus
+  progressNote: string | null
+  evidence: Evidence[]
+}
 export type Obligation = {
   id: string
   departmentId: string

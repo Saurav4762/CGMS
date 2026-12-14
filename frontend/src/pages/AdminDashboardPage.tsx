@@ -8,10 +8,12 @@ import type { Account } from '../features/auth/api'
 import { AdminLayout } from '../widgets/AdminLayout'
 import type { AdminSection } from '../widgets/AdminLayout'
 
-type AdminDashboardProps = { account: Account; onSignedOut: () => void; onOpenCompliance?: () => void }
+type AdminDashboardProps = {
+  account: Account; onSignedOut: () => void; onOpenCompliance?: () => void; onOpenTasks?: () => void
+}
 type Editor = { mode: 'create-user' | 'create-department' } | { mode: 'assign' | 'department'; user: ManagedUser }
 
-export function AdminDashboardPage({ account, onSignedOut, onOpenCompliance }: AdminDashboardProps) {
+export function AdminDashboardPage({ account, onSignedOut, onOpenCompliance, onOpenTasks }: AdminDashboardProps) {
   const [directory, setDirectory] = useState<AdminDirectory | null>(null)
   const [loadError, setLoadError] = useState('')
   const [attempt, setAttempt] = useState(0)
@@ -95,7 +97,7 @@ export function AdminDashboardPage({ account, onSignedOut, onOpenCompliance }: A
   const showingDepartments = section === 'departments'
 
   return (
-    <AdminLayout name={account.displayName} onSignedOut={onSignedOut} onOpenCompliance={onOpenCompliance}
+    <AdminLayout name={account.displayName} onSignedOut={onSignedOut} onOpenCompliance={onOpenCompliance} onOpenTasks={onOpenTasks}
       section={section} onSectionChange={changeSection}>
       <header className="directory-heading">
         <div>

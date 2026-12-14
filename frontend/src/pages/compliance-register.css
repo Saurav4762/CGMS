@@ -132,6 +132,63 @@
   min-width: 300px;
 }
 
+.obligation-list-count.overdue {
+  background: #fff0dc;
+  color: #754515;
+}
+
+.task-metadata {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px 28px;
+}
+
+.owner-task-section {
+  padding: 16px 24px;
+  border-top: 1px solid #e2e9e2;
+  overflow-wrap: anywhere;
+}
+
+.owner-task-section h3 {
+  margin: 0;
+  font-size: 1.06rem;
+}
+
+.task-options {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.evidence-list {
+  display: grid;
+  gap: 10px;
+  margin: 10px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.evidence-list:empty { display: none; }
+
+.evidence-list li {
+  padding: 10px 12px;
+  border: 1px solid #d9e4db;
+  border-radius: 8px;
+  overflow-wrap: anywhere;
+}
+
+.evidence-list a { color: #204737; font-weight: 650; }
+.evidence-list time { display: block; margin-top: 4px; color: #4c6258; font-size: .8rem; }
+.evidence-list p { margin: 8px 0 0; white-space: pre-wrap; }
+.register-task-evidence summary { color: #2d644e; cursor: pointer; font-size: .875rem; font-weight: 650; }
+
+.field .evidence-input {
+  height: auto;
+  min-height: 42px;
+  padding: 8px;
+}
+
 @media (max-width: 1050px) {
   .compliance-register { grid-template-columns: minmax(0, 1fr); }
 }
@@ -139,7 +196,8 @@
 @media (max-width: 520px) {
   .obligation-summary,
   .obligation-task-heading,
-  .obligation-task-note { padding-inline: 16px; }
+  .obligation-task-note,
+  .owner-task-section { padding-inline: 16px; }
 
   .obligation-task-table th,
   .obligation-task-table td { padding-inline: 12px; }

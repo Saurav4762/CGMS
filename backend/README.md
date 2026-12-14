@@ -84,3 +84,30 @@ the obligation's department.
 | `POST /api/compliance/obligations/{obligationId}/tasks` | Assigns a task from `ownerId` and an ISO date-only `dueDate` such as `2027-01-15`. |
 
 Send the authenticated CSRF token with the POST requests.
+
+## Owner tasks and evidence
+
+Assign the Compliance Owner role in the task's department or organization-wide
+to give an assignee access to My Tasks. The owner can move an open task to
+In progress and save a progress note. Uploading evidence changes the task to
+Awaiting review. Compliance Managers can download submissions from the
+register for the departments they manage.
+
+| Request | Behavior |
+| --- | --- |
+| `GET /api/compliance/my-tasks` | Lists the owner's tasks in their granted departments, ordered by due date. |
+| `PUT /api/compliance/my-tasks/{taskId}/progress` | Saves a `note` or `null` and marks the task In progress. |
+| `POST /api/compliance/my-tasks/{taskId}/evidence` | Accepts multipart `file` and optional `note`. The file can be a PDF, PNG, JPEG, or UTF-8 text file up to 5 MB. |
+
+Send the authenticated CSRF token with writes. Uploaded files are stored with the
+submission in PostgreSQL and downloaded as attachments through authorized API
+routes.
+
+For an existing checkout with the earlier local migrations, generate the evidence
+migration if it is missing. The repository ignores generated migration files.
+
+```powershell
+dotnet ef migrations add AddComplianceTaskEvidence --project src/CGMS.Infrastructure --startup-project src/CGMS.API --output-dir Persistence/Migrations -- --environment Development
+```
+
+The Development API applies the migration at startup.

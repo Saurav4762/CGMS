@@ -4,6 +4,7 @@ import type { Account } from '../features/auth/api'
 import { AccountPage } from '../pages/AccountPage'
 import { AdminDashboardPage } from '../pages/AdminDashboardPage'
 import { ComplianceRegisterPage } from '../pages/ComplianceRegisterPage'
+import { MyTasksPage } from '../pages/MyTasksPage'
 import { SignInPage } from '../pages/SignInPage'
 import { AccessLayout } from '../widgets/AccessLayout'
 
@@ -13,7 +14,7 @@ type Session = { status: 'loading' | 'unavailable' | 'signed-out' }
 export function SessionRoutes() {
   const [session, setSession] = useState<Session>({ status: 'loading' })
   const [attempt, setAttempt] = useState(0)
-  const [workspace, setWorkspace] = useState<'admin' | 'compliance'>('admin')
+  const [workspace, setWorkspace] = useState<'admin' | 'compliance' | 'tasks'>('admin')
 
   useEffect(() => {
     const controller = new AbortController()
@@ -43,13 +44,21 @@ export function SessionRoutes() {
     }
     const isAdmin = account.roles.some((grant) => grant.role === 'SystemAdministrator' && grant.departmentId === null)
     const managesCompliance = account.roles.some((grant) => grant.role === 'ComplianceManager')
+    const ownsTasks = account.roles.some((grant) => grant.role === 'ComplianceOwner')
+    const openAdmin = isAdmin ? () => setWorkspace('admin') : undefined
+    const openRegister = managesCompliance ? () => setWorkspace('compliance') : undefined
+    const openTasks = ownsTasks ? () => setWorkspace('tasks') : undefined
+    if (ownsTasks && (workspace === 'tasks' || (!isAdmin && !managesCompliance))) {
+      return <MyTasksPage account={account} onSignedOut={onSignedOut}
+        onOpenAdmin={openAdmin} onOpenRegister={openRegister} />
+    }
     if (managesCompliance && (!isAdmin || workspace === 'compliance')) {
       return <ComplianceRegisterPage account={account} onSignedOut={onSignedOut}
-        onOpenAdmin={isAdmin ? () => setWorkspace('admin') : undefined} />
+        onOpenAdmin={openAdmin} onOpenTasks={openTasks} />
     }
     if (isAdmin) {
       return <AdminDashboardPage account={account} onSignedOut={onSignedOut}
-        onOpenCompliance={managesCompliance ? () => setWorkspace('compliance') : undefined} />
+        onOpenCompliance={openRegister} onOpenTasks={openTasks} />
     }
     return <AccessLayout><AccountPage account={account} onSignedOut={onSignedOut} /></AccessLayout>
   }

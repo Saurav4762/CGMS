@@ -11,6 +11,7 @@ public class CgmsDbContext(DbContextOptions<CgmsDbContext> options) : DbContext(
     public DbSet<UserRole> UserRoles => Set<UserRole>();
     public DbSet<ComplianceObligation> ComplianceObligations => Set<ComplianceObligation>();
     public DbSet<ComplianceTask> ComplianceTasks => Set<ComplianceTask>();
+    public DbSet<ComplianceEvidence> ComplianceEvidence => Set<ComplianceEvidence>();
     public DbSet<Grievance> Grievances => Set<Grievance>();
     public DbSet<GrievanceAssignment> GrievanceAssignments => Set<GrievanceAssignment>();
 
@@ -74,7 +75,8 @@ public class CgmsDbContext(DbContextOptions<CgmsDbContext> options) : DbContext(
 
         modelBuilder.Entity<ComplianceTask>(entity =>
         {
-            entity.Property(task => task.Status).HasConversion<string>().HasMaxLength(32);
+            entity.Property(task => task.Status).HasConversion<string>().HasMaxLength(32).IsConcurrencyToken();
+            entity.Property(task => task.ProgressNote).HasMaxLength(2000).IsConcurrencyToken();
             entity.HasIndex(task => new { task.OwnerId, task.DueDate });
             entity.HasOne<ComplianceObligation>()
                 .WithMany()
@@ -83,6 +85,17 @@ public class CgmsDbContext(DbContextOptions<CgmsDbContext> options) : DbContext(
             entity.HasOne<User>()
                 .WithMany()
                 .HasForeignKey(task => task.OwnerId)
+                .OnDelete(DeleteBehavior.Restrict);
+        });
+
+        modelBuilder.Entity<ComplianceEvidence>(entity =>
+        {
+            entity.Property(evidence => evidence.FileName).HasMaxLength(240);
+            entity.Property(evidence => evidence.Note).HasMaxLength(2000);
+            entity.HasIndex(evidence => new { evidence.TaskId, evidence.SubmittedAt });
+            entity.HasOne<ComplianceTask>().WithMany().HasForeignKey(evidence => evidence.TaskId)
+                .OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne<User>().WithMany().HasForeignKey(evidence => evidence.SubmittedById)
                 .OnDelete(DeleteBehavior.Restrict);
         });
 

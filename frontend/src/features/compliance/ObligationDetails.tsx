@@ -1,6 +1,7 @@
+import { Fragment } from 'react'
 import type { Obligation } from './api'
-
-const dateFormat = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeZone: 'UTC' })
+import { EvidenceList } from './EvidenceList'
+import { formatDueDate, taskStatusLabels } from './taskPresentation'
 
 type ObligationDetailsProps = {
   obligation: Obligation
@@ -31,11 +32,25 @@ export function ObligationDetails({ obligation, canAssign, onAssign }: Obligatio
             <thead><tr><th scope="col">Assignee</th><th scope="col">Due date</th><th scope="col">Status</th></tr></thead>
             <tbody>
               {obligation.tasks.map((task) => (
-                <tr key={task.id}>
-                  <th scope="row">{task.ownerName}</th>
-                  <td><time dateTime={task.dueDate}>{dateFormat.format(new Date(`${task.dueDate}T00:00:00Z`))}</time></td>
-                  <td><span className="user-status active">{task.status.replace(/([a-z])([A-Z])/g, '$1 $2')}</span></td>
-                </tr>
+                <Fragment key={task.id}>
+                  <tr>
+                    <th scope="row">{task.ownerName}</th>
+                    <td><time dateTime={task.dueDate}>{formatDueDate(task.dueDate)}</time></td>
+                    <td><span className="user-status active">{taskStatusLabels[task.status]}</span></td>
+                  </tr>
+                  {(task.progressNote || task.evidence.length > 0) && (
+                    <tr>
+                      <td className="register-task-evidence" colSpan={3}>
+                        <details>
+                          <summary>Progress and evidence for {task.ownerName}</summary>
+                          {task.progressNote && <p className="obligation-description">{task.progressNote}</p>}
+                          <EvidenceList files={task.evidence} downloadUrl={(id) =>
+                            `/api/compliance/obligations/${obligation.id}/tasks/${task.id}/evidence/${id}`} />
+                        </details>
+                      </td>
+                    </tr>
+                  )}
+                </Fragment>
               ))}
             </tbody>
           </table>
