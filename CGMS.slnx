@@ -1,0 +1,8 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/CGMS.API/CGMS.API.csproj" />
+    <Project Path="src/CGMS.Application/CGMS.Application.csproj" />
+    <Project Path="src/CGMS.Domain/CGMS.Domain.csproj" />
+    <Project Path="src/CGMS.Infrastructure/CGMS.Infrastructure.csproj" />
+  </Folder>
+</Solution>
