@@ -1,0 +1,22 @@
+export async function writeWithCsrf(path: string, body?: object, method: 'POST' | 'PUT' = 'POST') {
+  const csrfResponse = await fetch('/api/auth/csrf', { cache: 'no-store' })
+  if (!csrfResponse.ok) throw new Error('Couldn’t start a request to CGMS.')
+  const { token } = await csrfResponse.json() as { token: string }
+  const headers = new Headers({ 'X-CSRF-TOKEN': token })
+  if (body) headers.set('Content-Type', 'application/json')
+
+  return fetch(path, {
+    method,
+    headers,
+    body: body ? JSON.stringify(body) : undefined,
+  })
+}
+
+export async function readJsonResponse<T>(response: Response, accessDenied: string): Promise<T> {
+  if (response.ok) return response.json() as Promise<T>
+  if (response.status === 401) throw new Error('Your session has expired. Sign out and sign in again.')
+  if (response.status === 403) throw new Error(accessDenied)
+
+  const problem = await response.json().catch(() => null) as { error?: string } | null
+  throw new Error(problem?.error ?? 'The CGMS API couldn’t complete the request. Try again.')
+}

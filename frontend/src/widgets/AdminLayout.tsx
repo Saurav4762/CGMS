@@ -1,0 +1,30 @@
+import type { ReactNode } from 'react'
+import { WorkspaceLayout } from './WorkspaceLayout'
+
+export type AdminSection = 'users' | 'departments'
+
+type AdminLayoutProps = {
+  children: ReactNode
+  name: string
+  onSignedOut: () => void
+  onOpenCompliance?: () => void
+  section: AdminSection
+  onSectionChange: (section: AdminSection) => void
+}
+
+export function AdminLayout({ children, name, onSignedOut, onOpenCompliance, section, onSectionChange }: AdminLayoutProps) {
+  return (
+    <WorkspaceLayout name={name} role="System Administrator" onSignedOut={onSignedOut}
+      navigation={(
+        <>
+          <button className="admin-nav-link" type="button" aria-current={section === 'users' ? 'page' : undefined}
+            onClick={() => onSectionChange('users')}>User management</button>
+          <button className="admin-nav-link" type="button" aria-current={section === 'departments' ? 'page' : undefined}
+            onClick={() => onSectionChange('departments')}>Departments</button>
+          {onOpenCompliance && <button className="admin-nav-link" type="button" onClick={onOpenCompliance}>Obligation register</button>}
+        </>
+      )}>
+      {children}
+    </WorkspaceLayout>
+  )
+}
