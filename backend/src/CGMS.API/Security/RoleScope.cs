@@ -1,15 +1,14 @@
 using System.Security.Claims;
-using CGMS.API.Security;
 using CGMS.Domain.Entities;
 
-namespace CGMS.API.Compliance;
+namespace CGMS.API.Security;
 
-internal sealed record ComplianceScope(Guid UserId, bool OrganizationWide, Guid[] DepartmentIds)
+internal sealed record RoleScope(Guid UserId, bool OrganizationWide, Guid[] DepartmentIds)
 {
     public bool Includes(Guid departmentId) => OrganizationWide || DepartmentIds.Contains(departmentId);
 }
 
-internal static class ComplianceScopeFilter
+internal static class RoleScopeFilter
 {
     public static async ValueTask<object?> InvokeAsync(EndpointFilterInvocationContext context, EndpointFilterDelegate next,
         string role)
@@ -28,7 +27,7 @@ internal static class ComplianceScopeFilter
             return TypedResults.Forbid();
         }
 
-        var scope = new ComplianceScope(
+        var scope = new RoleScope(
             userId,
             roleGrants.Any(grant => grant.DepartmentId is null),
             roleGrants.Where(grant => grant.DepartmentId.HasValue)

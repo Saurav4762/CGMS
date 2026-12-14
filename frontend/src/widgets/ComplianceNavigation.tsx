@@ -4,10 +4,11 @@ type ComplianceNavigationProps = {
   onOpenRegister: () => void
   onOpenReviewQueue: () => void
   onOpenTasks?: () => void
+  onOpenGrievances?: () => void
 }
 
 export function ComplianceNavigation({
-  current, onOpenAdmin, onOpenRegister, onOpenReviewQueue, onOpenTasks,
+  current, onOpenAdmin, onOpenRegister, onOpenReviewQueue, onOpenTasks, onOpenGrievances,
 }: ComplianceNavigationProps) {
   return (
     <>
@@ -17,6 +18,7 @@ export function ComplianceNavigation({
       <button className="admin-nav-link" type="button" aria-current={current === 'review' ? 'page' : undefined}
         onClick={onOpenReviewQueue}>Review queue</button>
       {onOpenTasks && <button className="admin-nav-link" type="button" onClick={onOpenTasks}>My Tasks</button>}
+      {onOpenGrievances && <button className="admin-nav-link" type="button" onClick={onOpenGrievances}>My grievances</button>}
     </>
   )
 }

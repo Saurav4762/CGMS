@@ -1,4 +1,5 @@
 using System.Text.Json.Serialization;
+using CGMS.API.Security;
 using CGMS.Domain.Entities;
 using CGMS.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
@@ -18,7 +19,7 @@ internal static class ReviewQueueEndpoints
         writes.MapPost("/review-queue/{taskId:guid}/decision", RecordDecisionAsync);
     }
 
-    private static IQueryable<ComplianceTask> InScopeTasks(CgmsDbContext database, ComplianceScope scope) =>
+    private static IQueryable<ComplianceTask> InScopeTasks(CgmsDbContext database, RoleScope scope) =>
         from task in database.ComplianceTasks
         join obligation in ComplianceEndpoints.InScopeObligations(database, scope) on task.ObligationId equals obligation.Id
         select task;
@@ -26,7 +27,7 @@ internal static class ReviewQueueEndpoints
     private static async Task<IResult> GetQueueAsync(HttpContext context, CgmsDbContext database,
         CancellationToken cancellationToken)
     {
-        var scope = context.Features.Get<ComplianceScope>()!;
+        var scope = context.Features.Get<RoleScope>()!;
         var queue = from task in InScopeTasks(database, scope).AsNoTracking()
                     where task.Status == ComplianceTaskStatus.AwaitingReview
                     join owner in database.Users on task.OwnerId equals owner.Id
@@ -44,7 +45,7 @@ internal static class ReviewQueueEndpoints
     private static async Task<IResult> RecordDecisionAsync(Guid taskId, ReviewRequest request, HttpContext context,
         CgmsDbContext database, CancellationToken cancellationToken)
     {
-        var scope = context.Features.Get<ComplianceScope>()!;
+        var scope = context.Features.Get<RoleScope>()!;
         var task = await InScopeTasks(database, scope).AsTracking()
             .SingleOrDefaultAsync(item => item.Id == taskId, cancellationToken);
         if (task is null)

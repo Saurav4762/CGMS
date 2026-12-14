@@ -1,0 +1,172 @@
+.grievances-layout {
+  display: grid;
+  grid-template-columns: minmax(0, .76fr) minmax(0, 1.24fr);
+  align-items: start;
+  gap: 24px;
+}
+
+.grievance-list-tools {
+  align-items: flex-start;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.grievance-list-tools .directory-search {
+  width: 100%;
+}
+
+.case-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.case-list li {
+  border-top: 1px solid #e2e9e2;
+}
+
+.case-list li:last-child .case-list-item {
+  border-radius: 0 0 13px 13px;
+}
+
+.case-list-item {
+  display: grid;
+  width: 100%;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 5px 12px;
+  padding: 15px 18px;
+  border: 0;
+  border-left: 3px solid transparent;
+  background: #fff;
+  color: #172b25;
+  text-align: left;
+  cursor: pointer;
+}
+
+.case-list-item:hover,
+.case-list-item[aria-pressed='true'] {
+  background: #edf4ed;
+}
+
+.case-list-item[aria-pressed='true'] {
+  border-left-color: #2f6e55;
+}
+
+.case-list-item:focus-visible {
+  outline-offset: -3px;
+}
+
+.case-list-title {
+  overflow-wrap: anywhere;
+  font-weight: 650;
+}
+
+.case-list-meta {
+  grid-row: 2;
+  overflow-wrap: anywhere;
+  color: #4c6258;
+  font-size: .8rem;
+}
+
+.case-list-item .user-status {
+  grid-row: 1 / span 2;
+  grid-column: 2;
+}
+
+.grievance-detail-section {
+  padding: 22px 24px;
+  overflow-wrap: anywhere;
+}
+
+.grievance-detail-section + .grievance-detail-section {
+  border-top: 1px solid #e2e9e2;
+}
+
+.grievance-detail h2,
+.grievance-detail h3,
+.grievance-form-card h2 {
+  margin: 0;
+}
+
+.case-reference-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 12px;
+}
+
+.case-reference {
+  font-family: Consolas, 'Courier New', monospace;
+  font-size: .88rem;
+  color: #315647;
+}
+
+.case-metadata {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px 24px;
+  margin: 18px 0 0;
+}
+
+.case-metadata dt {
+  color: #4c6258;
+  font-size: .85rem;
+  font-weight: 650;
+}
+
+.case-metadata dd {
+  margin: 4px 0 0;
+}
+
+.case-description {
+  margin: 10px 0 0;
+  line-height: 1.55;
+  white-space: pre-wrap;
+}
+
+.grievance-form-card {
+  max-width: 760px;
+  padding: 26px;
+}
+
+.grievance-form-card form {
+  display: grid;
+  gap: 16px;
+  margin-top: 22px;
+}
+
+.grievance-form-fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.grievance-form-card select,
+.grievance-form-card textarea {
+  width: 100%;
+  padding: 10px 14px;
+  border: 1px solid #aebeb5;
+  border-radius: 8px;
+  color: #172b25;
+  background: #fff;
+  font: inherit;
+}
+
+.grievance-form-card select { min-height: 52px; }
+.grievance-form-card textarea { resize: vertical; }
+.grievance-form-card select:focus-visible,
+.grievance-form-card textarea:focus-visible { outline: 2px solid #2f6e55; outline-offset: 3px; }
+.grievance-form-card .notice { margin: 0; }
+
+@media (max-width: 1050px) {
+  .grievances-layout { grid-template-columns: minmax(0, 1fr); }
+}
+
+@media (max-width: 600px) {
+  .grievance-form-fields { grid-template-columns: minmax(0, 1fr); }
+  .grievance-detail-section,
+  .grievance-form-card { padding-inline: 16px; }
+}

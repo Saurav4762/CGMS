@@ -1,5 +1,6 @@
 using System.Threading.RateLimiting;
 using CGMS.API.Compliance;
+using CGMS.API.Grievances;
 using CGMS.API.Security;
 using CGMS.Domain.Entities;
 using CGMS.Infrastructure.Persistence;
@@ -90,5 +91,6 @@ app.MapAccountEndpoints();
 app.MapAdminEndpoints();
 app.MapComplianceEndpoints();
 app.MapMyComplianceTasks();
+app.MapFilerGrievances();
 
 app.Run();

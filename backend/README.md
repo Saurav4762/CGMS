@@ -133,3 +133,17 @@ tables in the new migration.
 ```powershell
 dotnet ef migrations add AddComplianceReviews --project src/CGMS.Infrastructure --startup-project src/CGMS.API --output-dir Persistence/Migrations -- --environment Development
 ```
+
+## Grievance filing and tracking
+
+Filer accounts can submit grievances and view the public status of the cases
+they filed. Organization-wide filers can leave the department unassigned.
+Department-scoped filers select a department from their role grants when
+submitting. Case tracking uses filer ownership so a case stays visible after
+staff reroute it.
+
+| Request | Behavior |
+| --- | --- |
+| `GET /api/grievances` | Lists the current filer's case references and statuses, plus eligible departments. |
+| `GET /api/grievances/{reference}` | Returns the filer's submitted details and public status for that case. |
+| `POST /api/grievances` | Accepts `submissionId` (UUID), `subject`, `description`, and optional `category` and `departmentId`. Send the CSRF token. The API returns a generated case reference. Retry with the same submission ID to recover the original receipt. |

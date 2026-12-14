@@ -13,7 +13,7 @@ internal static class ComplianceEndpoints
     public static void MapComplianceEndpoints(this WebApplication app)
     {
         var compliance = app.MapGroup("/api/compliance").RequireAuthorization();
-        compliance.AddEndpointFilter((context, next) => ComplianceScopeFilter.InvokeAsync(context, next, RoleNames.ComplianceManager));
+        compliance.AddEndpointFilter((context, next) => RoleScopeFilter.InvokeAsync(context, next, RoleNames.ComplianceManager));
         compliance.MapGet("/register", GetRegisterAsync);
         compliance.MapGet("/obligations/{obligationId:guid}", GetObligationAsync);
         compliance.MapGet("/obligations/{obligationId:guid}/tasks/{taskId:guid}/evidence/{evidenceId:guid}", DownloadEvidenceAsync);
@@ -29,7 +29,7 @@ internal static class ComplianceEndpoints
     private static async Task<IResult> GetRegisterAsync(HttpContext context, CgmsDbContext database,
         CancellationToken cancellationToken)
     {
-        var scope = context.Features.Get<ComplianceScope>()!;
+        var scope = context.Features.Get<RoleScope>()!;
         var departments = await database.Departments.AsNoTracking()
             .Where(department => scope.OrganizationWide || scope.DepartmentIds.Contains(department.Id))
             .OrderBy(department => department.Name)
@@ -45,13 +45,13 @@ internal static class ComplianceEndpoints
     private static async Task<IResult> GetObligationAsync(Guid obligationId, HttpContext context, CgmsDbContext database,
         CancellationToken cancellationToken)
     {
-        var records = InScopeObligations(database, context.Features.Get<ComplianceScope>()!)
+        var records = InScopeObligations(database, context.Features.Get<RoleScope>()!)
             .Where(item => item.Id == obligationId);
         var obligation = await ReadObligations(database, records).SingleOrDefaultAsync(cancellationToken);
         return obligation is null ? Results.NotFound() : Results.Ok(obligation);
     }
 
-    internal static IQueryable<ComplianceObligation> InScopeObligations(CgmsDbContext database, ComplianceScope scope) =>
+    internal static IQueryable<ComplianceObligation> InScopeObligations(CgmsDbContext database, RoleScope scope) =>
         database.ComplianceObligations.AsNoTracking()
             .Where(obligation => scope.OrganizationWide || scope.DepartmentIds.Contains(obligation.DepartmentId));
 
@@ -75,7 +75,7 @@ internal static class ComplianceEndpoints
         HttpContext context, CgmsDbContext database, CancellationToken cancellationToken)
     {
         var authorizedTasks = from task in database.ComplianceTasks
-                              join obligation in InScopeObligations(database, context.Features.Get<ComplianceScope>()!)
+                              join obligation in InScopeObligations(database, context.Features.Get<RoleScope>()!)
                                   on task.ObligationId equals obligation.Id
                               where obligation.Id == obligationId && task.Id == taskId
                               select task.Id;
@@ -90,7 +90,7 @@ internal static class ComplianceEndpoints
     private static async Task<IResult> CreateObligationAsync(CreateObligationRequest request, HttpContext context,
         CgmsDbContext database, CancellationToken cancellationToken)
     {
-        if (!context.Features.Get<ComplianceScope>()!.Includes(request.DepartmentId))
+        if (!context.Features.Get<RoleScope>()!.Includes(request.DepartmentId))
         {
             return TypedResults.Forbid();
         }
@@ -144,7 +144,7 @@ internal static class ComplianceEndpoints
     private static async Task<IResult> AssignTaskAsync(Guid obligationId, AssignTaskRequest request,
         HttpContext context, CgmsDbContext database, CancellationToken cancellationToken)
     {
-        var departmentId = await InScopeObligations(database, context.Features.Get<ComplianceScope>()!)
+        var departmentId = await InScopeObligations(database, context.Features.Get<RoleScope>()!)
             .Where(obligation => obligation.Id == obligationId)
             .Select(obligation => (Guid?)obligation.DepartmentId).SingleOrDefaultAsync(cancellationToken);
         if (departmentId is null)

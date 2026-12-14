@@ -6,6 +6,7 @@ import { AdminDashboardPage } from '../pages/AdminDashboardPage'
 import { ComplianceRegisterPage } from '../pages/ComplianceRegisterPage'
 import { ComplianceReviewQueuePage } from '../pages/ComplianceReviewQueuePage'
 import { MyTasksPage } from '../pages/MyTasksPage'
+import { MyGrievancesPage } from '../pages/MyGrievancesPage'
 import { SignInPage } from '../pages/SignInPage'
 import { AccessLayout } from '../widgets/AccessLayout'
 
@@ -15,7 +16,7 @@ type Session = { status: 'loading' | 'unavailable' | 'signed-out' }
 export function SessionRoutes() {
   const [session, setSession] = useState<Session>({ status: 'loading' })
   const [attempt, setAttempt] = useState(0)
-  const [workspace, setWorkspace] = useState<'admin' | 'compliance' | 'review' | 'tasks'>('admin')
+  const [workspace, setWorkspace] = useState<'admin' | 'compliance' | 'review' | 'tasks' | 'grievances'>('admin')
 
   useEffect(() => {
     const controller = new AbortController()
@@ -46,24 +47,31 @@ export function SessionRoutes() {
     const isAdmin = account.roles.some((grant) => grant.role === 'SystemAdministrator' && grant.departmentId === null)
     const managesCompliance = account.roles.some((grant) => grant.role === 'ComplianceManager')
     const ownsTasks = account.roles.some((grant) => grant.role === 'ComplianceOwner')
+    const canFile = account.roles.some((grant) => grant.role === 'Filer')
     const openAdmin = isAdmin ? () => setWorkspace('admin') : undefined
     const openRegister = () => setWorkspace('compliance')
     const openTasks = ownsTasks ? () => setWorkspace('tasks') : undefined
+    const openGrievances = canFile ? () => setWorkspace('grievances') : undefined
+    if (canFile && (workspace === 'grievances' || (!isAdmin && !managesCompliance && !ownsTasks))) {
+      return <MyGrievancesPage account={account} onSignedOut={onSignedOut}
+        onOpenAdmin={openAdmin} onOpenRegister={managesCompliance ? openRegister : undefined} onOpenTasks={openTasks} />
+    }
     if (managesCompliance && workspace === 'review') {
       return <ComplianceReviewQueuePage account={account} onSignedOut={onSignedOut}
-        onOpenAdmin={openAdmin} onOpenRegister={openRegister} onOpenTasks={openTasks} />
+        onOpenAdmin={openAdmin} onOpenRegister={openRegister} onOpenTasks={openTasks} onOpenGrievances={openGrievances} />
     }
     if (ownsTasks && (workspace === 'tasks' || (!isAdmin && !managesCompliance))) {
       return <MyTasksPage account={account} onSignedOut={onSignedOut}
-        onOpenAdmin={openAdmin} onOpenRegister={managesCompliance ? openRegister : undefined} />
+        onOpenAdmin={openAdmin} onOpenRegister={managesCompliance ? openRegister : undefined} onOpenGrievances={openGrievances} />
     }
     if (managesCompliance && (!isAdmin || workspace === 'compliance')) {
       return <ComplianceRegisterPage account={account} onSignedOut={onSignedOut}
-        onOpenAdmin={openAdmin} onOpenTasks={openTasks} onOpenReviewQueue={() => setWorkspace('review')} />
+        onOpenAdmin={openAdmin} onOpenTasks={openTasks} onOpenReviewQueue={() => setWorkspace('review')}
+        onOpenGrievances={openGrievances} />
     }
     if (isAdmin) {
       return <AdminDashboardPage account={account} onSignedOut={onSignedOut}
-        onOpenCompliance={managesCompliance ? openRegister : undefined} onOpenTasks={openTasks} />
+        onOpenCompliance={managesCompliance ? openRegister : undefined} onOpenTasks={openTasks} onOpenGrievances={openGrievances} />
     }
     return <AccessLayout><AccountPage account={account} onSignedOut={onSignedOut} /></AccessLayout>
   }

@@ -10,11 +10,11 @@ import './compliance-register.css'
 
 type ComplianceRegisterProps = {
   account: Account; onSignedOut: () => void; onOpenAdmin?: () => void;
-  onOpenTasks?: () => void; onOpenReviewQueue: () => void
+  onOpenTasks?: () => void; onOpenReviewQueue: () => void; onOpenGrievances?: () => void
 }
 
 export function ComplianceRegisterPage({
-  account, onSignedOut, onOpenAdmin, onOpenTasks, onOpenReviewQueue,
+  account, onSignedOut, onOpenAdmin, onOpenTasks, onOpenReviewQueue, onOpenGrievances,
 }: ComplianceRegisterProps) {
   const [register, setRegister] = useState<Register | null>(null)
   const [loadError, setLoadError] = useState('')
@@ -76,7 +76,7 @@ export function ComplianceRegisterPage({
     <WorkspaceLayout name={account.displayName} role="Compliance Manager" onSignedOut={onSignedOut}
       navigation={
         <ComplianceNavigation current="register" onOpenAdmin={onOpenAdmin} onOpenRegister={() => heading.current?.focus()}
-          onOpenReviewQueue={onOpenReviewQueue} onOpenTasks={onOpenTasks} />
+          onOpenReviewQueue={onOpenReviewQueue} onOpenTasks={onOpenTasks} onOpenGrievances={onOpenGrievances} />
       }>
       <header className="directory-heading">
         <div>

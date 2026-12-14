@@ -12,7 +12,7 @@ internal static class MyTaskEndpoints
     public static void MapMyComplianceTasks(this WebApplication app)
     {
         var tasks = app.MapGroup("/api/compliance/my-tasks").RequireAuthorization();
-        tasks.AddEndpointFilter((context, next) => ComplianceScopeFilter.InvokeAsync(context, next, RoleNames.ComplianceOwner));
+        tasks.AddEndpointFilter((context, next) => RoleScopeFilter.InvokeAsync(context, next, RoleNames.ComplianceOwner));
         tasks.MapGet("", GetTasksAsync);
         tasks.MapGet("/{taskId:guid}/evidence/{evidenceId:guid}", DownloadEvidenceAsync);
         tasks.MapPut("/{taskId:guid}/progress", UpdateProgressAsync)
@@ -22,7 +22,7 @@ internal static class MyTaskEndpoints
             .WithMetadata(new RequestSizeLimitAttribute(EvidenceFiles.MaximumSize + 32_768));
     }
 
-    private static IQueryable<ComplianceTask> OwnedTasks(CgmsDbContext database, ComplianceScope scope) =>
+    private static IQueryable<ComplianceTask> OwnedTasks(CgmsDbContext database, RoleScope scope) =>
         database.ComplianceTasks.Where(task => task.OwnerId == scope.UserId &&
             database.ComplianceObligations.Any(obligation => obligation.Id == task.ObligationId &&
                 (scope.OrganizationWide || scope.DepartmentIds.Contains(obligation.DepartmentId))));
@@ -30,7 +30,7 @@ internal static class MyTaskEndpoints
     private static async Task<IResult> GetTasksAsync(HttpContext context, CgmsDbContext database,
         CancellationToken cancellationToken)
     {
-        var tasks = from task in OwnedTasks(database, context.Features.Get<ComplianceScope>()!).AsNoTracking()
+        var tasks = from task in OwnedTasks(database, context.Features.Get<RoleScope>()!).AsNoTracking()
                     join obligation in database.ComplianceObligations on task.ObligationId equals obligation.Id
                     join department in database.Departments on obligation.DepartmentId equals department.Id
                     orderby task.DueDate, obligation.Title, task.Id
@@ -57,7 +57,7 @@ internal static class MyTaskEndpoints
             return TypedResults.BadRequest(new { Error = "Use 2,000 characters or fewer for the progress note." });
         }
 
-        var task = await OwnedTasks(database, context.Features.Get<ComplianceScope>()!)
+        var task = await OwnedTasks(database, context.Features.Get<RoleScope>()!)
             .SingleOrDefaultAsync(item => item.Id == taskId, cancellationToken);
         if (task is null)
         {
@@ -86,7 +86,7 @@ internal static class MyTaskEndpoints
     private static async Task<IResult> SubmitEvidenceAsync(Guid taskId, IFormFile file, [FromForm] string? note,
         HttpContext context, CgmsDbContext database, CancellationToken cancellationToken)
     {
-        var scope = context.Features.Get<ComplianceScope>()!;
+        var scope = context.Features.Get<RoleScope>()!;
         var task = await OwnedTasks(database, scope).SingleOrDefaultAsync(item => item.Id == taskId, cancellationToken);
         if (task is null)
         {
@@ -149,7 +149,7 @@ internal static class MyTaskEndpoints
     private static Task<IResult> DownloadEvidenceAsync(Guid taskId, Guid evidenceId, HttpContext context,
         CgmsDbContext database, CancellationToken cancellationToken)
     {
-        var tasks = OwnedTasks(database, context.Features.Get<ComplianceScope>()!);
+        var tasks = OwnedTasks(database, context.Features.Get<RoleScope>()!);
         return EvidenceFiles.DownloadAsync(database.ComplianceEvidence.AsNoTracking()
             .Where(evidence => evidence.Id == evidenceId && evidence.TaskId == taskId
                 && tasks.Any(task => task.Id == taskId)), context, cancellationToken);
