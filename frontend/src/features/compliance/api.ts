@@ -1,0 +1,35 @@
+import { readJsonResponse, writeWithCsrf } from '../../shared/api'
+
+export type Department = { id: string; name: string }
+export type Assignee = { id: string; displayName: string; email: string; departmentId: string }
+export type ComplianceTask = { id: string; ownerId: string; ownerName: string; dueDate: string; status: string }
+export type Obligation = {
+  id: string
+  departmentId: string
+  title: string
+  description: string
+  sourceReference: string | null
+  tasks: ComplianceTask[]
+}
+export type Register = { departments: Department[]; assignees: Assignee[]; obligations: Obligation[] }
+export type ObligationInput = Pick<Obligation, 'departmentId' | 'title' | 'description' | 'sourceReference'>
+
+const compliancePath = '/api/compliance'
+
+function readResponse<T>(response: Response): Promise<T> {
+  return readJsonResponse<T>(response, 'You don’t have Compliance Manager access for this operation.')
+}
+
+export async function getRegister(signal: AbortSignal) {
+  return readResponse<Register>(await fetch(`${compliancePath}/register`, { cache: 'no-store', signal }))
+}
+
+export async function createObligation(form: ObligationInput) {
+  return readResponse<Obligation>(await writeWithCsrf(`${compliancePath}/obligations`, form))
+}
+
+export async function assignTask(obligationId: string, ownerId: string, dueDate: string) {
+  return readResponse<ComplianceTask>(
+    await writeWithCsrf(`${compliancePath}/obligations/${obligationId}/tasks`, { ownerId, dueDate }),
+  )
+}

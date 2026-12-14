@@ -1,0 +1,128 @@
+using CGMS.Domain.Entities;
+using Microsoft.EntityFrameworkCore;
+
+namespace CGMS.Infrastructure.Persistence;
+
+public class CgmsDbContext(DbContextOptions<CgmsDbContext> options) : DbContext(options)
+{
+    public DbSet<Department> Departments => Set<Department>();
+    public DbSet<User> Users => Set<User>();
+    public DbSet<Role> Roles => Set<Role>();
+    public DbSet<UserRole> UserRoles => Set<UserRole>();
+    public DbSet<ComplianceObligation> ComplianceObligations => Set<ComplianceObligation>();
+    public DbSet<ComplianceTask> ComplianceTasks => Set<ComplianceTask>();
+    public DbSet<Grievance> Grievances => Set<Grievance>();
+    public DbSet<GrievanceAssignment> GrievanceAssignments => Set<GrievanceAssignment>();
+
+    protected override void OnModelCreating(ModelBuilder modelBuilder)
+    {
+        modelBuilder.Entity<Department>(entity =>
+        {
+            entity.Property(department => department.Name).HasMaxLength(200);
+            entity.HasIndex(department => department.Name).IsUnique();
+        });
+
+        modelBuilder.Entity<User>(entity =>
+        {
+            entity.Property(user => user.Email).HasMaxLength(254);
+            entity.Property(user => user.NormalizedEmail).HasMaxLength(254);
+            entity.Property(user => user.DisplayName).HasMaxLength(200);
+            entity.HasIndex(user => user.Email).IsUnique();
+            entity.HasIndex(user => user.NormalizedEmail).IsUnique();
+            entity.HasOne<Department>()
+                .WithMany()
+                .HasForeignKey(user => user.DepartmentId)
+                .OnDelete(DeleteBehavior.Restrict);
+        });
+
+        modelBuilder.Entity<Role>(entity =>
+        {
+            entity.Property(role => role.Name).HasMaxLength(100);
+            entity.HasIndex(role => role.Name).IsUnique();
+        });
+
+        modelBuilder.Entity<UserRole>(entity =>
+        {
+            entity.HasIndex(grant => new { grant.UserId, grant.RoleId, grant.DepartmentId })
+                .IsUnique();
+            entity.HasIndex(grant => new { grant.UserId, grant.RoleId })
+                .IsUnique()
+                .HasFilter("\"DepartmentId\" IS NULL");
+            entity.HasOne<User>()
+                .WithMany()
+                .HasForeignKey(grant => grant.UserId)
+                .OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne<Role>()
+                .WithMany()
+                .HasForeignKey(grant => grant.RoleId)
+                .OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne<Department>()
+                .WithMany()
+                .HasForeignKey(grant => grant.DepartmentId)
+                .OnDelete(DeleteBehavior.Restrict);
+        });
+
+        modelBuilder.Entity<ComplianceObligation>(entity =>
+        {
+            entity.Property(obligation => obligation.Title).HasMaxLength(250);
+            entity.Property(obligation => obligation.SourceReference).HasMaxLength(500);
+            entity.HasOne<Department>()
+                .WithMany()
+                .HasForeignKey(obligation => obligation.DepartmentId)
+                .OnDelete(DeleteBehavior.Restrict);
+        });
+
+        modelBuilder.Entity<ComplianceTask>(entity =>
+        {
+            entity.Property(task => task.Status).HasConversion<string>().HasMaxLength(32);
+            entity.HasIndex(task => new { task.OwnerId, task.DueDate });
+            entity.HasOne<ComplianceObligation>()
+                .WithMany()
+                .HasForeignKey(task => task.ObligationId)
+                .OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne<User>()
+                .WithMany()
+                .HasForeignKey(task => task.OwnerId)
+                .OnDelete(DeleteBehavior.Restrict);
+        });
+
+        modelBuilder.Entity<Grievance>(entity =>
+        {
+            entity.Property(grievance => grievance.Reference).HasMaxLength(50);
+            entity.Property(grievance => grievance.Subject).HasMaxLength(250);
+            entity.Property(grievance => grievance.Category).HasMaxLength(100);
+            entity.Property(grievance => grievance.Status).HasConversion<string>().HasMaxLength(32);
+            entity.HasIndex(grievance => grievance.Reference).IsUnique();
+            entity.HasIndex(grievance => new { grievance.Status, grievance.SubmittedAt });
+            entity.HasOne<User>()
+                .WithMany()
+                .HasForeignKey(grievance => grievance.FilerId)
+                .OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne<Department>()
+                .WithMany()
+                .HasForeignKey(grievance => grievance.DepartmentId)
+                .OnDelete(DeleteBehavior.Restrict);
+        });
+
+        modelBuilder.Entity<GrievanceAssignment>(entity =>
+        {
+            entity.Property(assignment => assignment.Kind).HasConversion<string>().HasMaxLength(32);
+            entity.HasIndex(assignment => new { assignment.GrievanceId, assignment.Kind })
+                .IsUnique()
+                .HasFilter("\"EndedAt\" IS NULL");
+            entity.HasIndex(assignment => new { assignment.AssigneeId, assignment.EndedAt });
+            entity.HasOne<Grievance>()
+                .WithMany()
+                .HasForeignKey(assignment => assignment.GrievanceId)
+                .OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne<User>()
+                .WithMany()
+                .HasForeignKey(assignment => assignment.AssigneeId)
+                .OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne<User>()
+                .WithMany()
+                .HasForeignKey(assignment => assignment.AssignedById)
+                .OnDelete(DeleteBehavior.Restrict);
+        });
+    }
+}

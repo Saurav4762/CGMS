@@ -1,0 +1,86 @@
+# CGMS backend
+
+## Local PostgreSQL
+
+From the `backend` directory, use the .NET 10 SDK and a running PostgreSQL
+server. Set the connection string with ASP.NET Core user secrets. Replace
+`<username>` and `<password>` with your local PostgreSQL credentials.
+
+```powershell
+dotnet user-secrets set "ConnectionStrings:Cgms" "Host=localhost;Port=5432;Database=cgms_dev;Username=<username>;Password=<password>" --project src/CGMS.API
+dotnet run --project src/CGMS.API --launch-profile http
+```
+
+In Development, the API applies pending migrations before serving requests.
+If the database is missing, the PostgreSQL login must have permission to create
+it. For an existing database, the login needs permission to apply its schema
+changes. You can also supply the connection string as the
+`ConnectionStrings__Cgms` environment variable.
+
+The application skips automatic migrations outside Development. Apply migrations
+as part of deployment in those environments.
+
+## Model changes
+
+After changing an entity or its mapping, generate a migration from `backend`.
+The Development environment argument lets the tooling read the same user secrets
+as the development API.
+
+```powershell
+dotnet tool restore
+dotnet ef migrations add MigrationName --project src/CGMS.Infrastructure --startup-project src/CGMS.API --output-dir Persistence/Migrations -- --environment Development
+```
+
+## Create the first administrator
+
+Run this once from `backend` with the email and display name of the first
+administrator. Enter the new account password at the hidden prompt.
+
+```powershell
+dotnet run --project src/CGMS.API --launch-profile http -- create-admin admin@example.com "CGMS Administrator"
+```
+
+The command applies pending Development migrations and creates the account and
+its global System Administrator role grant in one transaction. If a global
+administrator is already assigned, the command exits without creating another
+account. If the API is already running and a rebuild reports locked binaries,
+stop it and rerun the command.
+
+## Sign in to the API
+
+Use the same cookie jar for all requests. For a browser client, serve the client
+and API on the same origin or use a development reverse proxy.
+
+| Request | Behavior |
+| --- | --- |
+| `GET /api/auth/csrf` | Returns a JSON `token` and sets the antiforgery cookie. |
+| `POST /api/auth/sign-in` | Send `email` and `password` as JSON plus the token in the `X-CSRF-TOKEN` header. A successful response sets an HTTP-only session cookie and returns 204. |
+| `GET /api/auth/me` | Returns the signed-in account and its role grants, including any department scope. |
+| `GET /api/admin/roles` | Lists the seeded roles for a global System Administrator. |
+| `GET /api/admin/departments` | Lists the departments available as assignment scopes. |
+| `POST /api/admin/departments` | Creates a department from its `name`. Send the CSRF header. |
+| `GET /api/admin/users` | Lists users and their role grants. |
+| `POST /api/admin/users` | Creates an account from `displayName`, `email`, `password`, and an optional `departmentId`. Send the CSRF header. |
+| `PUT /api/admin/users/{userId}/department` | Sets the user's department. Supply a `departmentId` or send `departmentId: null` to unassign the user. Send the CSRF header. |
+| `POST /api/admin/users/{userId}/roles` | Assigns the supplied `roleId`. Use a department ID to scope the grant or send `departmentId: null` for organization-wide access. Send the CSRF header with this request. |
+| `POST /api/auth/sign-out` | Fetch a new CSRF token while signed in and send it in the header. A successful response clears the session cookie and returns 204. |
+
+The account routes return 401 for missing or failed authentication and 403
+when a signed-in account lacks the required role. Department-scoped grants
+appear in the account response and never satisfy a global role check. The
+compliance register uses those grants to check access to individual obligations.
+
+## Compliance obligation register
+
+A global Compliance Manager can use the register across all departments.
+Department-scoped Compliance Managers can access the register in their granted
+departments. Task assignees must be active users who can sign in and belong to
+the obligation's department.
+
+| Request | Behavior |
+| --- | --- |
+| `GET /api/compliance/register` | Lists in-scope departments, eligible assignees, obligations, and tasks. |
+| `POST /api/compliance/obligations` | Creates an obligation from `departmentId`, `title`, `description`, and optional `sourceReference`. |
+| `POST /api/compliance/obligations/{obligationId}/tasks` | Assigns a task from `ownerId` and an ISO date-only `dueDate` such as `2027-01-15`. |
+
+Send the authenticated CSRF token with the POST requests.

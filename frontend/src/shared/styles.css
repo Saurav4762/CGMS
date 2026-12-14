@@ -1,0 +1,237 @@
+:root {
+  font-family: 'Segoe UI', system-ui, sans-serif;
+  color: #172b25;
+  background: #f8faf7;
+  font-synthesis: none;
+  text-rendering: optimizeLegibility;
+  -webkit-font-smoothing: antialiased;
+}
+
+* { box-sizing: border-box; }
+body { min-width: 280px; margin: 0; }
+button, input { font: inherit; }
+
+button:focus-visible, input:focus-visible {
+  outline: 2px solid #2f6e55;
+  outline-offset: 3px;
+}
+
+.portal {
+  display: grid;
+  grid-template-columns: minmax(0, .98fr) minmax(0, 1.02fr);
+  min-height: 100svh;
+  padding: 20px;
+}
+
+.identity-panel {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 64px;
+  min-width: 0;
+  padding: clamp(28px, 4vw, 64px);
+  border-radius: 16px;
+  color: #f7faf2;
+  background:
+    linear-gradient(165deg, #0d231ed9 0%, #10272044 42%, #0a2119f0 100%),
+    url('/cgms-atrium.jpg') center / cover,
+    #173d32;
+}
+
+.wordmark {
+  display: inline-flex;
+  align-items: center;
+  align-self: flex-start;
+  gap: 12px;
+  font-size: 1.125rem;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+}
+
+.wordmark-icon {
+  display: grid;
+  place-content: center;
+  gap: 4px;
+  width: 36px;
+  height: 36px;
+  border: 1px solid #ecf4e894;
+  border-radius: 8px;
+}
+
+.wordmark-icon i {
+  width: 17px;
+  height: 2px;
+  border-radius: 2px;
+  background: #ecf4e8;
+}
+
+.wordmark-icon i:nth-child(2) { width: 13px; }
+.wordmark-icon i:nth-child(3) { width: 9px; }
+
+.product-name {
+  max-width: 13em;
+  margin: 0;
+  font: 400 clamp(2.15rem, 4.18vw, 4.75rem)/1.02 Georgia, serif;
+  letter-spacing: -0.055em;
+  text-wrap: balance;
+}
+
+.access-panel {
+  display: grid;
+  place-items: center;
+  min-width: 0;
+  padding: 64px clamp(28px, 6vw, 96px);
+}
+
+.access-content { width: min(100%, 408px); }
+
+.access-content h1 {
+  margin: 0;
+  font-size: clamp(2.5rem, 4vw, 3.5rem);
+  font-weight: 650;
+  line-height: 1.03;
+  letter-spacing: -0.062em;
+}
+
+.access-content h1:focus { outline: none; }
+
+.intro {
+  margin: 14px 0 0;
+  color: #4c6258;
+  line-height: 1.55;
+}
+
+.sign-in-form {
+  display: grid;
+  gap: 22px;
+  margin-top: 36px;
+}
+
+.field { display: grid; gap: 9px; }
+.field label { font-size: 0.9rem; font-weight: 650; }
+
+.field input {
+  width: 100%;
+  height: 52px;
+  padding: 0 14px;
+  border: 1px solid #aebeb5;
+  border-radius: 8px;
+  background: #fff;
+  color: #172b25;
+}
+
+.field input::placeholder { color: #65796d; }
+.password-field { position: relative; }
+.password-field input { padding-right: 76px; }
+
+.password-toggle {
+  position: absolute;
+  inset: 6px 8px 6px auto;
+  min-width: 54px;
+  border: 0;
+  border-radius: 5px;
+  background: transparent;
+  color: #2d644e;
+  font-size: 0.85rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.password-toggle:hover { background: #edf4ee; }
+
+.primary-button {
+  position: relative;
+  min-height: 52px;
+  width: 100%;
+  padding: 10px 42px;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  background: #1d503c;
+  color: #fff;
+  font-weight: 650;
+  cursor: pointer;
+}
+
+.primary-button:hover:enabled { background: #143d2d; }
+.primary-button:disabled { opacity: 0.75; cursor: progress; }
+
+.button-arrow {
+  position: absolute;
+  right: 16px;
+  top: 50%;
+  transform: translateY(-52%);
+  font-size: 1.1rem;
+}
+
+.access-help {
+  margin: 30px 0 0;
+  padding-top: 20px;
+  border-top: 1px solid #d9e1da;
+  color: #4c6258;
+  font-size: 0.875rem;
+  line-height: 1.6;
+}
+
+.notice {
+  margin: 18px 0;
+  padding: 12px 14px;
+  border: 1px solid #e7bdba;
+  border-radius: 8px;
+  background: #fff2f0;
+  color: #8b332d;
+  font-size: 0.9rem;
+  line-height: 1.5;
+}
+
+.sign-in-form .notice { margin: 0; }
+
+.account-details {
+  display: grid;
+  gap: 16px;
+  margin: 28px 0;
+  padding: 20px 0;
+  border-block: 1px solid #d9e1da;
+  overflow-wrap: anywhere;
+}
+
+.account-details dt { color: #4c6258; font-size: 0.85rem; font-weight: 650; }
+.account-details dd { margin: 4px 0 0; }
+
+.role-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.role-list li {
+  padding: 4px 10px;
+  border: 1px solid #c8dfcf;
+  border-radius: 999px;
+  background: #e9f4eb;
+  color: #204f3b;
+  font-size: 0.825rem;
+  font-weight: 650;
+}
+
+@media (max-width: 800px) {
+  .portal {
+    grid-template-columns: 1fr;
+    grid-template-rows: auto 1fr;
+    padding: 12px;
+  }
+
+  .identity-panel {
+    gap: 34px;
+    padding: 24px;
+    border-radius: 12px;
+    background-position: center, center 40%;
+  }
+
+  .product-name { max-width: 15em; font-size: clamp(1.85rem, 6vw, 2.85rem); }
+  .desktop-break { display: none; }
+  .access-panel { align-items: start; padding: 42px 12px 30px; }
+  .sign-in-form { gap: 18px; margin-top: 26px; }
+}
