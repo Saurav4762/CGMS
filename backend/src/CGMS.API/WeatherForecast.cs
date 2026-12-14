@@ -1,3 +1,5 @@
+using System;
+
 namespace CGMS.API;
 
 public class WeatherForecast
