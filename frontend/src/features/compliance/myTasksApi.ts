@@ -1,5 +1,5 @@
 import { readJsonResponse, writeWithCsrf } from '../../shared/api'
-import type { Evidence, TaskStatus } from './api'
+import type { Evidence, ReviewDetails, TaskStatus } from './api'
 
 export type MyTask = {
   id: string
@@ -11,6 +11,7 @@ export type MyTask = {
   status: TaskStatus
   progressNote: string | null
   evidence: Evidence[]
+  latestReview: ReviewDetails | null
 }
 
 const tasksPath = '/api/compliance/my-tasks'

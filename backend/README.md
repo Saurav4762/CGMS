@@ -111,3 +111,25 @@ dotnet ef migrations add AddComplianceTaskEvidence --project src/CGMS.Infrastruc
 ```
 
 The Development API applies the migration at startup.
+
+## Compliance review queue
+
+Compliance Managers can review evidence for the departments in their granted
+scope. Approval records the review and marks the task Completed. Requesting
+changes requires feedback and reopens the task for the owner to resubmit
+evidence. My Tasks displays the latest decision and note.
+
+| Request | Behavior |
+| --- | --- |
+| `GET /api/compliance/review-queue` | Lists tasks awaiting review with their latest evidence, oldest submission first. |
+| `POST /api/compliance/review-queue/{taskId}/decision` | Records `evidenceId`, an `Approved` or `ChangesRequested` decision, and a `note`. Send the authenticated CSRF token. |
+
+For a checkout with the earlier local migration files and their model snapshot,
+generate the review migration when it is missing. Generated migration files are
+ignored by Git. The review migration only creates `ComplianceReviews` and its
+indexes. Restore the earlier files and snapshot first if EF includes existing
+tables in the new migration.
+
+```powershell
+dotnet ef migrations add AddComplianceReviews --project src/CGMS.Infrastructure --startup-project src/CGMS.API --output-dir Persistence/Migrations -- --environment Development
+```

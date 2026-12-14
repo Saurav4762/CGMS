@@ -12,6 +12,7 @@ public class CgmsDbContext(DbContextOptions<CgmsDbContext> options) : DbContext(
     public DbSet<ComplianceObligation> ComplianceObligations => Set<ComplianceObligation>();
     public DbSet<ComplianceTask> ComplianceTasks => Set<ComplianceTask>();
     public DbSet<ComplianceEvidence> ComplianceEvidence => Set<ComplianceEvidence>();
+    public DbSet<ComplianceReview> ComplianceReviews => Set<ComplianceReview>();
     public DbSet<Grievance> Grievances => Set<Grievance>();
     public DbSet<GrievanceAssignment> GrievanceAssignments => Set<GrievanceAssignment>();
 
@@ -96,6 +97,17 @@ public class CgmsDbContext(DbContextOptions<CgmsDbContext> options) : DbContext(
             entity.HasOne<ComplianceTask>().WithMany().HasForeignKey(evidence => evidence.TaskId)
                 .OnDelete(DeleteBehavior.Restrict);
             entity.HasOne<User>().WithMany().HasForeignKey(evidence => evidence.SubmittedById)
+                .OnDelete(DeleteBehavior.Restrict);
+        });
+
+        modelBuilder.Entity<ComplianceReview>(entity =>
+        {
+            entity.Property(review => review.Decision).HasConversion<string>().HasMaxLength(32);
+            entity.Property(review => review.Note).HasMaxLength(2000);
+            entity.HasIndex(review => review.EvidenceId).IsUnique();
+            entity.HasOne<ComplianceEvidence>().WithMany().HasForeignKey(review => review.EvidenceId)
+                .OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne<User>().WithMany().HasForeignKey(review => review.ReviewerId)
                 .OnDelete(DeleteBehavior.Restrict);
         });
 

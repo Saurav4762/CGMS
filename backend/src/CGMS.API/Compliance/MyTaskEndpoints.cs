@@ -39,7 +39,12 @@ internal static class MyTaskEndpoints
                         (from evidence in database.ComplianceEvidence
                          where evidence.TaskId == task.Id
                          orderby evidence.SubmittedAt descending, evidence.Id
-                         select new EvidenceInfo(evidence.Id, evidence.FileName, evidence.Note, evidence.SubmittedAt)).ToList());
+                         select new EvidenceInfo(evidence.Id, evidence.FileName, evidence.Note, evidence.SubmittedAt)).ToList(),
+                        (from review in database.ComplianceReviews
+                         join evidence in database.ComplianceEvidence on review.EvidenceId equals evidence.Id
+                         where evidence.TaskId == task.Id
+                         orderby review.ReviewedAt descending, review.Id descending
+                         select new ReviewDetails(review.Decision, review.Note, review.ReviewedAt)).FirstOrDefault());
         return TypedResults.Ok(await tasks.ToArrayAsync(cancellationToken));
     }
 
@@ -166,5 +171,5 @@ internal static class MyTaskEndpoints
     private sealed record OwnedTask(Guid Id, string Title, string Description, string? SourceReference, string DepartmentName,
         DateOnly DueDate,
         [property: JsonConverter(typeof(JsonStringEnumConverter<ComplianceTaskStatus>))] ComplianceTaskStatus Status,
-        string? ProgressNote, List<EvidenceInfo> Evidence);
+        string? ProgressNote, List<EvidenceInfo> Evidence, ReviewDetails? LatestReview);
 }
