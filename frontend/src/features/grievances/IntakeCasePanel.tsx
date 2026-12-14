@@ -1,0 +1,132 @@
+import { useEffect, useState } from 'react'
+import { FormDialog } from '../../shared/FormDialog'
+import { acknowledgeCase, assignCase, categorizeCase, getIntakeCase } from './intakeApi'
+import type { IntakeDetails, IntakeQueue } from './intakeApi'
+
+type IntakeCasePanelProps = Pick<IntakeQueue, 'departments' | 'allowsUnassigned'> & {
+  reference: string
+  onChanged: (message: string) => void
+}
+
+const submittedDate = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' })
+
+export function IntakeCasePanel({ reference, departments, allowsUnassigned, onChanged }: IntakeCasePanelProps) {
+  const [details, setDetails] = useState<IntakeDetails | null>(null)
+  const [error, setError] = useState('')
+  const [acknowledging, setAcknowledging] = useState(false)
+  const [editor, setEditor] = useState<'category' | 'assign' | null>(null)
+
+  useEffect(() => {
+    const controller = new AbortController()
+    getIntakeCase(reference, controller.signal).then(
+      (result) => { if (!controller.signal.aborted) setDetails(result) },
+      (failure: unknown) => {
+        if (!controller.signal.aborted) setError(failure instanceof Error ? failure.message : 'Couldn’t load this case.')
+      },
+    )
+    return () => controller.abort()
+  }, [reference])
+
+  async function acknowledge() {
+    setError('')
+    setAcknowledging(true)
+    try {
+      await acknowledgeCase(reference)
+      onChanged(`Acknowledged ${reference}.`)
+    } catch (failure) {
+      setError(failure instanceof Error ? failure.message : 'Couldn’t acknowledge this case.')
+    } finally {
+      setAcknowledging(false)
+    }
+  }
+
+  if (!details) {
+    return (
+      <section className="directory-card grievance-detail" aria-labelledby="intake-case-title">
+        <div className="grievance-detail-section">
+          <h2 id="intake-case-title">Case details</h2>
+          {error ? <p className="notice" role="alert">{error}</p> : <p role="status">Loading case details…</p>}
+        </div>
+      </section>
+    )
+  }
+
+  const item = details.case
+  const department = departments.find((entry) => entry.id === item.departmentId)
+  return (
+    <section className="directory-card grievance-detail" aria-labelledby="intake-case-title">
+      <div className="grievance-detail-section">
+        <div className="case-reference-line"><span className="case-reference">{item.reference}</span></div>
+        <h2 id="intake-case-title">{item.subject}</h2>
+        <dl className="case-metadata">
+          <div><dt>Status</dt><dd><span className="user-status active">{item.status}</span></dd></div>
+          <div><dt>Category</dt><dd>{item.category ?? 'Uncategorized'}</dd></div>
+          <div><dt>Department</dt><dd>{department?.name ?? 'Unassigned'}</dd></div>
+          <div><dt>Submitted</dt><dd><time dateTime={item.submittedAt}>{submittedDate.format(new Date(item.submittedAt))}</time></dd></div>
+        </dl>
+      </div>
+      <div className="grievance-detail-section">
+        <h3>Description</h3>
+        <p className="case-description">{details.description}</p>
+      </div>
+      <div className="grievance-detail-section">
+        {error && <p className="notice" role="alert">{error}</p>}
+        {item.status === 'Acknowledged' && details.officers.length === 0 && (
+          <p className="field-hint">{item.departmentId
+            ? 'Assign a Case Officer role for this department to make someone eligible.'
+            : 'Set a department or use an organization-wide Case Officer.'}</p>
+        )}
+        <div className="directory-actions">
+          {item.status === 'Submitted' && (
+            <button className="primary-button" type="button" onClick={acknowledge} disabled={acknowledging}>
+              {acknowledging ? 'Acknowledging…' : 'Acknowledge'}
+            </button>
+          )}
+          <button className="secondary-button" type="button" onClick={() => setEditor('category')} disabled={acknowledging}>
+            Categorize
+          </button>
+          {item.status === 'Acknowledged' && (
+            <button className="primary-button" type="button" onClick={() => setEditor('assign')} disabled={details.officers.length === 0}>
+              Assign officer
+            </button>
+          )}
+        </div>
+      </div>
+      {editor === 'category' && (
+        <FormDialog title="Categorize case" submitLabel="Save category" description={item.reference}
+          onClose={() => setEditor(null)} onSubmit={async (fields) => {
+            await categorizeCase(item, String(fields.get('category') ?? ''), String(fields.get('department') ?? '') || null)
+            onChanged(`Saved the category for ${item.reference}.`)
+          }}>
+          <div className="field">
+            <label htmlFor="intake-category">Category</label>
+            <input id="intake-category" name="category" defaultValue={item.category ?? ''} maxLength={100} required />
+          </div>
+          <div className="field">
+            <label htmlFor="intake-department">Department</label>
+            <select id="intake-department" name="department" defaultValue={item.departmentId ?? ''} required={!allowsUnassigned}>
+              {allowsUnassigned && <option value="">Unassigned</option>}
+              {departments.map((entry) => <option key={entry.id} value={entry.id}>{entry.name}</option>)}
+            </select>
+          </div>
+        </FormDialog>
+      )}
+      {editor === 'assign' && (
+        <FormDialog title="Assign case officer" submitLabel="Assign officer" description={item.reference}
+          onClose={() => setEditor(null)} onSubmit={async (fields) => {
+            const result = await assignCase(item, String(fields.get('officer') ?? ''))
+            onChanged(`Assigned ${item.reference} to ${result.officerName}.`)
+          }}>
+          <div className="field">
+            <label htmlFor="intake-officer">Case officer</label>
+            <select id="intake-officer" name="officer" required>
+              <option value="">Choose a case officer</option>
+              {details.officers.map((officer) =>
+                <option key={officer.id} value={officer.id}>{officer.displayName} · {officer.email}</option>)}
+            </select>
+          </div>
+        </FormDialog>
+      )}
+    </section>
+  )
+}

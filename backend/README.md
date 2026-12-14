@@ -147,3 +147,23 @@ staff reroute it.
 | `GET /api/grievances` | Lists the current filer's case references and statuses, plus eligible departments. |
 | `GET /api/grievances/{reference}` | Returns the filer's submitted details and public status for that case. |
 | `POST /api/grievances` | Accepts `submissionId` (UUID), `subject`, `description`, and optional `category` and `departmentId`. Send the CSRF token. The API returns a generated case reference. Retry with the same submission ID to recover the original receipt. |
+
+## Grievance intake queue
+
+Grievance Intake Officers see submitted and acknowledged cases in their granted
+departments. Organization-wide officers can also triage unassigned cases.
+After acknowledgment, assign the case to an active Case Officer whose grant
+covers its department. An unassigned case can go to an organization-wide Case
+Officer. Assignment records the officer and who assigned them, then moves the
+case out of the intake queue.
+
+| Request | Behavior |
+| --- | --- |
+| `GET /api/grievance-intake` | Lists in-scope cases waiting for intake and departments available for routing. |
+| `GET /api/grievance-intake/{reference}` | Returns case details and eligible Case Officers. |
+| `POST /api/grievance-intake/{reference}/acknowledge` | Marks a new case Acknowledged. |
+| `PUT /api/grievance-intake/{reference}/category` | Saves `category` and `departmentId` using the supplied `previousCategory` and `previousDepartmentId` to detect changes. |
+| `POST /api/grievance-intake/{reference}/assignment` | Assigns `officerId` to the acknowledged case. Include the current `departmentId`. |
+
+Send the authenticated CSRF token with writes. Use an explicit JSON `null` for
+an unassigned department or a missing previous category.

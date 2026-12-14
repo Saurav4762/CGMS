@@ -92,5 +92,6 @@ app.MapAdminEndpoints();
 app.MapComplianceEndpoints();
 app.MapMyComplianceTasks();
 app.MapFilerGrievances();
+app.MapGrievanceIntake();
 
 app.Run();

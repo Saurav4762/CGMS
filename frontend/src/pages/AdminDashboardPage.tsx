@@ -10,11 +10,13 @@ import type { AdminSection } from '../widgets/AdminLayout'
 
 type AdminDashboardProps = {
   account: Account; onSignedOut: () => void; onOpenCompliance?: () => void;
-  onOpenTasks?: () => void; onOpenGrievances?: () => void
+  onOpenTasks?: () => void; onOpenGrievances?: () => void; onOpenIntake?: () => void
 }
 type Editor = { mode: 'create-user' | 'create-department' } | { mode: 'assign' | 'department'; user: ManagedUser }
 
-export function AdminDashboardPage({ account, onSignedOut, onOpenCompliance, onOpenTasks, onOpenGrievances }: AdminDashboardProps) {
+export function AdminDashboardPage({
+  account, onSignedOut, onOpenCompliance, onOpenTasks, onOpenGrievances, onOpenIntake,
+}: AdminDashboardProps) {
   const [directory, setDirectory] = useState<AdminDirectory | null>(null)
   const [loadError, setLoadError] = useState('')
   const [attempt, setAttempt] = useState(0)
@@ -99,7 +101,7 @@ export function AdminDashboardPage({ account, onSignedOut, onOpenCompliance, onO
 
   return (
     <AdminLayout name={account.displayName} onSignedOut={onSignedOut} onOpenCompliance={onOpenCompliance}
-      onOpenTasks={onOpenTasks} onOpenGrievances={onOpenGrievances}
+      onOpenTasks={onOpenTasks} onOpenGrievances={onOpenGrievances} onOpenIntake={onOpenIntake}
       section={section} onSectionChange={changeSection}>
       <header className="directory-heading">
         <div>

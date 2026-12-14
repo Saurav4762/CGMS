@@ -13,11 +13,14 @@ type MyGrievancesProps = {
   onOpenAdmin?: () => void
   onOpenRegister?: () => void
   onOpenTasks?: () => void
+  onOpenIntake?: () => void
 }
 
 const submittedDate = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium' })
 
-export function MyGrievancesPage({ account, onSignedOut, onOpenAdmin, onOpenRegister, onOpenTasks }: MyGrievancesProps) {
+export function MyGrievancesPage({
+  account, onSignedOut, onOpenAdmin, onOpenRegister, onOpenTasks, onOpenIntake,
+}: MyGrievancesProps) {
   const heading = useRef<HTMLHeadingElement>(null)
   const [workspace, setWorkspace] = useState<FilerWorkspace | null>(null)
   const [loadError, setLoadError] = useState('')
@@ -72,6 +75,7 @@ export function MyGrievancesPage({ account, onSignedOut, onOpenAdmin, onOpenRegi
           {onOpenAdmin && <button className="admin-nav-link" type="button" onClick={onOpenAdmin}>Administration</button>}
           {onOpenRegister && <button className="admin-nav-link" type="button" onClick={onOpenRegister}>Obligation register</button>}
           {onOpenTasks && <button className="admin-nav-link" type="button" onClick={onOpenTasks}>My Tasks</button>}
+          {onOpenIntake && <button className="admin-nav-link" type="button" onClick={onOpenIntake}>Intake queue</button>}
           <button className="admin-nav-link" type="button" aria-current={view === 'cases' ? 'page' : undefined}
             onClick={() => setView('cases')}>My grievances</button>
           <button className="admin-nav-link" type="button" aria-current={view === 'submit' ? 'page' : undefined}

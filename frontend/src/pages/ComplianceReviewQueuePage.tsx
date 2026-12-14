@@ -17,12 +17,13 @@ type ComplianceReviewQueueProps = {
   onOpenRegister: () => void
   onOpenTasks?: () => void
   onOpenGrievances?: () => void
+  onOpenIntake?: () => void
 }
 
 const submissionDate = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' })
 
 export function ComplianceReviewQueuePage({
-  account, onSignedOut, onOpenAdmin, onOpenRegister, onOpenTasks, onOpenGrievances,
+  account, onSignedOut, onOpenAdmin, onOpenRegister, onOpenTasks, onOpenGrievances, onOpenIntake,
 }: ComplianceReviewQueueProps) {
   const heading = useRef<HTMLHeadingElement>(null)
   const [queue, setQueue] = useState<QueuedReview[] | null>(null)
@@ -67,7 +68,8 @@ export function ComplianceReviewQueuePage({
     <WorkspaceLayout name={account.displayName} role="Compliance Manager" onSignedOut={onSignedOut}
       navigation={
         <ComplianceNavigation current="review" onOpenAdmin={onOpenAdmin} onOpenRegister={onOpenRegister}
-          onOpenReviewQueue={() => heading.current?.focus()} onOpenTasks={onOpenTasks} onOpenGrievances={onOpenGrievances} />
+          onOpenReviewQueue={() => heading.current?.focus()} onOpenTasks={onOpenTasks} onOpenGrievances={onOpenGrievances}
+          onOpenIntake={onOpenIntake} />
       }>
       <header className="directory-heading">
         <div>
