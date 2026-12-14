@@ -1,0 +1,63 @@
+import { readJsonResponse, writeWithCsrf } from '../../shared/api'
+
+export type CatalogEntry = { id: string; name: string }
+export type RoleGrant = { roleId: string; name: string; departmentId: string | null }
+export type ManagedUser = {
+  id: string
+  displayName: string
+  email: string
+  isActive: boolean
+  departmentId: string | null
+  roles: RoleGrant[]
+}
+
+export type AdminDirectory = {
+  users: ManagedUser[]
+  roles: CatalogEntry[]
+  departments: CatalogEntry[]
+}
+
+const adminPath = '/api/admin'
+
+function readResponse<T>(response: Response): Promise<T> {
+  return readJsonResponse<T>(response, 'Only a System Administrator can manage users, roles, and departments.')
+}
+
+async function get<T>(path: string, signal: AbortSignal) {
+  return readResponse<T>(await fetch(`${adminPath}/${path}`, { cache: 'no-store', signal }))
+}
+
+export async function getDirectory(signal: AbortSignal): Promise<AdminDirectory> {
+  const [users, roles, departments] = await Promise.all([
+    get<ManagedUser[]>('users', signal),
+    get<CatalogEntry[]>('roles', signal),
+    get<CatalogEntry[]>('departments', signal),
+  ])
+  return { users, roles, departments }
+}
+
+export async function createUser(form: {
+  displayName: string; email: string; password: string; departmentId: string | null
+}) {
+  return readResponse<ManagedUser>(await writeWithCsrf(`${adminPath}/users`, form))
+}
+
+export async function createDepartment(name: string) {
+  return readResponse<CatalogEntry>(await writeWithCsrf(`${adminPath}/departments`, { name }))
+}
+
+export async function setUserDepartment(userId: string, departmentId: string | null) {
+  return readResponse<{ userId: string; departmentId: string | null }>(
+    await writeWithCsrf(`${adminPath}/users/${userId}/department`, { departmentId }, 'PUT'),
+  )
+}
+
+export async function assignRole(userId: string, roleId: string, departmentId: string | null) {
+  return readResponse<RoleGrant>(await writeWithCsrf(`${adminPath}/users/${userId}/roles`, {
+    roleId, departmentId,
+  }))
+}
+
+export function roleLabel(name: string) {
+  return name.replace(/([a-z])([A-Z])/g, '$1 $2')
+}
