@@ -7,9 +7,11 @@ import { ObligationDialog } from '../features/compliance/ObligationDialog'
 import { WorkspaceLayout } from '../widgets/WorkspaceLayout'
 import './compliance-register.css'
 
-type ComplianceRegisterProps = { account: Account; onSignedOut: () => void; onOpenAdmin?: () => void }
+type ComplianceRegisterProps = {
+  account: Account; onSignedOut: () => void; onOpenAdmin?: () => void; onOpenTasks?: () => void
+}
 
-export function ComplianceRegisterPage({ account, onSignedOut, onOpenAdmin }: ComplianceRegisterProps) {
+export function ComplianceRegisterPage({ account, onSignedOut, onOpenAdmin, onOpenTasks }: ComplianceRegisterProps) {
   const [register, setRegister] = useState<Register | null>(null)
   const [loadError, setLoadError] = useState('')
   const [attempt, setAttempt] = useState(0)
@@ -74,6 +76,7 @@ export function ComplianceRegisterPage({ account, onSignedOut, onOpenAdmin }: Co
           <button className="admin-nav-link" type="button" aria-current="page" onClick={() => heading.current?.focus()}>
             Obligation register
           </button>
+          {onOpenTasks && <button className="admin-nav-link" type="button" onClick={onOpenTasks}>My Tasks</button>}
         </>
       )}>
       <header className="directory-heading">

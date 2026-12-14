@@ -83,10 +83,12 @@ app.UseHttpsRedirection();
 app.UseRateLimiter();
 app.UseAuthentication();
 app.UseAuthorization();
+app.UseAntiforgery();
 
 app.MapControllers();
 app.MapAccountEndpoints();
 app.MapAdminEndpoints();
 app.MapComplianceEndpoints();
+app.MapMyComplianceTasks();
 
 app.Run();

@@ -3,12 +3,13 @@ export async function writeWithCsrf(path: string, body?: object, method: 'POST' 
   if (!csrfResponse.ok) throw new Error('Couldn’t start a request to CGMS.')
   const { token } = await csrfResponse.json() as { token: string }
   const headers = new Headers({ 'X-CSRF-TOKEN': token })
-  if (body) headers.set('Content-Type', 'application/json')
+  const form = body instanceof FormData
+  if (body && !form) headers.set('Content-Type', 'application/json')
 
   return fetch(path, {
     method,
     headers,
-    body: body ? JSON.stringify(body) : undefined,
+    body: form ? body : body ? JSON.stringify(body) : undefined,
   })
 }
 

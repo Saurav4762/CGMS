@@ -8,11 +8,14 @@ type AdminLayoutProps = {
   name: string
   onSignedOut: () => void
   onOpenCompliance?: () => void
+  onOpenTasks?: () => void
   section: AdminSection
   onSectionChange: (section: AdminSection) => void
 }
 
-export function AdminLayout({ children, name, onSignedOut, onOpenCompliance, section, onSectionChange }: AdminLayoutProps) {
+export function AdminLayout({
+  children, name, onSignedOut, onOpenCompliance, onOpenTasks, section, onSectionChange,
+}: AdminLayoutProps) {
   return (
     <WorkspaceLayout name={name} role="System Administrator" onSignedOut={onSignedOut}
       navigation={(
@@ -22,6 +25,7 @@ export function AdminLayout({ children, name, onSignedOut, onOpenCompliance, sec
           <button className="admin-nav-link" type="button" aria-current={section === 'departments' ? 'page' : undefined}
             onClick={() => onSectionChange('departments')}>Departments</button>
           {onOpenCompliance && <button className="admin-nav-link" type="button" onClick={onOpenCompliance}>Obligation register</button>}
+          {onOpenTasks && <button className="admin-nav-link" type="button" onClick={onOpenTasks}>My Tasks</button>}
         </>
       )}>
       {children}

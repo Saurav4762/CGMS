@@ -13,9 +13,10 @@ internal static class ComplianceEndpoints
     public static void MapComplianceEndpoints(this WebApplication app)
     {
         var compliance = app.MapGroup("/api/compliance").RequireAuthorization();
-        compliance.AddEndpointFilter<ComplianceScopeFilter>();
+        compliance.AddEndpointFilter((context, next) => ComplianceScopeFilter.InvokeAsync(context, next, RoleNames.ComplianceManager));
         compliance.MapGet("/register", GetRegisterAsync);
         compliance.MapGet("/obligations/{obligationId:guid}", GetObligationAsync);
+        compliance.MapGet("/obligations/{obligationId:guid}/tasks/{taskId:guid}/evidence/{evidenceId:guid}", DownloadEvidenceAsync);
 
         var writes = compliance.MapGroup("");
         writes.WithMetadata(new RequestSizeLimitAttribute(32_768));
@@ -63,7 +64,24 @@ internal static class ComplianceEndpoints
              join owner in database.Users on task.OwnerId equals owner.Id
              where task.ObligationId == obligation.Id
              orderby task.DueDate, owner.DisplayName, task.Id
-             select new TaskDetails(task.Id, owner.Id, owner.DisplayName, task.DueDate, task.Status)).ToList());
+             select new TaskDetails(task.Id, owner.Id, owner.DisplayName, task.DueDate, task.Status, task.ProgressNote,
+                 (from evidence in database.ComplianceEvidence
+                  where evidence.TaskId == task.Id
+                  orderby evidence.SubmittedAt descending, evidence.Id
+                  select new EvidenceInfo(evidence.Id, evidence.FileName, evidence.Note, evidence.SubmittedAt)).ToList())).ToList());
+
+    private static Task<IResult> DownloadEvidenceAsync(Guid obligationId, Guid taskId, Guid evidenceId,
+        HttpContext context, CgmsDbContext database, CancellationToken cancellationToken)
+    {
+        var authorizedTasks = from task in database.ComplianceTasks
+                              join obligation in InScopeObligations(database, context.Features.Get<ComplianceScope>()!)
+                                  on task.ObligationId equals obligation.Id
+                              where obligation.Id == obligationId && task.Id == taskId
+                              select task.Id;
+        return EvidenceFiles.DownloadAsync(database.ComplianceEvidence.AsNoTracking()
+            .Where(evidence => evidence.Id == evidenceId && evidence.TaskId == taskId && authorizedTasks.Contains(evidence.TaskId)),
+            context, cancellationToken);
+    }
 
     private static IQueryable<User> EligibleAssignees(CgmsDbContext database) =>
         database.Users.Where(user => user.IsActive && user.PasswordHash != null && user.DepartmentId != null);
@@ -158,7 +176,7 @@ internal static class ComplianceEndpoints
             return TypedResults.Conflict(new { Error = "The obligation or user changed. Refresh and try again." });
         }
 
-        return TypedResults.Json(new TaskDetails(task.Id, task.OwnerId, owner.DisplayName, task.DueDate, task.Status),
+        return TypedResults.Json(new TaskDetails(task.Id, task.OwnerId, owner.DisplayName, task.DueDate, task.Status, null, []),
             statusCode: StatusCodes.Status201Created);
     }
 
@@ -168,5 +186,6 @@ internal static class ComplianceEndpoints
     private sealed record ObligationDetails(Guid Id, Guid DepartmentId, string Title, string Description,
         string? SourceReference, List<TaskDetails> Tasks);
     private sealed record TaskDetails(Guid Id, Guid OwnerId, string OwnerName, DateOnly DueDate,
-        [property: JsonConverter(typeof(JsonStringEnumConverter<ComplianceTaskStatus>))] ComplianceTaskStatus Status);
+        [property: JsonConverter(typeof(JsonStringEnumConverter<ComplianceTaskStatus>))] ComplianceTaskStatus Status,
+        string? ProgressNote, List<EvidenceInfo> Evidence);
 }
