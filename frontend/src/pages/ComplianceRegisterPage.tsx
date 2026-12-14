@@ -4,14 +4,18 @@ import { getRegister } from '../features/compliance/api'
 import type { ComplianceTask, Obligation, Register } from '../features/compliance/api'
 import { ObligationDetails } from '../features/compliance/ObligationDetails'
 import { ObligationDialog } from '../features/compliance/ObligationDialog'
+import { ComplianceNavigation } from '../widgets/ComplianceNavigation'
 import { WorkspaceLayout } from '../widgets/WorkspaceLayout'
 import './compliance-register.css'
 
 type ComplianceRegisterProps = {
-  account: Account; onSignedOut: () => void; onOpenAdmin?: () => void; onOpenTasks?: () => void
+  account: Account; onSignedOut: () => void; onOpenAdmin?: () => void;
+  onOpenTasks?: () => void; onOpenReviewQueue: () => void
 }
 
-export function ComplianceRegisterPage({ account, onSignedOut, onOpenAdmin, onOpenTasks }: ComplianceRegisterProps) {
+export function ComplianceRegisterPage({
+  account, onSignedOut, onOpenAdmin, onOpenTasks, onOpenReviewQueue,
+}: ComplianceRegisterProps) {
   const [register, setRegister] = useState<Register | null>(null)
   const [loadError, setLoadError] = useState('')
   const [attempt, setAttempt] = useState(0)
@@ -70,15 +74,10 @@ export function ComplianceRegisterPage({ account, onSignedOut, onOpenAdmin, onOp
 
   return (
     <WorkspaceLayout name={account.displayName} role="Compliance Manager" onSignedOut={onSignedOut}
-      navigation={(
-        <>
-          {onOpenAdmin && <button className="admin-nav-link" type="button" onClick={onOpenAdmin}>Administration</button>}
-          <button className="admin-nav-link" type="button" aria-current="page" onClick={() => heading.current?.focus()}>
-            Obligation register
-          </button>
-          {onOpenTasks && <button className="admin-nav-link" type="button" onClick={onOpenTasks}>My Tasks</button>}
-        </>
-      )}>
+      navigation={
+        <ComplianceNavigation current="register" onOpenAdmin={onOpenAdmin} onOpenRegister={() => heading.current?.focus()}
+          onOpenReviewQueue={onOpenReviewQueue} onOpenTasks={onOpenTasks} />
+      }>
       <header className="directory-heading">
         <div>
           <h1 ref={heading} tabIndex={-1}>Obligation register</h1>

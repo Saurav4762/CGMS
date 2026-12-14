@@ -16,6 +16,8 @@ type MyTasksProps = {
   onOpenRegister?: () => void
 }
 
+const reviewDate = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' })
+
 export function MyTasksPage({ account, onSignedOut, onOpenAdmin, onOpenRegister }: MyTasksProps) {
   const heading = useRef<HTMLHeadingElement>(null)
   const [tasks, setTasks] = useState<MyTask[] | null>(null)
@@ -122,6 +124,18 @@ export function MyTasksPage({ account, onSignedOut, onOpenAdmin, onOpenRegister 
                   {selected.sourceReference && <div><dt>Source reference</dt><dd>{selected.sourceReference}</dd></div>}
                 </dl>
               </div>
+              {selected.latestReview && (
+                <div className="owner-task-section">
+                  <h3>Latest review</h3>
+                  <p className="review-outcome">
+                    <strong>{selected.latestReview.decision === 'Approved' ? 'Approved' : 'Changes requested'}</strong>
+                    <time dateTime={selected.latestReview.reviewedAt}>
+                      {reviewDate.format(new Date(selected.latestReview.reviewedAt))}
+                    </time>
+                  </p>
+                  {selected.latestReview.note && <p className="obligation-description">{selected.latestReview.note}</p>}
+                </div>
+              )}
               <div className="owner-task-section">
                 <h3>Progress</h3>
                 <p className="obligation-description">{selected.progressNote || 'No progress note yet.'}</p>

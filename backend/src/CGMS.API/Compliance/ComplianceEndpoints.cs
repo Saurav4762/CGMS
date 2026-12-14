@@ -23,6 +23,7 @@ internal static class ComplianceEndpoints
         writes.AddEndpointFilter<CsrfValidationFilter>();
         writes.MapPost("/obligations", CreateObligationAsync);
         writes.MapPost("/obligations/{obligationId:guid}/tasks", AssignTaskAsync);
+        ReviewQueueEndpoints.MapReviewQueue(compliance, writes);
     }
 
     private static async Task<IResult> GetRegisterAsync(HttpContext context, CgmsDbContext database,
@@ -50,7 +51,7 @@ internal static class ComplianceEndpoints
         return obligation is null ? Results.NotFound() : Results.Ok(obligation);
     }
 
-    private static IQueryable<ComplianceObligation> InScopeObligations(CgmsDbContext database, ComplianceScope scope) =>
+    internal static IQueryable<ComplianceObligation> InScopeObligations(CgmsDbContext database, ComplianceScope scope) =>
         database.ComplianceObligations.AsNoTracking()
             .Where(obligation => scope.OrganizationWide || scope.DepartmentIds.Contains(obligation.DepartmentId));
 

@@ -161,6 +161,24 @@
   gap: 8px;
 }
 
+.review-list-item {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.review-list-item time,
+.review-outcome time {
+  color: #4c6258;
+  font-size: .85rem;
+}
+
+.review-outcome {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 8px 14px;
+  margin: 10px 0 0;
+}
+
 .evidence-list {
   display: grid;
   gap: 10px;
