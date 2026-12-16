@@ -50,10 +50,10 @@ public sealed class GrievanceIntakeService(IGrievanceIntakeRepository intake, IW
             return CaseUnavailable();
         }
 
-        var category = request.Category?.Trim();
-        if (string.IsNullOrEmpty(category) || category.Length > 100 || category.Contains('\0'))
+        var requestedCategory = request.Category?.Trim();
+        if (string.IsNullOrEmpty(requestedCategory) || requestedCategory.Length > 100 || requestedCategory.Contains('\0'))
         {
-            return Invalid("Enter a category of 1 to 100 characters.");
+            return Invalid("Choose an active grievance category.");
         }
 
         if (request.DepartmentId is Guid departmentId)
@@ -69,6 +69,9 @@ public sealed class GrievanceIntakeService(IGrievanceIntakeRepository intake, IW
             return Denied();
         }
 
+        var category = await intake.FindActiveCategoryAsync(GrievanceCategory.NormalizeName(requestedCategory), cancellationToken);
+        if (category is null) return Invalid("Choose an active grievance category. Refresh the queue if the list changed.");
+
         await using var transaction = await database.BeginTransactionAsync(cancellationToken);
         try
         {
@@ -77,8 +80,8 @@ public sealed class GrievanceIntakeService(IGrievanceIntakeRepository intake, IW
             if (updated == 0) return CaseChanged();
 
             List<WorkflowAuditService.Change> changes = [];
-            if (request.PreviousCategory != category)
-                changes.Add(new("Category", category, request.PreviousCategory));
+            if (request.PreviousCategory != category.Name)
+                changes.Add(new("Category", category.Name, request.PreviousCategory));
             if (request.PreviousDepartmentId != request.DepartmentId)
                 changes.Add(new("Department ID", request.DepartmentId?.ToString() ?? "Unassigned",
                     request.PreviousDepartmentId?.ToString() ?? "Unassigned"));
@@ -88,7 +91,7 @@ public sealed class GrievanceIntakeService(IGrievanceIntakeRepository intake, IW
                 await database.SaveChangesAsync(cancellationToken);
             }
             await transaction.CommitAsync(cancellationToken);
-            return Success(new { Category = category, request.DepartmentId });
+            return Success(new { Category = category.Name, request.DepartmentId });
         }
         catch (PersistenceException exception) when (exception is
             { Error: PersistenceError.MissingReference, Constraint: PersistenceConstraint.GrievanceDepartment })

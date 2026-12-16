@@ -18,7 +18,9 @@ internal sealed class GrievanceIntakeRepository(IWorkflowStore database) : IGrie
             .Where(department => scope.OrganizationWide || scope.DepartmentIds.Contains(department.Id))
             .OrderBy(department => department.Name).Select(department => new IntakeDepartment(department.Id, department.Name))
             .ToArrayAsync(cancellationToken);
-        return new(cases, departments, scope.OrganizationWide);
+        var categories = await ActiveCategories().OrderBy(category => category.Name)
+            .Select(category => new GrievanceCategoryOption(category.Id, category.Name)).ToArrayAsync(cancellationToken);
+        return new(cases, departments, scope.OrganizationWide, categories);
     }
 
     public async Task<GrievanceIntakeDetail?> GetCaseAsync(RoleScope scope, string reference,
@@ -52,10 +54,18 @@ internal sealed class GrievanceIntakeRepository(IWorkflowStore database) : IGrie
     public Task<bool> DepartmentExistsAsync(Guid departmentId, CancellationToken cancellationToken) =>
         database.Query<Department>().AnyAsync(item => item.Id == departmentId, cancellationToken);
 
-    public Task<int> UpdatePendingCategoryAsync(RoleScope scope, string reference, string category, Guid? departmentId,
-        string? previousCategory, Guid? previousDepartmentId, CancellationToken cancellationToken) =>
-        database.CategorizeGrievancesAsync(Pending(FindCase(scope, reference)).Where(item =>
-            item.DepartmentId == previousDepartmentId && item.Category == previousCategory), category, departmentId, cancellationToken);
+    public Task<GrievanceCategoryOption?> FindActiveCategoryAsync(string normalizedName, CancellationToken cancellationToken) =>
+        ActiveCategories().Where(item => item.NormalizedName == normalizedName)
+            .Select(item => new GrievanceCategoryOption(item.Id, item.Name)).SingleOrDefaultAsync(cancellationToken);
+
+    public Task<int> UpdatePendingCategoryAsync(RoleScope scope, string reference, GrievanceCategoryOption category, Guid? departmentId,
+        string? previousCategory, Guid? previousDepartmentId, CancellationToken cancellationToken)
+    {
+        var currentCategory = ActiveCategories().Where(item => item.Id == category.Id && item.Name == category.Name);
+        return database.CategorizeGrievancesAsync(Pending(FindCase(scope, reference)).Where(item =>
+            item.DepartmentId == previousDepartmentId && item.Category == previousCategory && currentCategory.Any()),
+            category.Name, departmentId, cancellationToken);
+    }
 
     public Task<IntakeAssignmentCase?> FindCaseForAssignmentAsync(RoleScope scope, string reference,
         CancellationToken cancellationToken) => FindCase(scope, reference)
@@ -75,6 +85,9 @@ internal sealed class GrievanceIntakeRepository(IWorkflowStore database) : IGrie
     }
 
     public void AddAssignment(GrievanceAssignment assignment) => database.Add(assignment);
+
+    private IQueryable<GrievanceCategory> ActiveCategories() =>
+        database.Query<GrievanceCategory>().AsNoTracking().Where(item => item.IsActive);
 
     private IQueryable<Grievance> InScope(RoleScope scope) =>
         database.Query<Grievance>().Where(item => scope.OrganizationWide ||

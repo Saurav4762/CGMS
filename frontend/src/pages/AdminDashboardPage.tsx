@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState } from 'react'
 import { createDepartment, getDirectory, roleLabel } from '../features/admin/api'
-import type { AdminDirectory, CatalogEntry, ManagedUser, RoleGrant } from '../features/admin/api'
+import type { AdminDirectory, ManagedDepartment, ManagedUser, RoleGrant } from '../features/admin/api'
 import { FormDialog } from '../shared/FormDialog'
 import { DepartmentDirectory } from '../features/admin/DepartmentDirectory'
+import { GrievanceCategories } from '../features/admin/GrievanceCategories'
 import { AuditLog } from '../features/admin/AuditLog'
 import { UserDialog } from '../features/admin/UserDialog'
 import type { Account } from '../features/auth/api'
@@ -63,12 +64,19 @@ export function AdminDashboardPage({
     setNotice(`Assigned ${roleLabel(grant.name)} to ${user.displayName}.`)
   }
 
-  function addDepartment(department: CatalogEntry) {
+  function addDepartment(department: ManagedDepartment) {
     setDirectory((current) => current && {
       ...current,
       departments: [...current.departments, department].sort((first, second) => first.name.localeCompare(second.name)),
     })
     setNotice(`Created ${department.name}.`)
+  }
+
+  function saveDepartmentContact(department: ManagedDepartment) {
+    setDirectory((current) => current && { ...current,
+      departments: current.departments.map((item) => item.id === department.id ? department : item),
+    })
+    setNotice(`Saved the escalation contact for ${department.name}.`)
   }
 
   function changeUserDepartment(userId: string, departmentId: string | null) {
@@ -105,12 +113,13 @@ export function AdminDashboardPage({
     <AdminLayout name={account.displayName} onSignedOut={onSignedOut} onOpenCompliance={onOpenCompliance}
       onOpenTasks={onOpenTasks} onOpenGrievances={onOpenGrievances} onOpenIntake={onOpenIntake}
       section={section} onSectionChange={changeSection}>
-      {section === 'reporting' ? <ReportingDashboard /> : section === 'audit' ? <AuditLog /> : <>
+      {section === 'reporting' ? <ReportingDashboard /> : section === 'audit' ? <AuditLog />
+        : section === 'grievance-categories' ? <GrievanceCategories /> : <>
       <header className="directory-heading">
         <div>
           <h1 ref={heading} tabIndex={-1}>{showingDepartments ? 'Departments' : 'User management'}</h1>
           <p>{showingDepartments
-            ? 'Set up departments for user membership and role assignments.'
+            ? 'Manage departments, user membership, and escalation contacts.'
             : 'Manage user accounts, departments, and role assignments.'}</p>
         </div>
         <button className="primary-button dashboard-create" type="button" disabled={!directory}
@@ -128,7 +137,8 @@ export function AdminDashboardPage({
           }}>Try again</button>
         </div>
       ) : !directory ? <p className="directory-state" role="status">Loading directory…</p> : showingDepartments ? (
-        <DepartmentDirectory departments={directory.departments} users={directory.users} onViewUsers={viewDepartmentUsers} />
+        <DepartmentDirectory departments={directory.departments} users={directory.users} onViewUsers={viewDepartmentUsers}
+          onContactSaved={saveDepartmentContact} />
       ) : (
         <section className="directory-card" aria-labelledby="directory-title">
           <div className="directory-tools">

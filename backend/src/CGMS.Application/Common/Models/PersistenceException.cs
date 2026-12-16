@@ -18,6 +18,7 @@ public enum PersistenceConstraint
     ObligationDepartment,
     EvidenceReview,
     GrievanceReference,
+    GrievanceCategoryName,
     GrievanceSubmission,
     GrievanceDepartment,
     OutcomeReview,

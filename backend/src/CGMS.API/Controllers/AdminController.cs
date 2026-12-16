@@ -13,7 +13,8 @@ namespace CGMS.API.Controllers;
 [Route("api/admin")]
 [Authorize(Roles = RoleNames.SystemAdministrator)]
 [ResponseCache(NoStore = true)]
-public sealed class AdminController(AdministrationService service, ReportingService reporting, WorkflowAuditService audit) : WorkflowController
+public sealed class AdminController(AdministrationService service, GrievanceCategoryService categories,
+    ReportingService reporting, WorkflowAuditService audit) : WorkflowController
 {
     [HttpGet("reporting")]
     public async Task<IActionResult> GetReporting([FromQuery] DateOnly asOf, [FromQuery] string? department,
@@ -36,6 +37,29 @@ public sealed class AdminController(AdministrationService service, ReportingServ
     [HttpGet("departments/{departmentId:guid}")]
     public async Task<IActionResult> GetDepartment(Guid departmentId, CancellationToken cancellationToken) =>
         Respond(await service.GetDepartment(departmentId, cancellationToken));
+
+    [HttpPut("departments/{departmentId:guid}/escalation-contact")]
+    [RequestSizeLimit(8_192)]
+    [ValidateCsrf]
+    public async Task<IActionResult> SetEscalationContact(Guid departmentId, EscalationContactRequest request,
+        CancellationToken cancellationToken) =>
+        Respond(await service.SetEscalationContactAsync(departmentId, request, cancellationToken));
+
+    [HttpGet("grievance-categories")]
+    public async Task<IActionResult> GetGrievanceCategories(CancellationToken cancellationToken) =>
+        Respond(await categories.ListAsync(cancellationToken));
+
+    [HttpPost("grievance-categories")]
+    [RequestSizeLimit(8_192)]
+    [ValidateCsrf]
+    public async Task<IActionResult> CreateGrievanceCategory(GrievanceCategoryService.CreateRequest request,
+        CancellationToken cancellationToken) => Respond(await categories.CreateAsync(request, cancellationToken));
+
+    [HttpPut("grievance-categories/{categoryId:guid}")]
+    [RequestSizeLimit(8_192)]
+    [ValidateCsrf]
+    public async Task<IActionResult> UpdateGrievanceCategory(Guid categoryId, GrievanceCategoryService.UpdateRequest request,
+        CancellationToken cancellationToken) => Respond(await categories.UpdateAsync(categoryId, request, cancellationToken));
 
     [HttpGet("users")]
     public async Task<IActionResult> GetUsers(CancellationToken cancellationToken) =>

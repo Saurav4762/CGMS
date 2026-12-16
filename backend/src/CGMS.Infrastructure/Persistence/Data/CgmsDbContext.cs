@@ -14,6 +14,7 @@ public class CgmsDbContext(DbContextOptions<CgmsDbContext> options) : DbContext(
     public DbSet<ComplianceEvidence> ComplianceEvidence => Set<ComplianceEvidence>();
     public DbSet<ComplianceReview> ComplianceReviews => Set<ComplianceReview>();
     public DbSet<Grievance> Grievances => Set<Grievance>();
+    public DbSet<GrievanceCategory> GrievanceCategories => Set<GrievanceCategory>();
     public DbSet<GrievanceAssignment> GrievanceAssignments => Set<GrievanceAssignment>();
     public DbSet<GrievanceInvestigationNote> GrievanceInvestigationNotes => Set<GrievanceInvestigationNote>();
     public DbSet<GrievanceOutcomeProposal> GrievanceOutcomeProposals => Set<GrievanceOutcomeProposal>();

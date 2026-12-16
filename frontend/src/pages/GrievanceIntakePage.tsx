@@ -130,7 +130,7 @@ export function GrievanceIntakePage({
               )}
             </section>
             {selected && <IntakeCasePanel key={`${selected.reference}:${attempt}`} reference={selected.reference}
-              departments={queue.departments} allowsUnassigned={queue.allowsUnassigned} onChanged={refresh} />}
+              departments={queue.departments} categories={queue.categories} allowsUnassigned={queue.allowsUnassigned} onChanged={refresh} />}
           </div>
         )}
     </WorkspaceLayout>

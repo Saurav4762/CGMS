@@ -164,6 +164,25 @@ staff reroute it.
 | `GET /api/grievances/{reference}` | Returns the filer's submitted details and public status for that case. |
 | `POST /api/grievances` | Accepts `submissionId` (UUID), `subject`, `description`, and optional `category` and `departmentId`. Send the CSRF token. The API returns a generated case reference. Retry with the same submission ID to recover the original receipt. |
 
+## Grievance intake settings
+
+System Administrators can create, rename, archive, and reactivate categories in
+**Grievance categories**. Active categories appear in the intake picker. Intake
+validates the selection before saving its current name on the case. Existing
+case labels stay readable after a category is renamed or archived.
+
+Under **Departments**, admins can save one escalation contact name and email for
+each department. Use a person or team inbox. Leaving both fields blank clears
+the contact. Intake queue responses include the active category list and leave
+department contact details in the admin workspace.
+
+If the local audit-log migration and its model snapshot are already present,
+generate the settings migration when missing. The Development API applies it at startup.
+
+```powershell
+dotnet ef migrations add AddGrievanceIntakeSettings --project src/CGMS.Infrastructure --startup-project src/CGMS.API --output-dir Persistence/Migrations -- --environment Development
+```
+
 ## Grievance intake queue
 
 Grievance Intake Officers see submitted and acknowledged cases in their granted

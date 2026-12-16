@@ -82,6 +82,7 @@ internal sealed class EfWorkflowStore(CgmsDbContext database) : IWorkflowStore
             "FK_ComplianceObligations_Departments_DepartmentId" => PersistenceConstraint.ObligationDepartment,
             "IX_ComplianceReviews_EvidenceId" => PersistenceConstraint.EvidenceReview,
             "IX_Grievances_Reference" => PersistenceConstraint.GrievanceReference,
+            "IX_GrievanceCategories_NormalizedName" => PersistenceConstraint.GrievanceCategoryName,
             "PK_Grievances" => PersistenceConstraint.GrievanceSubmission,
             "FK_Grievances_Departments_DepartmentId" => PersistenceConstraint.GrievanceDepartment,
             "IX_GrievanceOutcomeReviews_ProposalId" => PersistenceConstraint.OutcomeReview,

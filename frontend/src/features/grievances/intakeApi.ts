@@ -12,6 +12,7 @@ export type IntakeCase = {
 export type IntakeQueue = {
   cases: IntakeCase[]
   departments: { id: string; name: string }[]
+  categories: { id: string; name: string }[]
   allowsUnassigned: boolean
 }
 export type IntakeDetails = {
