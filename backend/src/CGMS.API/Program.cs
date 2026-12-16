@@ -28,7 +28,9 @@ builder.Services.AddApplication();
 builder.Services.AddInfrastructure(connectionString);
 builder.Services.AddDeadlineEmail(builder.Configuration.GetSection("DeadlineEmail"));
 builder.Services.AddHostedService<DeadlineNotificationWorker>();
-builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationScheme)
+var universitySignIn = UniversitySignIn.Read(builder.Configuration);
+builder.Services.AddSingleton(universitySignIn);
+var authentication = builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationScheme)
     .AddCookie(options =>
     {
         options.Cookie.Name = "CGMS.Session";
