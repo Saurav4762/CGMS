@@ -69,8 +69,18 @@ internal static class MyTaskEndpoints
             return TypedResults.Conflict(new { Error = "Progress can be updated while work is open." });
         }
 
+        var newNote = string.IsNullOrEmpty(note) ? null : note;
+        if (task.Status != ComplianceTaskStatus.InProgress || task.ProgressNote != newNote)
+        {
+            List<WorkflowAudit.Change> changes = [];
+            if (task.Status != ComplianceTaskStatus.InProgress)
+                changes.Add(new("Status", "In progress", task.Status.ToString()));
+            if (task.ProgressNote != newNote)
+                changes.Add(new("Progress note", newNote is null ? "Cleared" : "Updated"));
+            WorkflowAudit.ComplianceTask(database, context, "Task progress updated", task.Id, [.. changes]);
+        }
         task.Status = ComplianceTaskStatus.InProgress;
-        task.ProgressNote = string.IsNullOrEmpty(note) ? null : note;
+        task.ProgressNote = newNote;
         try
         {
             await database.SaveChangesAsync(cancellationToken);
@@ -130,6 +140,8 @@ internal static class MyTaskEndpoints
             Note = string.IsNullOrEmpty(note) ? null : note,
             SubmittedAt = DateTimeOffset.UtcNow
         };
+        WorkflowAudit.ComplianceTask(database, context, "Evidence submitted", task.Id,
+            new WorkflowAudit.Change("Status", "Awaiting review", task.Status.ToString()));
         task.Status = ComplianceTaskStatus.AwaitingReview;
         database.ComplianceEvidence.Add(evidence);
         try

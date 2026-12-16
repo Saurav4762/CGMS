@@ -3,6 +3,7 @@ import { createDepartment, getDirectory, roleLabel } from '../features/admin/api
 import type { AdminDirectory, CatalogEntry, ManagedUser, RoleGrant } from '../features/admin/api'
 import { FormDialog } from '../shared/FormDialog'
 import { DepartmentDirectory } from '../features/admin/DepartmentDirectory'
+import { AuditLog } from '../features/admin/AuditLog'
 import { UserDialog } from '../features/admin/UserDialog'
 import type { Account } from '../features/auth/api'
 import { AdminLayout } from '../widgets/AdminLayout'
@@ -29,7 +30,7 @@ export function AdminDashboardPage({
   const heading = useRef<HTMLHeadingElement>(null)
 
   useEffect(() => {
-    if (section !== 'reporting') heading.current?.focus()
+    heading.current?.focus()
   }, [section])
 
   useEffect(() => {
@@ -104,7 +105,7 @@ export function AdminDashboardPage({
     <AdminLayout name={account.displayName} onSignedOut={onSignedOut} onOpenCompliance={onOpenCompliance}
       onOpenTasks={onOpenTasks} onOpenGrievances={onOpenGrievances} onOpenIntake={onOpenIntake}
       section={section} onSectionChange={changeSection}>
-      {section === 'reporting' ? <ReportingDashboard /> : <>
+      {section === 'reporting' ? <ReportingDashboard /> : section === 'audit' ? <AuditLog /> : <>
       <header className="directory-heading">
         <div>
           <h1 ref={heading} tabIndex={-1}>{showingDepartments ? 'Departments' : 'User management'}</h1>

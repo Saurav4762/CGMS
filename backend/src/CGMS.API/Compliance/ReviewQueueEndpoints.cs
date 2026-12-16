@@ -80,6 +80,8 @@ internal static class ReviewQueueEndpoints
 
         var reviewedAt = DateTimeOffset.UtcNow;
         var approved = decision == ComplianceReviewDecision.Approved;
+        WorkflowAudit.ComplianceTask(database, context, approved ? "Task approved" : "Task changes requested", task.Id,
+            new WorkflowAudit.Change("Status", approved ? "Completed" : "Changes requested", "Awaiting review"));
         task.Status = approved ? ComplianceTaskStatus.Completed : ComplianceTaskStatus.ChangesRequested;
         task.CompletedAt = approved ? reviewedAt : null;
         database.ComplianceReviews.Add(new ComplianceReview

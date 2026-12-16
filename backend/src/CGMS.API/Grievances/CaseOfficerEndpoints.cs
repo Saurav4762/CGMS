@@ -127,6 +127,9 @@ internal static class CaseOfficerEndpoints
             });
         }
 
+        var noteAdded = status == GrievanceStatus.Investigating;
+        WorkflowAudit.Grievance(database, context, noteAdded ? "Investigation note added" : "Outcome proposed", reference,
+            new WorkflowAudit.Change("Status", noteAdded ? "Investigating" : "Awaiting review"));
         await database.SaveChangesAsync(cancellationToken);
         await transaction.CommitAsync(cancellationToken);
         return TypedResults.Ok(new { Status = status.ToString() });

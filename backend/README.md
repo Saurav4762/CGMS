@@ -246,3 +246,24 @@ and the seven-day window includes that date through seven days later. Use the
 optional `department` query parameter to select a department ID or `unassigned`
 for grievances without a department. Set `deadlines` to `all`, `overdue`, or
 `next7`, and use the one-based `page` parameter to page through deadline results.
+
+## Workflow audit log
+
+System Administrators can open Audit log to see who made a workflow change,
+when it happened, the record reference, and changed fields. The log records
+new changes from the compliance obligation and task workflows and the grievance
+workflow from submission through closure. It leaves evidence files, private
+notes, grievance descriptions, proposed outcomes, feedback, and filer messages
+in their original workflows. Existing workflow history is not backfilled.
+
+`GET /api/admin/audit-log` returns up to 25 events, newest entries first. Filter
+by `workflow` (`compliance` or `grievance`) and an exact `reference` (case
+reference or task/obligation ID). Pass the response's `nextBefore` value as the
+`before` query parameter to load older events.
+
+Generate the audit migration when it is missing from your local migration
+chain. The Development API applies it on startup.
+
+```powershell
+dotnet ef migrations add AddWorkflowAuditLog --project src/CGMS.Infrastructure --startup-project src/CGMS.API --output-dir Persistence/Migrations -- --environment Development
+```

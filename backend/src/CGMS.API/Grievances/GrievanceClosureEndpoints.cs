@@ -104,6 +104,8 @@ internal static class GrievanceClosureEndpoints
                 GrievanceId = caseId.Value, ReviewId = request.ReviewId,
                 SharedById = scope.UserId, Message = message, SharedAt = sharedAt
             });
+            WorkflowAudit.Grievance(database, context, "Outcome shared", reference,
+                new WorkflowAudit.Change("Publication", "Shared with filer"));
             await database.SaveChangesAsync(cancellationToken);
             await transaction.CommitAsync(cancellationToken);
             return TypedResults.Ok(new SharedOutcome(message, sharedAt));
@@ -138,6 +140,9 @@ internal static class GrievanceClosureEndpoints
             cancellationToken);
         if (recorded == 0) return Changed();
 
+        WorkflowAudit.Grievance(database, context, "Grievance closed", reference,
+            new WorkflowAudit.Change("Status", "Closed", "Resolved"));
+        await database.SaveChangesAsync(cancellationToken);
         await transaction.CommitAsync(cancellationToken);
         return TypedResults.Ok(new { Status = "Closed", ClosedAt = closedAt });
     }

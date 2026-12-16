@@ -87,10 +87,15 @@ internal static class GrievanceIntakeEndpoints
         CancellationToken cancellationToken)
     {
         var cases = FindCase(database, context, reference);
+        await using var transaction = await database.Database.BeginTransactionAsync(cancellationToken);
         var updated = await cases.Where(item => item.Status == GrievanceStatus.Submitted)
             .ExecuteUpdateAsync(setters => setters.SetProperty(item => item.Status, GrievanceStatus.Acknowledged), cancellationToken);
         if (updated > 0)
         {
+            WorkflowAudit.Grievance(database, context, "Grievance acknowledged", reference,
+                new WorkflowAudit.Change("Status", "Acknowledged", "Submitted"));
+            await database.SaveChangesAsync(cancellationToken);
+            await transaction.CommitAsync(cancellationToken);
             return TypedResults.Ok(new { Status = "Acknowledged" });
         }
 
@@ -132,13 +137,28 @@ internal static class GrievanceIntakeEndpoints
             return TypedResults.Forbid();
         }
 
+        await using var transaction = await database.Database.BeginTransactionAsync(cancellationToken);
         try
         {
             var updated = await Pending(caseQuery)
                 .Where(item => item.DepartmentId == request.PreviousDepartmentId && item.Category == request.PreviousCategory)
                 .ExecuteUpdateAsync(setters => setters.SetProperty(item => item.Category, category)
                     .SetProperty(item => item.DepartmentId, request.DepartmentId), cancellationToken);
-            return updated == 0 ? CaseChanged() : TypedResults.Ok(new { Category = category, request.DepartmentId });
+            if (updated == 0) return CaseChanged();
+
+            List<WorkflowAudit.Change> changes = [];
+            if (request.PreviousCategory != category)
+                changes.Add(new("Category", category, request.PreviousCategory));
+            if (request.PreviousDepartmentId != request.DepartmentId)
+                changes.Add(new("Department ID", request.DepartmentId?.ToString() ?? "Unassigned",
+                    request.PreviousDepartmentId?.ToString() ?? "Unassigned"));
+            if (changes.Count > 0)
+            {
+                WorkflowAudit.Grievance(database, context, "Grievance categorized", reference, [.. changes]);
+                await database.SaveChangesAsync(cancellationToken);
+            }
+            await transaction.CommitAsync(cancellationToken);
+            return TypedResults.Ok(new { Category = category, request.DepartmentId });
         }
         catch (PostgresException exception) when (exception is
             { SqlState: PostgresErrorCodes.ForeignKeyViolation, ConstraintName: "FK_Grievances_Departments_DepartmentId" })
@@ -189,6 +209,9 @@ internal static class GrievanceIntakeEndpoints
                 Kind = GrievanceAssignmentKind.CaseOfficer
             };
             database.GrievanceAssignments.Add(assignment);
+            WorkflowAudit.Grievance(database, context, "Case officer assigned", reference,
+                new("Case officer", officer.DisplayName), new("Officer ID", officer.Id.ToString()),
+                new("Status", "Assigned", "Acknowledged"));
             await database.SaveChangesAsync(cancellationToken);
             await transaction.CommitAsync(cancellationToken);
             return TypedResults.Ok(new { OfficerName = officer.DisplayName, Status = "Assigned" });

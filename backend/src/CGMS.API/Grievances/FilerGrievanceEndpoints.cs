@@ -111,6 +111,8 @@ internal static class FilerGrievanceEndpoints
             Category = string.IsNullOrEmpty(category) ? null : category
         };
         database.Grievances.Add(grievance);
+        var audit = WorkflowAudit.Grievance(database, context, "Grievance submitted", grievance.Reference,
+            new("Status", "Submitted"), new("Department ID", grievance.DepartmentId?.ToString() ?? "Unassigned"));
         for (var attempt = 0; attempt < 3; attempt++)
         {
             try
@@ -124,6 +126,7 @@ internal static class FilerGrievanceEndpoints
                 { SqlState: PostgresErrorCodes.UniqueViolation, ConstraintName: "IX_Grievances_Reference" })
             {
                 grievance.Reference = NewReference();
+                audit.Reference = grievance.Reference;
             }
             catch (DbUpdateException exception) when (exception.InnerException is PostgresException
                 { SqlState: PostgresErrorCodes.UniqueViolation, ConstraintName: "PK_Grievances" })

@@ -19,9 +19,22 @@ public class CgmsDbContext(DbContextOptions<CgmsDbContext> options) : DbContext(
     public DbSet<GrievanceOutcomeProposal> GrievanceOutcomeProposals => Set<GrievanceOutcomeProposal>();
     public DbSet<GrievanceOutcomeReview> GrievanceOutcomeReviews => Set<GrievanceOutcomeReview>();
     public DbSet<GrievanceOutcomePublication> GrievanceOutcomePublications => Set<GrievanceOutcomePublication>();
+    public DbSet<WorkflowAuditEvent> WorkflowAuditEvents => Set<WorkflowAuditEvent>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
+        modelBuilder.Entity<WorkflowAuditEvent>(entity =>
+        {
+            entity.Property(item => item.ActorName).HasMaxLength(200);
+            entity.Property(item => item.Workflow).HasMaxLength(20);
+            entity.Property(item => item.Action).HasMaxLength(80);
+            entity.Property(item => item.TargetType).HasMaxLength(20);
+            entity.Property(item => item.Reference).HasMaxLength(50);
+            entity.Property(item => item.Changes).HasColumnType("jsonb");
+            entity.HasIndex(item => new { item.Workflow, item.Id });
+            entity.HasIndex(item => new { item.Reference, item.Id });
+        });
+
         modelBuilder.Entity<Department>(entity =>
         {
             entity.Property(department => department.Name).HasMaxLength(200);

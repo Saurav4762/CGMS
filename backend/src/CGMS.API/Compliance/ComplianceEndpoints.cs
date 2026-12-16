@@ -126,6 +126,8 @@ internal static class ComplianceEndpoints
             SourceReference = string.IsNullOrEmpty(source) ? null : source
         };
         database.ComplianceObligations.Add(obligation);
+        WorkflowAudit.Record(database, context, "compliance", "Obligation created", "Obligation", obligation.Id.ToString(),
+            new("Title", title), new("Department ID", request.DepartmentId.ToString()));
         try
         {
             await database.SaveChangesAsync(cancellationToken);
@@ -167,6 +169,10 @@ internal static class ComplianceEndpoints
 
         var task = new ComplianceTask { ObligationId = obligationId, OwnerId = owner.Id, DueDate = dueDate };
         database.ComplianceTasks.Add(task);
+        WorkflowAudit.ComplianceTask(database, context, "Task assigned", task.Id,
+            new("Obligation ID", obligationId.ToString()), new("Owner", owner.DisplayName),
+            new("Owner ID", owner.Id.ToString()), new("Due date", dueDate.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture)),
+            new("Status", "Assigned"));
         try
         {
             await database.SaveChangesAsync(cancellationToken);

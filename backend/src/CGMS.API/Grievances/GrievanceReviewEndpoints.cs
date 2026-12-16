@@ -101,6 +101,8 @@ internal static class GrievanceReviewEndpoints
                 ProposalId = request.ProposalId, ReviewerId = scope.UserId, Approved = request.Approve,
                 Feedback = feedback, ReviewedAt = DateTimeOffset.UtcNow
             });
+            WorkflowAudit.Grievance(database, context, request.Approve ? "Outcome approved" : "Outcome changes requested", reference,
+                new WorkflowAudit.Change("Status", status.ToString(), "Awaiting review"));
             await database.SaveChangesAsync(cancellationToken);
             await transaction.CommitAsync(cancellationToken);
             return TypedResults.Ok(new { Status = status.ToString() });

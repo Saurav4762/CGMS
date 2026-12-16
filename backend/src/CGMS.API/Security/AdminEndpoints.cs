@@ -21,6 +21,7 @@ internal static class AdminEndpoints
             return next(context);
         });
         admin.MapGet("/reporting", AdminReporting.GetAsync);
+        admin.MapGet("/audit-log", WorkflowAudit.ReadAsync);
         admin.MapGet("/roles", async (CgmsDbContext database, CancellationToken cancellationToken) =>
             TypedResults.Ok(await database.Roles.AsNoTracking().OrderBy(role => role.Name)
                 .Select(role => new { role.Id, role.Name }).ToArrayAsync(cancellationToken)));

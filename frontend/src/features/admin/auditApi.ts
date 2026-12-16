@@ -1,0 +1,24 @@
+import { readJsonResponse } from '../../shared/api'
+
+export type AuditWorkflow = 'compliance' | 'grievance'
+export type AuditFilter = { workflow: AuditWorkflow | ''; reference: string }
+type AuditChange = { field: string; newValue: string | null; previousValue: string | null }
+type AuditEvent = {
+  id: number
+  actorId: string
+  actorName: string
+  occurredAt: string
+  workflow: AuditWorkflow
+  action: string
+  targetType: string
+  reference: string
+  changes: AuditChange[]
+}
+export type AuditPage = { events: AuditEvent[]; nextBefore: number | null }
+
+export async function getAuditLog(filter: AuditFilter, before: number | null, signal: AbortSignal) {
+  const query = new URLSearchParams(filter)
+  if (before !== null) query.set('before', String(before))
+  const response = await fetch(`/api/admin/audit-log?${query}`, { cache: 'no-store', signal })
+  return readJsonResponse<AuditPage>(response, 'You need System Administrator access to view the audit log.')
+}
