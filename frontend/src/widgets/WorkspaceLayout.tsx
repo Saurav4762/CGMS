@@ -1,6 +1,7 @@
-import { useState } from 'react'
+import { useContext, useState } from 'react'
 import type { ReactNode } from 'react'
 import { signOut } from '../features/auth/api'
+import { WorkspaceNavigationContext } from './WorkspaceNavigationContext'
 import './workspace.css'
 
 type WorkspaceLayoutProps = {
@@ -12,6 +13,7 @@ type WorkspaceLayoutProps = {
 }
 
 export function WorkspaceLayout({ children, name, role, navigation, onSignedOut }: WorkspaceLayoutProps) {
+  const extraNavigation = useContext(WorkspaceNavigationContext)
   const [signingOut, setSigningOut] = useState(false)
   const [error, setError] = useState('')
 
@@ -35,7 +37,7 @@ export function WorkspaceLayout({ children, name, role, navigation, onSignedOut 
           <span className="wordmark-icon" aria-hidden="true"><i /><i /><i /></span>
           <span>CGMS</span>
         </a>
-        <nav aria-label="Workspace">{navigation}</nav>
+        <nav aria-label="Workspace">{navigation}{extraNavigation}</nav>
       </header>
       <div className="admin-workspace">
         <div className="admin-topbar">

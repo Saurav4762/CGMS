@@ -1,0 +1,73 @@
+using CGMS.API.Security;
+using CGMS.API.Services;
+using CGMS.Domain.Entities;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
+using static CGMS.API.Services.AdministrationService;
+
+namespace CGMS.API.Controllers;
+
+[ApiController]
+[Route("api/admin")]
+[Authorize(Roles = RoleNames.SystemAdministrator)]
+[ResponseCache(NoStore = true)]
+public sealed class AdminController(AdministrationService service, ReportingService reporting, WorkflowAuditService audit) : WorkflowController
+{
+    [HttpGet("reporting")]
+    public async Task<IActionResult> GetReporting([FromQuery] DateOnly asOf, [FromQuery] string? department,
+        [FromQuery] string? deadlines, [FromQuery] int? page, CancellationToken cancellationToken) =>
+        Respond(await reporting.GetAsync(asOf, department, deadlines, page, cancellationToken));
+
+    [HttpGet("audit-log")]
+    public async Task<IActionResult> GetAuditLog([FromQuery] string? workflow, [FromQuery] string? reference, [FromQuery] long? before,
+        CancellationToken cancellationToken) =>
+        Respond(await audit.ReadAsync(workflow, reference, before, cancellationToken));
+
+    [HttpGet("roles")]
+    public async Task<IActionResult> GetRoles(CancellationToken cancellationToken) =>
+        Respond(await service.GetRoles(cancellationToken));
+
+    [HttpGet("departments")]
+    public async Task<IActionResult> GetDepartments(CancellationToken cancellationToken) =>
+        Respond(await service.GetDepartments(cancellationToken));
+
+    [HttpGet("departments/{departmentId:guid}")]
+    public async Task<IActionResult> GetDepartment(Guid departmentId, CancellationToken cancellationToken) =>
+        Respond(await service.GetDepartment(departmentId, cancellationToken));
+
+    [HttpGet("users")]
+    public async Task<IActionResult> GetUsers(CancellationToken cancellationToken) =>
+        Respond(await service.GetUsers(cancellationToken));
+
+    [HttpGet("users/{userId:guid}")]
+    public async Task<IActionResult> GetUser(Guid userId, CancellationToken cancellationToken) =>
+        Respond(await service.GetUser(userId, cancellationToken));
+
+    [HttpPost("departments")]
+    [RequestSizeLimit(8_192)]
+    [ValidateCsrf]
+    public async Task<IActionResult> CreateDepartmentAsync(CreateDepartmentRequest request,
+        CancellationToken cancellationToken) =>
+        Respond(await service.CreateDepartmentAsync(request, cancellationToken), "/api/admin/departments");
+
+    [HttpPut("users/{userId:guid}/department")]
+    [RequestSizeLimit(8_192)]
+    [ValidateCsrf]
+    public async Task<IActionResult> SetDepartmentAsync(Guid userId, SetDepartmentRequest request,
+        CancellationToken cancellationToken) =>
+        Respond(await service.SetDepartmentAsync(userId, request, cancellationToken));
+
+    [HttpPost("users")]
+    [RequestSizeLimit(8_192)]
+    [ValidateCsrf]
+    public async Task<IActionResult> CreateUserAsync(CreateUserRequest request,
+        CancellationToken cancellationToken) =>
+        Respond(await service.CreateUserAsync(request, cancellationToken), "/api/admin/users");
+
+    [HttpPost("users/{userId:guid}/roles")]
+    [RequestSizeLimit(8_192)]
+    [ValidateCsrf]
+    public async Task<IActionResult> AssignRoleAsync(Guid userId, AssignRoleRequest request,
+        CancellationToken cancellationToken) =>
+        Respond(await service.AssignRoleAsync(userId, request, cancellationToken));
+}

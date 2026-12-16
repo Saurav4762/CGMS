@@ -1,6 +1,7 @@
 using System.Threading.RateLimiting;
-using CGMS.API.Compliance;
+using CGMS.API.Controllers;
 using CGMS.API.Security;
+using CGMS.API.Services;
 using CGMS.Domain.Entities;
 using CGMS.Infrastructure.Persistence;
 using Microsoft.AspNetCore.Authentication.Cookies;
@@ -12,7 +13,10 @@ var builder = WebApplication.CreateBuilder(args);
 
 // Add services to the container.
 
-builder.Services.AddControllers();
+builder.Services.AddControllers().ConfigureApiBehaviorOptions(options =>
+{
+    options.SuppressMapClientErrors = true;
+});
 // Learn more about configuring OpenAPI at https://aka.ms/aspnet/openapi
 builder.Services.AddOpenApi();
 builder.Services.AddDbContext<CgmsDbContext>(options =>
@@ -51,7 +55,7 @@ builder.Services.AddAntiforgery(options =>
 builder.Services.AddRateLimiter(options =>
 {
     options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
-    options.AddPolicy(AuthEndpoints.SignInRateLimit, context => RateLimitPartition.GetFixedWindowLimiter(
+    options.AddPolicy(AuthController.SignInRateLimit, context => RateLimitPartition.GetFixedWindowLimiter(
         context.Connection.RemoteIpAddress?.ToString() ?? "unknown",
         _ => new FixedWindowRateLimiterOptions { PermitLimit = 10, Window = TimeSpan.FromMinutes(1) }));
 });
@@ -59,6 +63,7 @@ builder.Services.Configure<PasswordHasherOptions>(options => options.IterationCo
 builder.Services.AddSingleton<IPasswordHasher<User>, PasswordHasher<User>>();
 builder.Services.AddSingleton<AccountLogin>();
 builder.Services.AddScoped<AccountSession>();
+builder.Services.AddWorkflowServices();
 
 var app = builder.Build();
 
@@ -83,12 +88,6 @@ app.UseHttpsRedirection();
 app.UseRateLimiter();
 app.UseAuthentication();
 app.UseAuthorization();
-app.UseAntiforgery();
-
 app.MapControllers();
-app.MapAccountEndpoints();
-app.MapAdminEndpoints();
-app.MapComplianceEndpoints();
-app.MapMyComplianceTasks();
 
 app.Run();

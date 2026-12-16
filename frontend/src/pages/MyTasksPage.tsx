@@ -14,11 +14,15 @@ type MyTasksProps = {
   onSignedOut: () => void
   onOpenAdmin?: () => void
   onOpenRegister?: () => void
+  onOpenGrievances?: () => void
+  onOpenIntake?: () => void
 }
 
 const reviewDate = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' })
 
-export function MyTasksPage({ account, onSignedOut, onOpenAdmin, onOpenRegister }: MyTasksProps) {
+export function MyTasksPage({
+  account, onSignedOut, onOpenAdmin, onOpenRegister, onOpenGrievances, onOpenIntake,
+}: MyTasksProps) {
   const heading = useRef<HTMLHeadingElement>(null)
   const [tasks, setTasks] = useState<MyTask[] | null>(null)
   const [loadError, setLoadError] = useState('')
@@ -59,6 +63,8 @@ export function MyTasksPage({ account, onSignedOut, onOpenAdmin, onOpenRegister 
           {onOpenAdmin && <button className="admin-nav-link" type="button" onClick={onOpenAdmin}>Administration</button>}
           {onOpenRegister && <button className="admin-nav-link" type="button" onClick={onOpenRegister}>Obligation register</button>}
           <button className="admin-nav-link" type="button" aria-current="page" onClick={() => heading.current?.focus()}>My Tasks</button>
+          {onOpenGrievances && <button className="admin-nav-link" type="button" onClick={onOpenGrievances}>My grievances</button>}
+          {onOpenIntake && <button className="admin-nav-link" type="button" onClick={onOpenIntake}>Intake queue</button>}
         </>
       )}>
       <header className="directory-heading">

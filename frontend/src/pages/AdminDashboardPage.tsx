@@ -3,17 +3,22 @@ import { createDepartment, getDirectory, roleLabel } from '../features/admin/api
 import type { AdminDirectory, CatalogEntry, ManagedUser, RoleGrant } from '../features/admin/api'
 import { FormDialog } from '../shared/FormDialog'
 import { DepartmentDirectory } from '../features/admin/DepartmentDirectory'
+import { AuditLog } from '../features/admin/AuditLog'
 import { UserDialog } from '../features/admin/UserDialog'
 import type { Account } from '../features/auth/api'
 import { AdminLayout } from '../widgets/AdminLayout'
+import { ReportingDashboard } from '../features/admin/ReportingDashboard'
 import type { AdminSection } from '../widgets/AdminLayout'
 
 type AdminDashboardProps = {
-  account: Account; onSignedOut: () => void; onOpenCompliance?: () => void; onOpenTasks?: () => void
+  account: Account; onSignedOut: () => void; onOpenCompliance?: () => void;
+  onOpenTasks?: () => void; onOpenGrievances?: () => void; onOpenIntake?: () => void
 }
 type Editor = { mode: 'create-user' | 'create-department' } | { mode: 'assign' | 'department'; user: ManagedUser }
 
-export function AdminDashboardPage({ account, onSignedOut, onOpenCompliance, onOpenTasks }: AdminDashboardProps) {
+export function AdminDashboardPage({
+  account, onSignedOut, onOpenCompliance, onOpenTasks, onOpenGrievances, onOpenIntake,
+}: AdminDashboardProps) {
   const [directory, setDirectory] = useState<AdminDirectory | null>(null)
   const [loadError, setLoadError] = useState('')
   const [attempt, setAttempt] = useState(0)
@@ -97,8 +102,10 @@ export function AdminDashboardPage({ account, onSignedOut, onOpenCompliance, onO
   const showingDepartments = section === 'departments'
 
   return (
-    <AdminLayout name={account.displayName} onSignedOut={onSignedOut} onOpenCompliance={onOpenCompliance} onOpenTasks={onOpenTasks}
+    <AdminLayout name={account.displayName} onSignedOut={onSignedOut} onOpenCompliance={onOpenCompliance}
+      onOpenTasks={onOpenTasks} onOpenGrievances={onOpenGrievances} onOpenIntake={onOpenIntake}
       section={section} onSectionChange={changeSection}>
+      {section === 'reporting' ? <ReportingDashboard /> : section === 'audit' ? <AuditLog /> : <>
       <header className="directory-heading">
         <div>
           <h1 ref={heading} tabIndex={-1}>{showingDepartments ? 'Departments' : 'User management'}</h1>
@@ -210,6 +217,7 @@ export function AdminDashboardPage({ account, onSignedOut, onOpenCompliance, onO
         <UserDialog mode="assign" user={editor.user} roles={directory.roles} departments={directory.departments}
           onAssigned={addRole} onClose={() => setEditor(null)} />
       )}
+      </>}
     </AdminLayout>
   )
 }

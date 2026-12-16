@@ -7,16 +7,16 @@ using Microsoft.EntityFrameworkCore;
 
 namespace CGMS.API.Security;
 
-internal sealed class AccountSession(CgmsDbContext database) : CookieAuthenticationEvents
+public sealed class AccountSession(CgmsDbContext database) : CookieAuthenticationEvents
 {
-    public Task<RoleGrant[]> GetGrantsAsync(Guid userId, CancellationToken cancellationToken) =>
+    internal Task<RoleGrant[]> GetGrantsAsync(Guid userId, CancellationToken cancellationToken) =>
         (from grant in database.UserRoles
          join role in database.Roles on grant.RoleId equals role.Id
          where grant.UserId == userId
          orderby role.Name, grant.DepartmentId
          select new RoleGrant(role.Name, grant.DepartmentId)).ToArrayAsync(cancellationToken);
 
-    public static ClaimsPrincipal CreatePrincipal(User user, IEnumerable<RoleGrant> grants)
+    internal static ClaimsPrincipal CreatePrincipal(User user, IEnumerable<RoleGrant> grants)
     {
         var claims = new List<Claim>
         {

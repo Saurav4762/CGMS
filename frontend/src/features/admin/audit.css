@@ -1,0 +1,11 @@
+.audit-filters { justify-content: flex-start; align-items: end; }
+.audit-filters label { display: block; margin-bottom: 6px; color: #385548; font-size: .85rem; font-weight: 650; }
+.directory-table.audit-table { min-width: 860px; }
+.audit-table th, .audit-table td { vertical-align: top; }
+.audit-table tbody th { font-weight: 650; }
+.audit-secondary { display: block; margin-top: 4px; color: #4c6258; font-size: .8rem; font-weight: 400; }
+.audit-workflow { text-transform: capitalize; }
+.audit-changes { display: grid; gap: 6px; margin: 0; }
+.audit-changes dt { color: #385548; font-size: .8rem; font-weight: 650; }
+.audit-changes dd { margin: 1px 0 0; }
+.audit-pagination { padding: 16px 24px; border-top: 1px solid #e2e9e2; }

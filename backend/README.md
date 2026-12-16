@@ -1,5 +1,12 @@
 # CGMS backend
 
+The HTTP routes live in `src/CGMS.API/Controllers`. Each controller declares
+its route prefix, and each action declares its HTTP method and route. For
+example, `AdminController` handles `GET /api/admin/audit-log`. `Program.cs`
+registers the controllers together with `MapControllers()`. Controllers bind
+requests and format HTTP responses. The services in `src/CGMS.API/Services`
+handle workflow rules, scoped queries, and database transactions.
+
 ## Local PostgreSQL
 
 From the `backend` directory, use the .NET 10 SDK and a running PostgreSQL
@@ -132,4 +139,138 @@ tables in the new migration.
 
 ```powershell
 dotnet ef migrations add AddComplianceReviews --project src/CGMS.Infrastructure --startup-project src/CGMS.API --output-dir Persistence/Migrations -- --environment Development
+```
+
+## Grievance filing and tracking
+
+Filer accounts can submit grievances and view the public status of the cases
+they filed. Organization-wide filers can leave the department unassigned.
+Department-scoped filers select a department from their role grants when
+submitting. Case tracking uses filer ownership so a case stays visible after
+staff reroute it.
+
+| Request | Behavior |
+| --- | --- |
+| `GET /api/grievances` | Lists the current filer's case references and statuses, plus eligible departments. |
+| `GET /api/grievances/{reference}` | Returns the filer's submitted details and public status for that case. |
+| `POST /api/grievances` | Accepts `submissionId` (UUID), `subject`, `description`, and optional `category` and `departmentId`. Send the CSRF token. The API returns a generated case reference. Retry with the same submission ID to recover the original receipt. |
+
+## Grievance intake queue
+
+Grievance Intake Officers see submitted and acknowledged cases in their granted
+departments. Organization-wide officers can also triage unassigned cases.
+After acknowledgment, assign the case to an active Case Officer whose grant
+covers its department. An unassigned case can go to an organization-wide Case
+Officer. Assignment records the officer and who assigned them, then moves the
+case out of the intake queue.
+
+| Request | Behavior |
+| --- | --- |
+| `GET /api/grievance-intake` | Lists in-scope cases waiting for intake and departments available for routing. |
+| `GET /api/grievance-intake/{reference}` | Returns case details and eligible Case Officers. |
+| `POST /api/grievance-intake/{reference}/acknowledge` | Marks a new case Acknowledged. |
+| `PUT /api/grievance-intake/{reference}/category` | Saves `category` and `departmentId` using the supplied `previousCategory` and `previousDepartmentId` to detect changes. |
+| `POST /api/grievance-intake/{reference}/assignment` | Assigns `officerId` to the acknowledged case. Include the current `departmentId`. |
+
+Send the authenticated CSRF token with writes. Use an explicit JSON `null` for
+an unassigned department or a missing previous category.
+
+## Case officer workspace
+
+Case Officers can open grievances with an active assignment to their account
+and within their role scope. Saving a note starts the investigation. Submitting
+a proposed outcome moves the grievance to Awaiting review. Investigation notes
+and proposed outcomes are internal records.
+
+| Request | Behavior |
+| --- | --- |
+| `GET /api/grievance-cases` | Lists the officer's current assignments. |
+| `GET /api/grievance-cases/{reference}` | Returns case details, investigation notes, and proposed outcomes. |
+| `POST /api/grievance-cases/{reference}/notes` | Saves an investigation note from the `text` field. |
+| `POST /api/grievance-cases/{reference}/outcomes` | Submits the `text` of a proposed outcome for review. |
+
+Send the authenticated CSRF token with writes. If the local review migration and
+its model snapshot are already present, generate the investigation migration
+when missing. The Development API applies it at startup.
+
+```powershell
+dotnet ef migrations add AddGrievanceInvestigation --project src/CGMS.Infrastructure --startup-project src/CGMS.API --output-dir Persistence/Migrations -- --environment Development
+```
+
+## Grievance review queue
+
+Grievance Reviewers see proposals awaiting review in their granted departments.
+Organization-wide reviewers can also review unassigned grievances. Approval
+marks a grievance Resolved. Requesting changes requires feedback and returns
+it to Investigating so the case officer can revise and resubmit.
+
+| Request | Behavior |
+| --- | --- |
+| `GET /api/grievance-reviews` | Lists proposals awaiting review, oldest first. |
+| `GET /api/grievance-reviews/{reference}` | Returns the proposal, grievance description, and internal investigation notes. |
+| `POST /api/grievance-reviews/{reference}/decision` | Records `proposalId`, `approve`, and optional `feedback`. Send the authenticated CSRF token. Feedback is required when requesting changes. |
+
+Generate the review migration from the existing local investigation migration
+snapshot when the review migration is missing. The Development API applies it
+at startup.
+
+```powershell
+dotnet ef migrations add AddGrievanceOutcomeReviews --project src/CGMS.Infrastructure --startup-project src/CGMS.API --output-dir Persistence/Migrations -- --environment Development
+```
+
+## Grievance closure
+
+Grievance Reviewers can share a filer-facing message for an approved outcome
+within their access scope. The message appears in My grievances. Once the
+message is shared, the reviewer can close the case. The filer can still read
+the shared message and see the closure date.
+
+| Request | Behavior |
+| --- | --- |
+| `GET /api/grievance-closures` | Lists resolved grievances with an approved outcome awaiting closure. |
+| `GET /api/grievance-closures/{reference}` | Returns the approved proposal and any message already shared. |
+| `POST /api/grievance-closures/{reference}/share` | Publishes the supplied `message` for the specified `reviewId`. |
+| `POST /api/grievance-closures/{reference}/close` | Closes a grievance after the outcome for the specified `reviewId` has been shared. |
+
+Send the authenticated CSRF token with writes. If the closure migration is
+missing, generate it from the existing review migration snapshot.
+
+```powershell
+dotnet ef migrations add AddGrievanceClosure --project src/CGMS.Infrastructure --startup-project src/CGMS.API --output-dir Persistence/Migrations -- --environment Development
+```
+
+## Admin reporting
+
+System Administrators can open Reporting from the admin sidebar. The dashboard
+shows current task and grievance status counts, plus upcoming and overdue
+deadlines for tasks awaiting owner action. The browser supplies its current
+calendar date when the report opens or refreshes. Grievance figures are aggregate
+counts. Resolved and Closed are counted separately.
+
+`GET /api/admin/reporting?asOf=2026-12-16` returns the dashboard data. Supply
+`asOf` as `YYYY-MM-DD` to classify deadlines. Overdue means before that date,
+and the seven-day window includes that date through seven days later. Use the
+optional `department` query parameter to select a department ID or `unassigned`
+for grievances without a department. Set `deadlines` to `all`, `overdue`, or
+`next7`, and use the one-based `page` parameter to page through deadline results.
+
+## Workflow audit log
+
+System Administrators can open Audit log to see who made a workflow change,
+when it happened, the record reference, and changed fields. The log records
+new changes from the compliance obligation and task workflows and the grievance
+workflow from submission through closure. It leaves evidence files, private
+notes, grievance descriptions, proposed outcomes, feedback, and filer messages
+in their original workflows. Existing workflow history is not backfilled.
+
+`GET /api/admin/audit-log` returns up to 25 events, newest entries first. Filter
+by `workflow` (`compliance` or `grievance`) and an exact `reference` (case
+reference or task/obligation ID). Pass the response's `nextBefore` value as the
+`before` query parameter to load older events.
+
+Generate the audit migration when it is missing from your local migration
+chain. The Development API applies it on startup.
+
+```powershell
+dotnet ef migrations add AddWorkflowAuditLog --project src/CGMS.Infrastructure --startup-project src/CGMS.API --output-dir Persistence/Migrations -- --environment Development
 ```

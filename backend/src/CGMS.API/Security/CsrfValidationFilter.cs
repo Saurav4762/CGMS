@@ -1,16 +1,25 @@
 using Microsoft.AspNetCore.Antiforgery;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc.Filters;
 
 namespace CGMS.API.Security;
 
-internal sealed class CsrfValidationFilter(IAntiforgery antiforgery) : IEndpointFilter
+[AttributeUsage(AttributeTargets.Method)]
+internal sealed class ValidateCsrfAttribute : TypeFilterAttribute
 {
-    public async ValueTask<object?> InvokeAsync(EndpointFilterInvocationContext context, EndpointFilterDelegate next)
+    public ValidateCsrfAttribute() : base(typeof(CsrfValidationFilter)) { }
+}
+
+internal sealed class CsrfValidationFilter(IAntiforgery antiforgery) : IAsyncResourceFilter
+{
+    public async Task OnResourceExecutionAsync(ResourceExecutingContext context, ResourceExecutionDelegate next)
     {
         if (!await antiforgery.IsRequestValidAsync(context.HttpContext))
         {
-            return TypedResults.BadRequest(new { Error = "A valid CSRF token is required." });
+            context.Result = new BadRequestObjectResult(new { Error = "A valid CSRF token is required." });
+            return;
         }
 
-        return await next(context);
+        await next();
     }
 }

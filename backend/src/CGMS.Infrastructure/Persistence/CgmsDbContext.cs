@@ -15,9 +15,26 @@ public class CgmsDbContext(DbContextOptions<CgmsDbContext> options) : DbContext(
     public DbSet<ComplianceReview> ComplianceReviews => Set<ComplianceReview>();
     public DbSet<Grievance> Grievances => Set<Grievance>();
     public DbSet<GrievanceAssignment> GrievanceAssignments => Set<GrievanceAssignment>();
+    public DbSet<GrievanceInvestigationNote> GrievanceInvestigationNotes => Set<GrievanceInvestigationNote>();
+    public DbSet<GrievanceOutcomeProposal> GrievanceOutcomeProposals => Set<GrievanceOutcomeProposal>();
+    public DbSet<GrievanceOutcomeReview> GrievanceOutcomeReviews => Set<GrievanceOutcomeReview>();
+    public DbSet<GrievanceOutcomePublication> GrievanceOutcomePublications => Set<GrievanceOutcomePublication>();
+    public DbSet<WorkflowAuditEvent> WorkflowAuditEvents => Set<WorkflowAuditEvent>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
+        modelBuilder.Entity<WorkflowAuditEvent>(entity =>
+        {
+            entity.Property(item => item.ActorName).HasMaxLength(200);
+            entity.Property(item => item.Workflow).HasMaxLength(20);
+            entity.Property(item => item.Action).HasMaxLength(80);
+            entity.Property(item => item.TargetType).HasMaxLength(20);
+            entity.Property(item => item.Reference).HasMaxLength(50);
+            entity.Property(item => item.Changes).HasColumnType("jsonb");
+            entity.HasIndex(item => new { item.Workflow, item.Id });
+            entity.HasIndex(item => new { item.Reference, item.Id });
+        });
+
         modelBuilder.Entity<Department>(entity =>
         {
             entity.Property(department => department.Name).HasMaxLength(200);
@@ -126,6 +143,45 @@ public class CgmsDbContext(DbContextOptions<CgmsDbContext> options) : DbContext(
             entity.HasOne<Department>()
                 .WithMany()
                 .HasForeignKey(grievance => grievance.DepartmentId)
+                .OnDelete(DeleteBehavior.Restrict);
+        });
+
+        modelBuilder.Entity<GrievanceInvestigationNote>(entity =>
+        {
+            entity.Property(note => note.Text).HasMaxLength(4000);
+            entity.HasIndex(note => new { note.GrievanceId, note.CreatedAt });
+            entity.HasOne<Grievance>().WithMany().HasForeignKey(note => note.GrievanceId).OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne<User>().WithMany().HasForeignKey(note => note.AuthorId).OnDelete(DeleteBehavior.Restrict);
+        });
+
+        modelBuilder.Entity<GrievanceOutcomeProposal>(entity =>
+        {
+            entity.Property(proposal => proposal.Text).HasMaxLength(4000);
+            entity.HasIndex(proposal => new { proposal.GrievanceId, proposal.SubmittedAt });
+            entity.HasOne<Grievance>().WithMany().HasForeignKey(proposal => proposal.GrievanceId).OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne<User>().WithMany().HasForeignKey(proposal => proposal.ProposedById).OnDelete(DeleteBehavior.Restrict);
+        });
+
+        modelBuilder.Entity<GrievanceOutcomeReview>(entity =>
+        {
+            entity.Property(review => review.Feedback).HasMaxLength(4000);
+            entity.HasIndex(review => review.ProposalId).IsUnique();
+            entity.HasOne<GrievanceOutcomeProposal>().WithMany().HasForeignKey(review => review.ProposalId)
+                .OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne<User>().WithMany().HasForeignKey(review => review.ReviewerId).OnDelete(DeleteBehavior.Restrict);
+        });
+
+        modelBuilder.Entity<GrievanceOutcomePublication>(entity =>
+        {
+            entity.HasKey(publication => publication.GrievanceId);
+            entity.Property(publication => publication.Message).HasMaxLength(4000);
+            entity.HasOne<Grievance>().WithMany().HasForeignKey(publication => publication.GrievanceId)
+                .OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne<GrievanceOutcomeReview>().WithMany().HasForeignKey(publication => publication.ReviewId)
+                .OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne<User>().WithMany().HasForeignKey(publication => publication.SharedById)
+                .OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne<User>().WithMany().HasForeignKey(publication => publication.ClosedById)
                 .OnDelete(DeleteBehavior.Restrict);
         });
 

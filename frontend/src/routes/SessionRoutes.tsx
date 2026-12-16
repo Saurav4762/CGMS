@@ -3,11 +3,17 @@ import { getAccount } from '../features/auth/api'
 import type { Account } from '../features/auth/api'
 import { AccountPage } from '../pages/AccountPage'
 import { AdminDashboardPage } from '../pages/AdminDashboardPage'
+import { CaseOfficerPage } from '../pages/CaseOfficerPage'
 import { ComplianceRegisterPage } from '../pages/ComplianceRegisterPage'
 import { ComplianceReviewQueuePage } from '../pages/ComplianceReviewQueuePage'
 import { MyTasksPage } from '../pages/MyTasksPage'
+import { MyGrievancesPage } from '../pages/MyGrievancesPage'
+import { GrievanceIntakePage } from '../pages/GrievanceIntakePage'
+import { GrievanceReviewPage } from '../pages/GrievanceReviewPage'
+import { GrievanceClosurePage } from '../pages/GrievanceClosurePage'
 import { SignInPage } from '../pages/SignInPage'
 import { AccessLayout } from '../widgets/AccessLayout'
+import { WorkspaceNavigationContext } from '../widgets/WorkspaceNavigationContext'
 
 type Session = { status: 'loading' | 'unavailable' | 'signed-out' }
   | { status: 'signed-in'; account: Account }
@@ -15,7 +21,7 @@ type Session = { status: 'loading' | 'unavailable' | 'signed-out' }
 export function SessionRoutes() {
   const [session, setSession] = useState<Session>({ status: 'loading' })
   const [attempt, setAttempt] = useState(0)
-  const [workspace, setWorkspace] = useState<'admin' | 'compliance' | 'review' | 'tasks'>('admin')
+  const [workspace, setWorkspace] = useState<'admin' | 'compliance' | 'review' | 'tasks' | 'grievances' | 'intake' | 'cases' | 'grievance-review' | 'grievance-closure'>('admin')
 
   useEffect(() => {
     const controller = new AbortController()
@@ -46,26 +52,78 @@ export function SessionRoutes() {
     const isAdmin = account.roles.some((grant) => grant.role === 'SystemAdministrator' && grant.departmentId === null)
     const managesCompliance = account.roles.some((grant) => grant.role === 'ComplianceManager')
     const ownsTasks = account.roles.some((grant) => grant.role === 'ComplianceOwner')
+    const canFile = account.roles.some((grant) => grant.role === 'Filer')
+    const canTriage = account.roles.some((grant) => grant.role === 'GrievanceIntakeOfficer')
+    const investigatesCases = account.roles.some((grant) => grant.role === 'CaseOfficer')
+    const reviewsGrievances = account.roles.some((grant) => grant.role === 'GrievanceReviewer')
     const openAdmin = isAdmin ? () => setWorkspace('admin') : undefined
     const openRegister = () => setWorkspace('compliance')
     const openTasks = ownsTasks ? () => setWorkspace('tasks') : undefined
-    if (managesCompliance && workspace === 'review') {
-      return <ComplianceReviewQueuePage account={account} onSignedOut={onSignedOut}
-        onOpenAdmin={openAdmin} onOpenRegister={openRegister} onOpenTasks={openTasks} />
+    const openGrievances = canFile ? () => setWorkspace('grievances') : undefined
+    const openIntake = canTriage ? () => setWorkspace('intake') : undefined
+    const staffNavigation = <>
+        {openAdmin && <button className="admin-nav-link" type="button" onClick={openAdmin}>Administration</button>}
+        {managesCompliance && <button className="admin-nav-link" type="button" onClick={openRegister}>Obligation register</button>}
+        {openTasks && <button className="admin-nav-link" type="button" onClick={openTasks}>My Tasks</button>}
+        {openGrievances && <button className="admin-nav-link" type="button" onClick={openGrievances}>My grievances</button>}
+        {openIntake && <button className="admin-nav-link" type="button" onClick={openIntake}>Intake queue</button>}
+    </>
+    const assignedCasesLink = investigatesCases
+      ? <button className="admin-nav-link" type="button" onClick={() => setWorkspace('cases')}>Assigned cases</button> : null
+    const grievanceReviewLink = reviewsGrievances
+      ? <button className="admin-nav-link" type="button" onClick={() => setWorkspace('grievance-review')}>Grievance review queue</button> : null
+    const grievanceClosureLink = reviewsGrievances
+      ? <button className="admin-nav-link" type="button" onClick={() => setWorkspace('grievance-closure')}>Grievance closure</button> : null
+    const hasOtherWorkspace = isAdmin || managesCompliance || ownsTasks || canFile || canTriage
+    if (reviewsGrievances && workspace === 'grievance-closure') {
+      return <GrievanceClosurePage account={account} onSignedOut={onSignedOut}
+        navigation={<>{staffNavigation}{assignedCasesLink}{grievanceReviewLink}</>} />
     }
-    if (ownsTasks && (workspace === 'tasks' || (!isAdmin && !managesCompliance))) {
-      return <MyTasksPage account={account} onSignedOut={onSignedOut}
-        onOpenAdmin={openAdmin} onOpenRegister={managesCompliance ? openRegister : undefined} />
+    if (reviewsGrievances && (workspace === 'grievance-review' || (!hasOtherWorkspace && !investigatesCases))) {
+      return <GrievanceReviewPage account={account} onSignedOut={onSignedOut}
+        navigation={<>{staffNavigation}{assignedCasesLink}{grievanceClosureLink}</>} />
     }
-    if (managesCompliance && (!isAdmin || workspace === 'compliance')) {
-      return <ComplianceRegisterPage account={account} onSignedOut={onSignedOut}
-        onOpenAdmin={openAdmin} onOpenTasks={openTasks} onOpenReviewQueue={() => setWorkspace('review')} />
+    if (investigatesCases && (workspace === 'cases' || !hasOtherWorkspace)) {
+      return <CaseOfficerPage account={account} onSignedOut={onSignedOut}
+        navigation={<>{staffNavigation}{grievanceReviewLink}{grievanceClosureLink}</>} />
     }
-    if (isAdmin) {
-      return <AdminDashboardPage account={account} onSignedOut={onSignedOut}
-        onOpenCompliance={managesCompliance ? openRegister : undefined} onOpenTasks={openTasks} />
+
+    function renderWorkspace() {
+      if (canTriage && (workspace === 'intake' || (!isAdmin && !managesCompliance && !ownsTasks && !canFile))) {
+        return <GrievanceIntakePage account={account} onSignedOut={onSignedOut} onOpenAdmin={openAdmin}
+          onOpenRegister={managesCompliance ? openRegister : undefined} onOpenTasks={openTasks} onOpenGrievances={openGrievances} />
+      }
+      if (canFile && (workspace === 'grievances' || (!isAdmin && !managesCompliance && !ownsTasks))) {
+        return <MyGrievancesPage account={account} onSignedOut={onSignedOut}
+          onOpenAdmin={openAdmin} onOpenRegister={managesCompliance ? openRegister : undefined}
+          onOpenTasks={openTasks} onOpenIntake={openIntake} />
+      }
+      if (managesCompliance && workspace === 'review') {
+        return <ComplianceReviewQueuePage account={account} onSignedOut={onSignedOut}
+          onOpenAdmin={openAdmin} onOpenRegister={openRegister} onOpenTasks={openTasks}
+          onOpenGrievances={openGrievances} onOpenIntake={openIntake} />
+      }
+      if (ownsTasks && (workspace === 'tasks' || (!isAdmin && !managesCompliance))) {
+        return <MyTasksPage account={account} onSignedOut={onSignedOut}
+          onOpenAdmin={openAdmin} onOpenRegister={managesCompliance ? openRegister : undefined}
+          onOpenGrievances={openGrievances} onOpenIntake={openIntake} />
+      }
+      if (managesCompliance && (!isAdmin || workspace === 'compliance')) {
+        return <ComplianceRegisterPage account={account} onSignedOut={onSignedOut}
+          onOpenAdmin={openAdmin} onOpenTasks={openTasks} onOpenReviewQueue={() => setWorkspace('review')}
+          onOpenGrievances={openGrievances} onOpenIntake={openIntake} />
+      }
+      if (isAdmin) {
+        return <AdminDashboardPage account={account} onSignedOut={onSignedOut}
+          onOpenCompliance={managesCompliance ? openRegister : undefined} onOpenTasks={openTasks}
+          onOpenGrievances={openGrievances} onOpenIntake={openIntake} />
+      }
+      return <AccessLayout><AccountPage account={account} onSignedOut={onSignedOut} /></AccessLayout>
     }
-    return <AccessLayout><AccountPage account={account} onSignedOut={onSignedOut} /></AccessLayout>
+
+    return <WorkspaceNavigationContext.Provider value={<>{assignedCasesLink}{grievanceReviewLink}{grievanceClosureLink}</>}>
+      {renderWorkspace()}
+    </WorkspaceNavigationContext.Provider>
   }
   if (session.status === 'signed-out') {
     return <AccessLayout><SignInPage onSignedIn={refreshSession} /></AccessLayout>

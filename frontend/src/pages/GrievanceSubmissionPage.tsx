@@ -1,0 +1,91 @@
+import { useEffect, useRef, useState } from 'react'
+import type { FormEvent } from 'react'
+import { submitGrievance } from '../features/grievances/api'
+import type { CaseDetails, FilerWorkspace } from '../features/grievances/api'
+
+type GrievanceSubmissionProps = Pick<FilerWorkspace, 'departments' | 'allowsUnassigned'> & {
+  onSubmitted: (receipt: CaseDetails) => void
+  onCancel: () => void
+}
+
+export function GrievanceSubmissionPage({ departments, allowsUnassigned, onSubmitted, onCancel }: GrievanceSubmissionProps) {
+  const heading = useRef<HTMLHeadingElement>(null)
+  const [submissionId] = useState(() => crypto.randomUUID())
+  const [saving, setSaving] = useState(false)
+  const [error, setError] = useState('')
+  const canSubmit = allowsUnassigned || departments.length > 0
+
+  useEffect(() => { heading.current?.focus() }, [])
+
+  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    if (saving || !canSubmit) return
+    const fields = new FormData(event.currentTarget)
+    setSaving(true)
+    setError('')
+    try {
+      const receipt = await submitGrievance({
+        submissionId,
+        subject: String(fields.get('subject') ?? ''),
+        description: String(fields.get('description') ?? ''),
+        category: String(fields.get('category') ?? '') || null,
+        departmentId: String(fields.get('departmentId') ?? '') || null,
+      })
+      onSubmitted(receipt)
+    } catch (failure) {
+      setError(failure instanceof Error ? failure.message : 'Couldn’t submit your grievance. Try again.')
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  return (
+    <>
+      <header className="directory-heading">
+        <div>
+          <h1 ref={heading} tabIndex={-1}>Submit a grievance</h1>
+          <p>After you submit, use your case reference to track its status in My grievances.</p>
+        </div>
+      </header>
+      <section className="directory-card grievance-form-card" aria-labelledby="grievance-form-title">
+        <h2 id="grievance-form-title">Grievance details</h2>
+        {!canSubmit && <p className="notice" role="alert">Ask an administrator to assign a department to your Filer role.</p>}
+        <form onSubmit={handleSubmit}>
+          <fieldset className="dialog-fields" disabled={saving || !canSubmit}>
+            <div className="field">
+              <label htmlFor="grievance-subject">Subject</label>
+              <input id="grievance-subject" name="subject" required maxLength={250} />
+            </div>
+            <div className="grievance-form-fields">
+              <div className="field">
+                <label htmlFor="grievance-department">
+                  Department {allowsUnassigned && <span className="field-hint">(optional)</span>}
+                </label>
+                <select id="grievance-department" name="departmentId" required={!allowsUnassigned}
+                  defaultValue={!allowsUnassigned && departments.length === 1 ? departments[0].id : ''}>
+                  <option value="">{allowsUnassigned ? 'Unassigned' : 'Choose a department'}</option>
+                  {departments.map((department) => <option key={department.id} value={department.id}>{department.name}</option>)}
+                </select>
+              </div>
+              <div className="field">
+                <label htmlFor="grievance-category">Category <span className="field-hint">(optional)</span></label>
+                <input id="grievance-category" name="category" maxLength={100} />
+              </div>
+            </div>
+            <div className="field">
+              <label htmlFor="grievance-description">Description</label>
+              <textarea id="grievance-description" name="description" required maxLength={5000} rows={7} />
+            </div>
+          </fieldset>
+          {error && <p className="notice" role="alert">{error}</p>}
+          <div className="dialog-actions">
+            <button className="secondary-button" type="button" disabled={saving} onClick={onCancel}>Cancel</button>
+            <button className="primary-button" type="submit" disabled={saving || !canSubmit}>
+              {saving ? 'Submitting…' : 'Submit grievance'}
+            </button>
+          </div>
+        </form>
+      </section>
+    </>
+  )
+}

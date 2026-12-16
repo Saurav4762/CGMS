@@ -1,23 +1,24 @@
 using System.Security.Claims;
-using CGMS.API.Security;
-using CGMS.Domain.Entities;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc.Filters;
 
-namespace CGMS.API.Compliance;
+namespace CGMS.API.Security;
 
-internal sealed record ComplianceScope(Guid UserId, bool OrganizationWide, Guid[] DepartmentIds)
+internal sealed record RoleScope(Guid UserId, string DisplayName, bool OrganizationWide, Guid[] DepartmentIds)
 {
     public bool Includes(Guid departmentId) => OrganizationWide || DepartmentIds.Contains(departmentId);
 }
 
-internal static class ComplianceScopeFilter
+[AttributeUsage(AttributeTargets.Class)]
+internal sealed class RequireRoleScopeAttribute(string role) : Attribute, IAsyncAuthorizationFilter
 {
-    public static async ValueTask<object?> InvokeAsync(EndpointFilterInvocationContext context, EndpointFilterDelegate next,
-        string role)
+    public async Task OnAuthorizationAsync(AuthorizationFilterContext context)
     {
         var http = context.HttpContext;
         if (!Guid.TryParse(http.User.FindFirstValue(ClaimTypes.NameIdentifier), out var userId))
         {
-            return TypedResults.Forbid();
+            context.Result = new ForbidResult();
+            return;
         }
 
         var session = http.RequestServices.GetRequiredService<AccountSession>();
@@ -25,16 +26,17 @@ internal static class ComplianceScopeFilter
         var roleGrants = grants.Where(grant => grant.Role == role).ToArray();
         if (roleGrants.Length == 0)
         {
-            return TypedResults.Forbid();
+            context.Result = new ForbidResult();
+            return;
         }
 
-        var scope = new ComplianceScope(
+        var scope = new RoleScope(
             userId,
+            http.User.Identity!.Name!,
             roleGrants.Any(grant => grant.DepartmentId is null),
             roleGrants.Where(grant => grant.DepartmentId.HasValue)
                 .Select(grant => grant.DepartmentId!.Value).ToArray());
         http.Features.Set(scope);
         http.Response.Headers.CacheControl = "no-store";
-        return await next(context);
     }
 }
