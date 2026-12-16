@@ -135,6 +135,22 @@
   white-space: pre-wrap;
 }
 
+.investigation-entries {
+  display: grid;
+  gap: 10px;
+  margin: 12px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.investigation-entries li {
+  padding: 12px;
+  border: 1px solid #d9e4db;
+  border-radius: 8px;
+}
+
+.investigation-entries time { color: #4c6258; font-size: .85rem; }
+
 .grievance-form-card {
   max-width: 760px;
   padding: 26px;

@@ -167,3 +167,25 @@ case out of the intake queue.
 
 Send the authenticated CSRF token with writes. Use an explicit JSON `null` for
 an unassigned department or a missing previous category.
+
+## Case officer workspace
+
+Case Officers can open grievances with an active assignment to their account
+and within their role scope. Saving a note starts the investigation. Submitting
+a proposed outcome moves the grievance to Awaiting review. Investigation notes
+and proposed outcomes are internal records.
+
+| Request | Behavior |
+| --- | --- |
+| `GET /api/grievance-cases` | Lists the officer's current assignments. |
+| `GET /api/grievance-cases/{reference}` | Returns case details, investigation notes, and proposed outcomes. |
+| `POST /api/grievance-cases/{reference}/notes` | Saves an investigation note from the `text` field. |
+| `POST /api/grievance-cases/{reference}/outcomes` | Submits the `text` of a proposed outcome for review. |
+
+Send the authenticated CSRF token with writes. If the local review migration and
+its model snapshot are already present, generate the investigation migration
+when missing. The Development API applies it at startup.
+
+```powershell
+dotnet ef migrations add AddGrievanceInvestigation --project src/CGMS.Infrastructure --startup-project src/CGMS.API --output-dir Persistence/Migrations -- --environment Development
+```

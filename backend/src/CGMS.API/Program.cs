@@ -93,5 +93,6 @@ app.MapComplianceEndpoints();
 app.MapMyComplianceTasks();
 app.MapFilerGrievances();
 app.MapGrievanceIntake();
+app.MapCaseOfficerWorkspace();
 
 app.Run();
