@@ -189,3 +189,24 @@ when missing. The Development API applies it at startup.
 ```powershell
 dotnet ef migrations add AddGrievanceInvestigation --project src/CGMS.Infrastructure --startup-project src/CGMS.API --output-dir Persistence/Migrations -- --environment Development
 ```
+
+## Grievance review queue
+
+Grievance Reviewers see proposals awaiting review in their granted departments.
+Organization-wide reviewers can also review unassigned grievances. Approval
+marks a grievance Resolved. Requesting changes requires feedback and returns
+it to Investigating so the case officer can revise and resubmit.
+
+| Request | Behavior |
+| --- | --- |
+| `GET /api/grievance-reviews` | Lists proposals awaiting review, oldest first. |
+| `GET /api/grievance-reviews/{reference}` | Returns the proposal, grievance description, and internal investigation notes. |
+| `POST /api/grievance-reviews/{reference}/decision` | Records `proposalId`, `approve`, and optional `feedback`. Send the authenticated CSRF token. Feedback is required when requesting changes. |
+
+Generate the review migration from the existing local investigation migration
+snapshot when the review migration is missing. The Development API applies it
+at startup.
+
+```powershell
+dotnet ef migrations add AddGrievanceOutcomeReviews --project src/CGMS.Infrastructure --startup-project src/CGMS.API --output-dir Persistence/Migrations -- --environment Development
+```

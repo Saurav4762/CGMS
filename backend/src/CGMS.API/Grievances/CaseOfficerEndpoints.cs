@@ -73,7 +73,13 @@ internal static class CaseOfficerEndpoints
                                orderby proposal.SubmittedAt descending, proposal.Id descending
                                select new { proposal.Id, proposal.Text, proposal.SubmittedAt, Author = author.DisplayName })
             .ToArrayAsync(cancellationToken);
-        return TypedResults.Ok(new { Case = summary, Description = description, Notes = notes, Proposals = proposals });
+        var reviews = await (from review in database.GrievanceOutcomeReviews.AsNoTracking()
+                             join proposal in database.GrievanceOutcomeProposals on review.ProposalId equals proposal.Id
+                             join reviewer in database.Users on review.ReviewerId equals reviewer.Id
+                             where caseIds.Contains(proposal.GrievanceId)
+                             select new { review.ProposalId, review.Approved, review.Feedback, review.ReviewedAt,
+                                 Reviewer = reviewer.DisplayName }).ToArrayAsync(cancellationToken);
+        return TypedResults.Ok(new { Case = summary, Description = description, Notes = notes, Proposals = proposals, Reviews = reviews });
     }
 
     private static Task<IResult> AddNoteAsync(string reference, CaseText request, HttpContext context,

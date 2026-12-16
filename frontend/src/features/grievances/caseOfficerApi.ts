@@ -15,6 +15,7 @@ export type CaseInvestigation = {
   description: string
   notes: (Entry & { createdAt: string })[]
   proposals: (Entry & { submittedAt: string })[]
+  reviews: { proposalId: string; approved: boolean; feedback: string | null; reviewedAt: string; reviewer: string }[]
 }
 
 const root = '/api/grievance-cases'

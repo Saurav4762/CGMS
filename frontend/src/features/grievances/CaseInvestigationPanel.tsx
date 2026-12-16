@@ -66,12 +66,18 @@ export function CaseInvestigationPanel({ reference, onSaved }: { reference: stri
         <div className="grievance-detail-section">
           <h3>Proposed outcomes</h3>
           <ul className="investigation-entries">
-            {details.proposals.map((proposal) => (
-              <li key={proposal.id}>
+            {details.proposals.map((proposal) => {
+              const review = details.reviews.find((entry) => entry.proposalId === proposal.id)
+              return <li key={proposal.id}>
                 <strong>{proposal.author}</strong> · <time dateTime={proposal.submittedAt}>{timeFormat.format(new Date(proposal.submittedAt))}</time>
                 <p className="case-description">{proposal.text}</p>
+                {review && <div className="case-description">
+                  <strong>{review.approved ? 'Approved' : 'Changes requested'}</strong>
+                  <p>{review.reviewer} · <time dateTime={review.reviewedAt}>{timeFormat.format(new Date(review.reviewedAt))}</time></p>
+                  {review.feedback && <p className="case-description">{review.feedback}</p>}
+                </div>}
               </li>
-            ))}
+            })}
           </ul>
         </div>
       )}
