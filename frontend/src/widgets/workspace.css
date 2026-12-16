@@ -49,8 +49,56 @@
   background: var(--color-surface);
 }
 .workspace-menu-button:hover { background: var(--color-table-header); }
-.admin-identity { display: grid; margin-inline-start: auto; }
-.admin-identity span { color: var(--color-text-muted); font-size: 12px; }
+.sidebar-profile { padding: 12px; border-top: 1px solid var(--color-sidebar-divider); }
+.profile-trigger {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 56px;
+  padding: 8px;
+  border: 0;
+  border-radius: var(--radius-md);
+  background: transparent;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.profile-trigger:hover { background: var(--color-sidebar-hover); }
+.profile-avatar {
+  display: grid;
+  flex: 0 0 36px;
+  place-items: center;
+  height: 36px;
+  border-radius: var(--radius-full);
+  background: var(--color-sidebar-active);
+  font-weight: 600;
+}
+.profile-identity { display: grid; flex: 1; min-width: 0; }
+.profile-identity > * { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.profile-identity strong { font-weight: 600; }
+.profile-identity span { color: var(--color-sidebar-text-muted); font-size: 12px; }
+.profile-chevron { flex: none; }
+.profile-trigger[aria-expanded='true'] .profile-chevron { transform: rotate(180deg); }
+.admin-shell[data-collapsed='true'] .profile-trigger { justify-content: center; padding-inline: 0; }
+.admin-shell[data-collapsed='true'] :is(.profile-identity, .profile-chevron) { display: none; }
+.workspace-profile { max-width: 520px; padding: 24px; }
+.action-menu {
+  position: fixed;
+  inset: auto;
+  width: min(216px, calc(100vw - 16px));
+  margin: 0;
+  padding: 4px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-popover);
+  background: var(--color-surface);
+  color: var(--color-text);
+}
+.action-menu:popover-open { display: grid; }
+.action-menu button { min-height: 40px; padding: 0 12px; border: 0; border-radius: var(--radius-sm); background: transparent; color: inherit; text-align: left; cursor: pointer; }
+.action-menu button:hover, .action-menu button:focus-visible { background: var(--color-table-header); }
+.action-menu button.menu-danger { color: var(--color-danger); border-top: 1px solid var(--color-border); }
 .admin-main { width: min(100%, 1200px); margin-inline: auto; padding: 32px; }
 .sidebar-backdrop { position: fixed; z-index: 19; inset: 0; background: var(--color-backdrop); }
 @media (width < 1024px) {

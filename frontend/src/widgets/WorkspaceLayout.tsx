@@ -1,8 +1,10 @@
 import { useContext, useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import type { ReactNode } from 'react'
 import { Menu, PanelLeftClose, PanelLeftOpen, X } from 'lucide-react'
-import { SignOutControl } from '../features/auth/SignOutControl'
-import { WorkspaceNavigationContext } from './WorkspaceNavigationContext'
+import { roleLabel } from '../features/admin/api'
+import { AccountPage } from '../pages/AccountPage'
+import { ProfileMenu } from './ProfileMenu'
+import { WorkspaceAccountContext, WorkspaceNavigationContext } from './WorkspaceNavigationContext'
 import './workspace.css'
 
 type WorkspaceLayoutProps = {
@@ -23,6 +25,10 @@ function subscribeViewport(callback: () => void) {
 
 export function WorkspaceLayout({ children, name, role, navigation, onSignedOut }: WorkspaceLayoutProps) {
   const extraNavigation = useContext(WorkspaceNavigationContext)
+  const account = useContext(WorkspaceAccountContext)
+  const roles = account?.roles.map((grant) => roleLabel(grant.role))
+  const displayRole = roles?.find((label) => label === role) ?? roles?.[0] ?? role
+  const [showProfile, setShowProfile] = useState(false)
   const compact = useSyncExternalStore(subscribeViewport, () => window.matchMedia(compactViewport).matches)
   const [collapsed, setCollapsed] = useState(false)
   const [open, setOpen] = useState(false)
@@ -53,7 +59,9 @@ export function WorkspaceLayout({ children, name, role, navigation, onSignedOut 
             </button>}
         </div>
         <nav aria-label="Workspace" onClick={(event) => {
-          if (drawerOpen && event.target instanceof Element && event.target.closest('.admin-nav-link')) {
+          if (!(event.target instanceof Element && event.target.closest('.admin-nav-link'))) return
+          setShowProfile(false)
+          if (drawerOpen) {
             setOpen(false)
             requestAnimationFrame(() => {
               if (document.activeElement === document.body || document.activeElement?.closest('.admin-sidebar')) {
@@ -62,16 +70,28 @@ export function WorkspaceLayout({ children, name, role, navigation, onSignedOut 
             })
           }
         }}>{navigation}{extraNavigation}</nav>
+        <ProfileMenu name={account?.displayName ?? name} role={displayRole} onSignedOut={onSignedOut} onOpenProfile={() => {
+          setOpen(false)
+          setShowProfile(true)
+          requestAnimationFrame(() => document.getElementById('access-heading')?.focus())
+        }} />
       </aside>
       {drawerOpen && <div className="sidebar-backdrop" aria-hidden="true" onClick={closeDrawer} />}
       <div className="admin-workspace" inert={drawerOpen}>
         <div className="admin-topbar">
           {compact && <button ref={menuButton} className="workspace-menu-button" type="button" aria-label="Open navigation"
             aria-expanded={drawerOpen} aria-controls="workspace-sidebar" onClick={() => setOpen(true)}><Menu size={20} aria-hidden="true" /></button>}
-          <div className="admin-identity"><strong>{name}</strong><span>{role}</span></div>
-          <SignOutControl onSignedOut={onSignedOut} />
         </div>
-        <main className="admin-main">{children}</main>
+        <main className="admin-main">
+          <div hidden={showProfile}>{children}</div>
+          {showProfile && account && <section className="directory-card workspace-profile">
+            <AccountPage account={account} />
+            <button type="button" className="secondary-button" onClick={() => {
+              setShowProfile(false)
+              requestAnimationFrame(() => document.querySelector<HTMLElement>('.admin-main h1')?.focus())
+            }}>Back to workspace</button>
+          </section>}
+        </main>
       </div>
     </div>
   )

@@ -1,5 +1,6 @@
 import { WorkspaceNavButton } from '../widgets/WorkspaceNavButton'
 import { useEffect, useState } from 'react'
+import type { ReactNode } from 'react'
 import { getAccount } from '../features/auth/api'
 import type { Account } from '../features/auth/api'
 import { AccountPage } from '../pages/AccountPage'
@@ -14,7 +15,7 @@ import { GrievanceReviewPage } from '../pages/GrievanceReviewPage'
 import { GrievanceClosurePage } from '../pages/GrievanceClosurePage'
 import { SignInPage } from '../pages/SignInPage'
 import { AccessLayout } from '../widgets/AccessLayout'
-import { WorkspaceNavigationContext } from '../widgets/WorkspaceNavigationContext'
+import { WorkspaceAccountContext, WorkspaceNavigationContext } from '../widgets/WorkspaceNavigationContext'
 
 type Session = { status: 'loading' | 'unavailable' | 'signed-out' }
   | { status: 'signed-in'; account: Account }
@@ -46,6 +47,7 @@ export function SessionRoutes() {
 
   if (session.status === 'signed-in') {
     const { account } = session
+    const withAccount = (content: ReactNode) => <WorkspaceAccountContext.Provider value={account}>{content}</WorkspaceAccountContext.Provider>
     const onSignedOut = () => {
       setWorkspace('admin')
       setSession({ status: 'signed-out' })
@@ -77,16 +79,16 @@ export function SessionRoutes() {
       ? <WorkspaceNavButton onClick={() => setWorkspace('grievance-closure')}>Grievance closure</WorkspaceNavButton> : null
     const hasOtherWorkspace = isAdmin || managesCompliance || ownsTasks || canFile || canTriage
     if (reviewsGrievances && workspace === 'grievance-closure') {
-      return <GrievanceClosurePage account={account} onSignedOut={onSignedOut}
-        navigation={<>{staffNavigation}{assignedCasesLink}{grievanceReviewLink}</>} />
+      return withAccount(<GrievanceClosurePage account={account} onSignedOut={onSignedOut}
+        navigation={<>{staffNavigation}{assignedCasesLink}{grievanceReviewLink}</>} />)
     }
     if (reviewsGrievances && (workspace === 'grievance-review' || (!hasOtherWorkspace && !investigatesCases))) {
-      return <GrievanceReviewPage account={account} onSignedOut={onSignedOut}
-        navigation={<>{staffNavigation}{assignedCasesLink}{grievanceClosureLink}</>} />
+      return withAccount(<GrievanceReviewPage account={account} onSignedOut={onSignedOut}
+        navigation={<>{staffNavigation}{assignedCasesLink}{grievanceClosureLink}</>} />)
     }
     if (investigatesCases && (workspace === 'cases' || !hasOtherWorkspace)) {
-      return <CaseOfficerPage account={account} onSignedOut={onSignedOut}
-        navigation={<>{staffNavigation}{grievanceReviewLink}{grievanceClosureLink}</>} />
+      return withAccount(<CaseOfficerPage account={account} onSignedOut={onSignedOut}
+        navigation={<>{staffNavigation}{grievanceReviewLink}{grievanceClosureLink}</>} />)
     }
 
     function renderWorkspace() {
@@ -122,9 +124,9 @@ export function SessionRoutes() {
       return <AccessLayout><AccountPage account={account} onSignedOut={onSignedOut} /></AccessLayout>
     }
 
-    return <WorkspaceNavigationContext.Provider value={<>{assignedCasesLink}{grievanceReviewLink}{grievanceClosureLink}</>}>
+    return withAccount(<WorkspaceNavigationContext.Provider value={<>{assignedCasesLink}{grievanceReviewLink}{grievanceClosureLink}</>}>
       {renderWorkspace()}
-    </WorkspaceNavigationContext.Provider>
+    </WorkspaceNavigationContext.Provider>)
   }
   if (session.status === 'signed-out') {
     return <AccessLayout><SignInPage onSignedIn={refreshSession} /></AccessLayout>

@@ -2,7 +2,7 @@ import { useEffect, useRef } from 'react'
 import { SignOutControl } from '../features/auth/SignOutControl'
 import type { Account } from '../features/auth/api'
 
-type AccountPageProps = { account: Account; onSignedOut: () => void }
+type AccountPageProps = { account: Account; onSignedOut?: () => void }
 
 export function AccountPage({ account, onSignedOut }: AccountPageProps) {
   const heading = useRef<HTMLHeadingElement>(null)
@@ -33,7 +33,7 @@ export function AccountPage({ account, onSignedOut }: AccountPageProps) {
           </dd>
         </div>
       </dl>
-      <SignOutControl onSignedOut={onSignedOut} />
+      {onSignedOut && <SignOutControl onSignedOut={onSignedOut} />}
     </>
   )
 }
