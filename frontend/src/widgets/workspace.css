@@ -34,7 +34,8 @@
 .admin-nav-link:hover, .sidebar-toggle:hover { background: var(--color-sidebar-hover); }
 .admin-nav-link:active, .admin-nav-link[aria-current='page'] { background: var(--color-sidebar-active); color: var(--color-sidebar-text); }
 .admin-nav-link[aria-current='page'] { font-weight: 600; }
-.admin-sidebar :focus-visible { outline-offset: 2px; }
+.admin-sidebar :is(button, a, summary):focus-visible { outline: 2px solid var(--color-focus-ring-sidebar); outline-offset: 2px; }
+.admin-nav-link:focus-visible:not([aria-current]):not(:active) { background: var(--color-sidebar-hover); }
 .admin-shell[data-collapsed='true'] .admin-sidebar-header { flex-direction: column; }
 .admin-shell[data-collapsed='true'] :is(.admin-brand, .admin-nav-link) span:not(.brand-mark) { display: none; }
 .admin-shell[data-collapsed='true'] .admin-nav-link { justify-content: center; padding-inline: 0; }
