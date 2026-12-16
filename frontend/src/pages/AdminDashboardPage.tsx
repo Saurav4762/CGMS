@@ -127,6 +127,7 @@ export function AdminDashboardPage({
       <header className="directory-heading">
         <div>
           <h1 ref={heading} tabIndex={-1}>{showingDepartments ? 'Departments' : 'User management'}</h1>
+          <p>{showingDepartments ? 'Manage department members and escalation contacts.' : 'Create accounts and manage role assignments.'}</p>
         </div>
         <button className="primary-button dashboard-create" type="button" disabled={!directory}
           onClick={() => { setNotice(null); setEditor({ mode: showingDepartments ? 'create-department' : 'create-user' }) }}>

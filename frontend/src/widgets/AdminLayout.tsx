@@ -23,12 +23,10 @@ export function AdminLayout({
     <WorkspaceLayout name={name} role="System Administrator" onSignedOut={onSignedOut}
       navigation={(
         <>
-          <div className="admin-priority-nav" role="group" aria-label="Users and departments">
-            <WorkspaceNavButton aria-current={section === 'users' ? 'page' : undefined}
-              onClick={() => onSectionChange('users')}>User management</WorkspaceNavButton>
-            <WorkspaceNavButton aria-current={section === 'departments' ? 'page' : undefined}
-              onClick={() => onSectionChange('departments')}>Departments</WorkspaceNavButton>
-          </div>
+          <WorkspaceNavButton aria-current={section === 'users' ? 'page' : undefined}
+            onClick={() => onSectionChange('users')}>User management</WorkspaceNavButton>
+          <WorkspaceNavButton aria-current={section === 'departments' ? 'page' : undefined}
+            onClick={() => onSectionChange('departments')}>Departments</WorkspaceNavButton>
           <WorkspaceNavButton aria-current={section === 'grievance-categories' ? 'page' : undefined}
             onClick={() => onSectionChange('grievance-categories')}>Grievance categories</WorkspaceNavButton>
           <WorkspaceNavButton aria-current={section === 'workflow-deadlines' ? 'page' : undefined}

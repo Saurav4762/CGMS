@@ -1,4 +1,6 @@
 import { useState } from 'react'
+import { Ellipsis } from 'lucide-react'
+import { ActionMenu } from '../../shared/ActionMenu'
 import { FormDialog } from '../../shared/FormDialog'
 import { setEscalationContact } from './api'
 import type { ManagedDepartment, ManagedUser } from './api'
@@ -28,36 +30,31 @@ export function DepartmentDirectory({ departments, users, onViewUsers, onContact
       {departments.length === 0 ? (
         <p className="directory-state">Create a department to assign users and scope roles.</p>
       ) : (
-        <ul className="admin-records" role="list">
-          {departments.map((department) => {
-            const memberCount = members.get(department.id) ?? 0
-            return (
-              <li key={department.id}>
-                <article className="admin-record" aria-labelledby={`department-name-${department.id}`}>
-                  <header className="admin-record-identity">
-                    <h3 id={`department-name-${department.id}`}>{department.name}</h3>
-                    <p className="directory-email">{memberCount} {memberCount === 1 ? 'user' : 'users'}</p>
-                  </header>
-                  <dl className="admin-record-info">
-                    <div>
-                      <dt>Escalation contact</dt>
-                      <dd>
-                        <span>{department.escalationContactName ?? 'No contact set'}</span>
-                        {department.escalationContactEmail && <span className="directory-email">{department.escalationContactEmail}</span>}
-                      </dd>
-                    </div>
-                  </dl>
-                  <div className="directory-actions admin-record-actions">
-                    <button className="secondary-button admin-action-emphasis" type="button" aria-label={`Edit escalation contact for ${department.name}`}
-                      onClick={() => setContactDepartment(department)}>Edit escalation contact</button>
-                    <button className="secondary-button" type="button" aria-label={`View users in ${department.name}`}
-                      onClick={() => onViewUsers(department.id)}>View users</button>
-                  </div>
-                </article>
-              </li>
-            )
-          })}
-        </ul>
+        <div className="directory-table-wrap" role="region" aria-label="Department directory table" tabIndex={0}>
+          <table className="directory-table admin-department-table">
+            <thead><tr><th scope="col">Name</th><th scope="col">Users</th><th scope="col">Escalation contact</th>
+              <th scope="col" className="admin-actions-column"><span className="sr-only">Actions</span></th></tr></thead>
+            <tbody>
+              {departments.map((department) => (
+                <tr key={department.id}>
+                  <th scope="row">{department.name}</th>
+                  <td>{members.get(department.id) ?? 0}</td>
+                  <td>
+                    <span>{department.escalationContactName ?? 'No contact set'}</span>
+                    {department.escalationContactEmail && <span className="directory-email">{department.escalationContactEmail}</span>}
+                  </td>
+                  <td className="admin-actions-column">
+                    <ActionMenu label={`Row actions for ${department.name}`} trigger={<Ellipsis aria-hidden="true" size={20} />}
+                      actions={[
+                        { label: 'Edit escalation contact', onSelect: () => setContactDepartment(department) },
+                        { label: 'View users', onSelect: () => onViewUsers(department.id) },
+                      ]} />
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
       )}
       {contactDepartment && <FormDialog title="Edit escalation contact" description={contactDepartment.name} submitLabel="Save contact"
         onClose={() => setContactDepartment(null)} onSubmit={async (fields) => {

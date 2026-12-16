@@ -1,3 +1,5 @@
+import { Ellipsis } from 'lucide-react'
+import { ActionMenu } from '../../shared/ActionMenu'
 import { roleLabel } from './api'
 import type { CatalogEntry, ManagedUser } from './api'
 
@@ -44,44 +46,43 @@ export function UserDirectory({
       {users.length === 0 ? (
         <p className="directory-state">{search.trim() || departmentFilter ? 'No users match the current filters.' : 'No users have been created.'}</p>
       ) : (
-        <ul className="admin-records" role="list">
-          {users.map((user) => (
-            <li key={user.id}>
-              <article className="admin-record" aria-labelledby={`user-name-${user.id}`}>
-                <header className="admin-record-identity">
-                  <h3 id={`user-name-${user.id}`}>{user.displayName}</h3>
-                  <p className="directory-email">{user.email}</p>
-                  <span className={user.isActive ? 'user-status active' : 'user-status'}>{user.isActive ? 'Active' : 'Inactive'}</span>
-                </header>
-                <dl className="admin-record-info">
-                  <div>
-                    <dt>Department</dt>
-                    <dd>{(user.departmentId && departmentNames.get(user.departmentId)) || 'Unassigned'}</dd>
-                  </div>
-                  <div>
-                    <dt>Roles</dt>
-                    <dd>{user.roles.length === 0 ? 'No roles assigned' : (
-                      <ul className="directory-roles" role="list">
-                        {user.roles.map((grant) => (
-                          <li key={`${grant.roleId}:${grant.departmentId ?? 'global'}`}>
-                            <strong>{roleLabel(grant.name)}</strong>
-                            <span>{grant.departmentId ? departmentNames.get(grant.departmentId) ?? 'Department' : 'Organization-wide'}</span>
-                          </li>
-                        ))}
-                      </ul>
-                    )}</dd>
-                  </div>
-                </dl>
-                <div className="directory-actions admin-record-actions">
-                  <button className="secondary-button admin-action-emphasis" type="button" aria-label={`Assign role to ${user.displayName}`}
-                    onClick={() => onAssignRole(user)}>Assign role</button>
-                  <button className="secondary-button" type="button" aria-label={`Change department for ${user.displayName}`}
-                    onClick={() => onChangeDepartment(user)}>Change department</button>
-                </div>
-              </article>
-            </li>
-          ))}
-        </ul>
+        <div className="directory-table-wrap" role="region" aria-label="User directory" tabIndex={0}>
+          <table className="directory-table admin-user-table">
+            <thead>
+              <tr><th scope="col">Name</th><th scope="col">Department</th><th scope="col">Roles</th>
+                <th scope="col" className="admin-status-column">Status</th>
+                <th scope="col" className="admin-actions-column"><span className="sr-only">Actions</span></th></tr>
+            </thead>
+            <tbody>
+              {users.map((user) => (
+                <tr key={user.id}>
+                  <th scope="row">
+                    <span className="directory-user-name">{user.displayName}</span>
+                    <span className="directory-email">{user.email}</span>
+                  </th>
+                  <td>{(user.departmentId && departmentNames.get(user.departmentId)) || 'Unassigned'}</td>
+                  <td>{user.roles.length === 0 ? 'No roles assigned' : (
+                    <ul className="directory-roles" role="list">
+                      {user.roles.map((grant) => {
+                        const role = roleLabel(grant.name)
+                        const scope = grant.departmentId ? departmentNames.get(grant.departmentId) ?? 'Department' : 'Organization-wide'
+                        return <li key={`${grant.roleId}:${grant.departmentId ?? 'global'}`} title={`${role} · ${scope}`}>{role} · {scope}</li>
+                      })}
+                    </ul>
+                  )}</td>
+                  <td className="admin-status-column"><span className={user.isActive ? 'user-status active' : 'user-status'}>{user.isActive ? 'Active' : 'Inactive'}</span></td>
+                  <td className="admin-actions-column">
+                    <ActionMenu label={`Row actions for ${user.displayName}`} trigger={<Ellipsis aria-hidden="true" size={20} />}
+                      actions={[
+                        { label: 'Assign role', onSelect: () => onAssignRole(user) },
+                        { label: 'Change department', onSelect: () => onChangeDepartment(user) },
+                      ]} />
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
       )}
     </section>
   )
