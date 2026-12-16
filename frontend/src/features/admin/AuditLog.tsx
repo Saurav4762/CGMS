@@ -13,6 +13,56 @@ function displayValue(field: string, value: string | null) {
     : value
 }
 
+function AuditEventEntry({ item }: { item: AuditPage['events'][number] }) {
+  const titleId = `audit-event-${item.id}`
+
+  return (
+    <article className="audit-event" aria-labelledby={titleId}>
+      <div>
+        <header className="audit-event-heading">
+          <h2 id={titleId}>{item.action}</h2>
+          <span className="user-status audit-workflow">{item.workflow}</span>
+        </header>
+        <dl className="audit-event-meta">
+          <div>
+            <dt>Changed by</dt>
+            <dd><strong>{item.actorName}</strong>
+              <details className="audit-actor-id">
+                <summary>Actor ID</summary>
+                <code>{item.actorId}</code>
+              </details>
+            </dd>
+          </div>
+          <div>
+            <dt>When (local)</dt>
+            <dd><time dateTime={item.occurredAt}>{dateTime.format(new Date(item.occurredAt))}</time></dd>
+          </div>
+          <div className="audit-event-reference">
+            <dt>{item.targetType} reference</dt>
+            <dd><code>{item.reference}</code></dd>
+          </div>
+        </dl>
+      </div>
+      {item.changes.length === 0 ? <p className="audit-changes">No field changes recorded.</p> : (
+        <dl className="audit-changes" aria-label="Recorded changes">
+          {item.changes.map(({ field, previousValue, newValue }) => (
+            <div key={field}>
+              <dt>{field}</dt>
+              <dd>
+                {previousValue !== null && <>
+                  <span className="sr-only">From </span><span className="audit-previous">{displayValue(field, previousValue)}</span>
+                  <span className="audit-change-arrow" aria-hidden="true"> → </span><span className="sr-only"> to </span>
+                </>}
+                <strong>{displayValue(field, newValue)}</strong>
+              </dd>
+            </div>
+          ))}
+        </dl>
+      )}
+    </article>
+  )
+}
+
 export function AuditLog() {
   const heading = useRef<HTMLHeadingElement>(null)
   const [draft, setDraft] = useState<AuditFilter>(emptyFilter)
@@ -48,14 +98,11 @@ export function AuditLog() {
   return (
     <>
       <header className="directory-heading">
-        <div>
-          <h1 ref={heading} tabIndex={-1}>Audit log</h1>
-          <p>Find who changed a compliance task or grievance and when it happened.</p>
-        </div>
+        <h1 ref={heading} tabIndex={-1}>Audit log</h1>
         <button className="secondary-button" type="button" onClick={() => apply(filter)}>Refresh log</button>
       </header>
       <section className="directory-card" aria-label="Workflow audit events">
-        <form className="directory-tools audit-filters" onSubmit={(event) => { event.preventDefault(); apply(draft) }}>
+        <form className="directory-tools audit-filters" aria-label="Audit filters" onSubmit={(event) => { event.preventDefault(); apply(draft) }}>
           <div className="directory-department-filter">
             <label htmlFor="audit-workflow">Workflow</label>
             <select id="audit-workflow" value={draft.workflow}
@@ -70,40 +117,24 @@ export function AuditLog() {
             <input id="audit-reference" maxLength={50} value={draft.reference} placeholder="Case reference or record ID"
               onChange={(event) => setDraft({ ...draft, reference: event.target.value })} />
           </div>
-          <button type="submit" className="secondary-button">Apply filters</button>
+          <button type="submit" className="primary-button">Apply filters</button>
         </form>
+        <div role="status" className="audit-result-status">
+          {!error && (!page ? 'Loading audit events…' : page.events.length === 0 ? 'No audit events match these filters.'
+            : `${page.events.length} ${page.events.length === 1 ? 'event' : 'events'} on this page`)}
+        </div>
         {error ? <p className="directory-state" role="alert">{error}</p>
-          : !page ? <p className="directory-state" role="status">Loading audit events…</p>
-            : page.events.length === 0 ? <p className="directory-state" role="status">No audit events match these filters.</p>
-              : <div className="directory-table-wrap" role="region" aria-label="Audit event table" tabIndex={0}>
-                <table className="directory-table audit-table">
-                  <thead><tr><th scope="col">When (local)</th><th scope="col">Changed by</th><th scope="col">Action</th><th scope="col">Record</th><th scope="col">Changes</th></tr></thead>
-                  <tbody>
-                    {page.events.map((item) => (
-                      <tr key={item.id}>
-                        <td><time dateTime={item.occurredAt}>{dateTime.format(new Date(item.occurredAt))}</time></td>
-                        <td>{item.actorName}<span className="audit-secondary">{item.actorId}</span></td>
-                        <th scope="row">{item.action}<span className="audit-secondary audit-workflow">{item.workflow}</span></th>
-                        <td>{item.targetType}<span className="audit-secondary">{item.reference}</span></td>
-                        <td><dl className="audit-changes">
-                          {item.changes.map(({ field, previousValue, newValue }) => (
-                            <div key={field}>
-                              <dt>{field}</dt>
-                              <dd>{previousValue !== null && <>From {displayValue(field, previousValue)} to </>}{displayValue(field, newValue)}</dd>
-                            </div>
-                          ))}
-                        </dl></td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>}
-        {(cursors.length > 0 || page?.nextBefore != null) && <div className="directory-actions audit-pagination" aria-label="Audit log pages">
+          : page && page.events.length > 0 && (
+            <ol className="audit-events" role="list">
+              {page.events.map((item) => <li key={item.id}><AuditEventEntry item={item} /></li>)}
+            </ol>
+          )}
+        {(cursors.length > 0 || page?.nextBefore != null) && <nav className="directory-actions audit-pagination" aria-label="Audit log pages">
           <button type="button" className="secondary-button" disabled={cursors.length === 0}
             onClick={() => setCursors(cursors.slice(0, -1))}>Newer events</button>
           <button type="button" className="secondary-button" disabled={page?.nextBefore == null}
             onClick={() => { if (page?.nextBefore != null) setCursors([...cursors, page.nextBefore]) }}>Older events</button>
-        </div>}
+        </nav>}
       </section>
     </>
   )
