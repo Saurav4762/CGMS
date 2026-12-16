@@ -19,6 +19,8 @@ public static class DependencyInjection
         services.AddScoped<IWorkflowStore, EfWorkflowStore>();
         services.AddScoped<IComplianceReviewRepository, ComplianceReviewRepository>();
         services.AddScoped<IGrievanceIntakeRepository, GrievanceIntakeRepository>();
+        services.AddScoped<IGrievanceReviewRepository, GrievanceReviewRepository>();
+        services.AddScoped<IGrievanceClosureRepository, GrievanceClosureRepository>();
         services.Configure<PasswordHasherOptions>(options => options.IterationCount = 210_000);
         services.AddSingleton<IPasswordHasher<User>, PasswordHasher<User>>();
         services.AddSingleton<IPasswordHashService, PasswordHashService>();
