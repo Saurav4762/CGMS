@@ -6,6 +6,7 @@ import { DepartmentDirectory } from '../features/admin/DepartmentDirectory'
 import { UserDialog } from '../features/admin/UserDialog'
 import type { Account } from '../features/auth/api'
 import { AdminLayout } from '../widgets/AdminLayout'
+import { ReportingDashboard } from '../features/admin/ReportingDashboard'
 import type { AdminSection } from '../widgets/AdminLayout'
 
 type AdminDashboardProps = {
@@ -28,7 +29,7 @@ export function AdminDashboardPage({
   const heading = useRef<HTMLHeadingElement>(null)
 
   useEffect(() => {
-    heading.current?.focus()
+    if (section !== 'reporting') heading.current?.focus()
   }, [section])
 
   useEffect(() => {
@@ -103,6 +104,7 @@ export function AdminDashboardPage({
     <AdminLayout name={account.displayName} onSignedOut={onSignedOut} onOpenCompliance={onOpenCompliance}
       onOpenTasks={onOpenTasks} onOpenGrievances={onOpenGrievances} onOpenIntake={onOpenIntake}
       section={section} onSectionChange={changeSection}>
+      {section === 'reporting' ? <ReportingDashboard /> : <>
       <header className="directory-heading">
         <div>
           <h1 ref={heading} tabIndex={-1}>{showingDepartments ? 'Departments' : 'User management'}</h1>
@@ -214,6 +216,7 @@ export function AdminDashboardPage({
         <UserDialog mode="assign" user={editor.user} roles={directory.roles} departments={directory.departments}
           onAssigned={addRole} onClose={() => setEditor(null)} />
       )}
+      </>}
     </AdminLayout>
   )
 }

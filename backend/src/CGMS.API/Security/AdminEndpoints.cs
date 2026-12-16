@@ -20,6 +20,7 @@ internal static class AdminEndpoints
             context.HttpContext.Response.Headers.CacheControl = "no-store";
             return next(context);
         });
+        admin.MapGet("/reporting", AdminReporting.GetAsync);
         admin.MapGet("/roles", async (CgmsDbContext database, CancellationToken cancellationToken) =>
             TypedResults.Ok(await database.Roles.AsNoTracking().OrderBy(role => role.Name)
                 .Select(role => new { role.Id, role.Name }).ToArrayAsync(cancellationToken)));

@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react'
 import { WorkspaceLayout } from './WorkspaceLayout'
 
-export type AdminSection = 'users' | 'departments'
+export type AdminSection = 'users' | 'departments' | 'reporting'
 
 type AdminLayoutProps = {
   children: ReactNode
@@ -26,6 +26,8 @@ export function AdminLayout({
             onClick={() => onSectionChange('users')}>User management</button>
           <button className="admin-nav-link" type="button" aria-current={section === 'departments' ? 'page' : undefined}
             onClick={() => onSectionChange('departments')}>Departments</button>
+          <button className="admin-nav-link" type="button" aria-current={section === 'reporting' ? 'page' : undefined}
+            onClick={() => onSectionChange('reporting')}>Reporting</button>
           {onOpenCompliance && <button className="admin-nav-link" type="button" onClick={onOpenCompliance}>Obligation register</button>}
           {onOpenTasks && <button className="admin-nav-link" type="button" onClick={onOpenTasks}>My Tasks</button>}
           {onOpenGrievances && <button className="admin-nav-link" type="button" onClick={onOpenGrievances}>My grievances</button>}

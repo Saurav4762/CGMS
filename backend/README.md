@@ -231,3 +231,18 @@ missing, generate it from the existing review migration snapshot.
 ```powershell
 dotnet ef migrations add AddGrievanceClosure --project src/CGMS.Infrastructure --startup-project src/CGMS.API --output-dir Persistence/Migrations -- --environment Development
 ```
+
+## Admin reporting
+
+System Administrators can open Reporting from the admin sidebar. The dashboard
+shows current task and grievance status counts, plus upcoming and overdue
+deadlines for tasks awaiting owner action. The browser supplies its current
+calendar date when the report opens or refreshes. Grievance figures are aggregate
+counts. Resolved and Closed are counted separately.
+
+`GET /api/admin/reporting?asOf=2026-12-16` returns the dashboard data. Supply
+`asOf` as `YYYY-MM-DD` to classify deadlines. Overdue means before that date,
+and the seven-day window includes that date through seven days later. Use the
+optional `department` query parameter to select a department ID or `unassigned`
+for grievances without a department. Set `deadlines` to `all`, `overdue`, or
+`next7`, and use the one-based `page` parameter to page through deadline results.
