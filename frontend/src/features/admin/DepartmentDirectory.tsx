@@ -18,7 +18,7 @@ export function DepartmentDirectory({ departments, users, onViewUsers, onContact
   }
 
   return (
-    <section className="directory-card" aria-labelledby="department-list-title">
+    <section className="directory-card admin-directory" aria-labelledby="department-list-title">
       <div className="directory-tools">
         <div>
           <h2 id="department-list-title">Department directory</h2>
@@ -28,31 +28,36 @@ export function DepartmentDirectory({ departments, users, onViewUsers, onContact
       {departments.length === 0 ? (
         <p className="directory-state">Create a department to assign users and scope roles.</p>
       ) : (
-        <div className="directory-table-wrap" role="region" aria-label="Department directory" tabIndex={0}>
-          <table className="directory-table department-table">
-            <thead><tr><th scope="col">Name</th><th scope="col">Users</th><th scope="col">Escalation contact</th><th scope="col">Actions</th></tr></thead>
-            <tbody>
-              {departments.map((department) => (
-                <tr key={department.id}>
-                  <th scope="row">{department.name}</th>
-                  <td>{members.get(department.id) ?? 0}</td>
-                  <td>
-                    {department.escalationContactName ?? 'Not configured'}
-                    {department.escalationContactEmail && <span className="directory-email">{department.escalationContactEmail}</span>}
-                  </td>
-                  <td>
-                    <div className="directory-actions">
-                      <button className="secondary-button" type="button" aria-label={`View users in ${department.name}`}
-                        onClick={() => onViewUsers(department.id)}>View users</button>
-                      <button className="secondary-button" type="button" aria-label={`Edit escalation contact for ${department.name}`}
-                        onClick={() => setContactDepartment(department)}>Edit contact</button>
+        <ul className="admin-records" role="list">
+          {departments.map((department) => {
+            const memberCount = members.get(department.id) ?? 0
+            return (
+              <li key={department.id}>
+                <article className="admin-record" aria-labelledby={`department-name-${department.id}`}>
+                  <header className="admin-record-identity">
+                    <h3 id={`department-name-${department.id}`}>{department.name}</h3>
+                    <p className="directory-email">{memberCount} {memberCount === 1 ? 'user' : 'users'}</p>
+                  </header>
+                  <dl className="admin-record-info">
+                    <div>
+                      <dt>Escalation contact</dt>
+                      <dd>
+                        <span>{department.escalationContactName ?? 'No contact set'}</span>
+                        {department.escalationContactEmail && <span className="directory-email">{department.escalationContactEmail}</span>}
+                      </dd>
                     </div>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+                  </dl>
+                  <div className="directory-actions admin-record-actions">
+                    <button className="secondary-button admin-action-emphasis" type="button" aria-label={`Edit escalation contact for ${department.name}`}
+                      onClick={() => setContactDepartment(department)}>Edit escalation contact</button>
+                    <button className="secondary-button" type="button" aria-label={`View users in ${department.name}`}
+                      onClick={() => onViewUsers(department.id)}>View users</button>
+                  </div>
+                </article>
+              </li>
+            )
+          })}
+        </ul>
       )}
       {contactDepartment && <FormDialog title="Edit escalation contact" description={contactDepartment.name} submitLabel="Save contact"
         onClose={() => setContactDepartment(null)} onSubmit={async (fields) => {

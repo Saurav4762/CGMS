@@ -18,7 +18,7 @@ export function UserDialog(props: UserDialogProps) {
   if (props.mode === 'assign') {
     const globalOnly = props.roles.some((role) => role.id === roleId && role.name === 'SystemAdministrator')
     return (
-      <FormDialog title="Assign role" submitLabel="Assign role" description={props.user.email} onClose={props.onClose}
+      <FormDialog title="Assign role" submitLabel="Assign role" description={`${props.user.displayName} · ${props.user.email}`} onClose={props.onClose}
         onSubmit={async (fields) => {
           const grant = await assignRole(props.user.id, roleId, String(fields.get('department') ?? '') || null)
           props.onAssigned(props.user, grant)
@@ -32,11 +32,13 @@ export function UserDialog(props: UserDialogProps) {
         </div>
         <div className="field">
           <label htmlFor="role-scope">Scope</label>
-          <select key={String(globalOnly)} id="role-scope" name="department" disabled={globalOnly}>
+          <select key={String(globalOnly)} id="role-scope" name="department" disabled={globalOnly} aria-describedby="role-scope-help">
             <option value="">Organization-wide</option>
             {!globalOnly && departmentOptions}
           </select>
-          {globalOnly && <p className="field-hint">This role can manage users and grant roles across the organization.</p>}
+          <p className="field-hint" id="role-scope-help">{globalOnly
+            ? 'System Administrators manage users and roles across the organization.'
+            : 'Choose a department to limit this role’s access to that department.'}</p>
         </div>
       </FormDialog>
     )
@@ -44,7 +46,7 @@ export function UserDialog(props: UserDialogProps) {
 
   if (props.mode === 'department') {
     return (
-      <FormDialog title="Change department" submitLabel="Save department" description={props.user.email} onClose={props.onClose}
+      <FormDialog title="Change department" submitLabel="Save department" description={`${props.user.displayName} · ${props.user.email}`} onClose={props.onClose}
         onSubmit={async (fields) => {
           const { userId, departmentId } = await setUserDepartment(
             props.user.id, String(fields.get('department') ?? '') || null,
