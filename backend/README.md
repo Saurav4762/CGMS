@@ -11,7 +11,9 @@ requests, handles sign-in cookies, and formats HTTP responses.
 - `CGMS.Application/Common` holds shared results, access scope, and the interfaces
   for persistence and password hashing.
 - `CGMS.Infrastructure` implements those interfaces using EF Core, PostgreSQL,
-  and ASP.NET Core Identity password hashing. It owns the context and migrations.
+  and ASP.NET Core Identity password hashing. Within `Persistence`, `Data` holds
+  `CgmsDbContext`, `Configurations` holds the individual entity mappings, and
+  `Repositories` holds the EF Core workflow store. Migrations live in `Persistence/Migrations`.
 - `CGMS.Domain/Entities` groups CGMS entities by feature.
 
 ## Local PostgreSQL

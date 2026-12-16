@@ -2,6 +2,7 @@ using CGMS.Application.Common.Interfaces;
 using CGMS.Domain.Entities;
 using CGMS.Infrastructure.Identity;
 using CGMS.Infrastructure.Persistence;
+using CGMS.Infrastructure.Persistence.Repositories;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
