@@ -1,7 +1,7 @@
 :root {
   font-family: 'Segoe UI', system-ui, sans-serif;
   color: #172b25;
-  background: #f8faf7;
+  background: #f5f7f6;
   font-synthesis: none;
   text-rendering: optimizeLegibility;
   -webkit-font-smoothing: antialiased;
@@ -18,79 +18,56 @@ button:focus-visible, input:focus-visible {
 
 .portal {
   display: grid;
-  grid-template-columns: minmax(0, .98fr) minmax(0, 1.02fr);
-  min-height: 100svh;
-  padding: 20px;
-}
-
-.identity-panel {
-  display: flex;
-  flex-direction: column;
-  justify-content: space-between;
-  gap: 64px;
-  min-width: 0;
-  padding: clamp(28px, 4vw, 64px);
-  border-radius: 16px;
-  color: #f7faf2;
-  background:
-    linear-gradient(165deg, #0d231ed9 0%, #10272044 42%, #0a2119f0 100%),
-    url('/cgms-atrium.jpg') center / cover,
-    #173d32;
-}
-
-.wordmark {
-  display: inline-flex;
-  align-items: center;
-  align-self: flex-start;
-  gap: 12px;
-  font-size: 1.125rem;
-  font-weight: 700;
-  letter-spacing: 0.1em;
-}
-
-.wordmark-icon {
-  display: grid;
-  place-content: center;
-  gap: 4px;
-  width: 36px;
-  height: 36px;
-  border: 1px solid #ecf4e894;
-  border-radius: 8px;
-}
-
-.wordmark-icon i {
-  width: 17px;
-  height: 2px;
-  border-radius: 2px;
-  background: #ecf4e8;
-}
-
-.wordmark-icon i:nth-child(2) { width: 13px; }
-.wordmark-icon i:nth-child(3) { width: 9px; }
-
-.product-name {
-  max-width: 13em;
-  margin: 0;
-  font: 400 clamp(2.15rem, 4.18vw, 4.75rem)/1.02 Georgia, serif;
-  letter-spacing: -0.055em;
-  text-wrap: balance;
-}
-
-.access-panel {
-  display: grid;
   place-items: center;
-  min-width: 0;
-  padding: 64px clamp(28px, 6vw, 96px);
+  min-height: 100svh;
+  padding: 28px 16px;
 }
 
-.access-content { width: min(100%, 408px); }
+.access-content {
+  width: min(100%, 440px);
+  min-width: 0;
+  padding: clamp(22px, 6vw, 32px);
+  border: 1px solid #d8e1dc;
+  border-radius: 12px;
+  background: #fff;
+}
+
+.access-brand {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  padding-bottom: 18px;
+  margin-bottom: 22px;
+  border-bottom: 1px solid #e2e9e5;
+}
+
+.access-brand p {
+  margin: 2px 0 0;
+  color: #4c6258;
+  font-size: .8rem;
+  line-height: 1.45;
+}
+
+.brand-mark {
+  display: grid;
+  flex: 0 0 34px;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 8px;
+  background: #1d503c;
+  color: #fff;
+  font-size: 1rem;
+  font-weight: 700;
+  letter-spacing: normal;
+}
 
 .access-content h1 {
   margin: 0;
-  font-size: clamp(2.5rem, 4vw, 3.5rem);
+  font-size: 1.7rem;
   font-weight: 650;
-  line-height: 1.03;
-  letter-spacing: -0.062em;
+  line-height: 1.2;
+  letter-spacing: -.025em;
 }
 
 .access-content h1:focus { outline: none; }
@@ -103,8 +80,8 @@ button:focus-visible, input:focus-visible {
 
 .sign-in-form {
   display: grid;
-  gap: 22px;
-  margin-top: 36px;
+  gap: 16px;
+  margin-top: 20px;
 }
 
 .field { display: grid; gap: 9px; }
@@ -121,6 +98,8 @@ button:focus-visible, input:focus-visible {
 }
 
 .field input::placeholder { color: #65796d; }
+.access-content .field input { height: 44px; }
+.access-content .primary-button { min-height: 44px; }
 .password-field { position: relative; }
 .password-field input { padding-right: 76px; }
 
@@ -155,22 +134,15 @@ button:focus-visible, input:focus-visible {
 .primary-button:hover:enabled { background: #143d2d; }
 .primary-button:disabled { opacity: 0.75; cursor: progress; }
 
-.button-arrow {
-  position: absolute;
-  right: 16px;
-  top: 50%;
-  transform: translateY(-52%);
-  font-size: 1.1rem;
-}
-
 .access-help {
-  margin: 30px 0 0;
-  padding-top: 20px;
-  border-top: 1px solid #d9e1da;
+  margin: 18px 0 0;
   color: #4c6258;
   font-size: 0.875rem;
   line-height: 1.6;
 }
+
+.access-assistance { margin: 16px 0 0; font-size: .875rem; }
+.access-assistance a { color: #1d503c; }
 
 .notice {
   margin: 18px 0;
@@ -216,22 +188,6 @@ button:focus-visible, input:focus-visible {
   font-weight: 650;
 }
 
-@media (max-width: 800px) {
-  .portal {
-    grid-template-columns: 1fr;
-    grid-template-rows: auto 1fr;
-    padding: 12px;
-  }
-
-  .identity-panel {
-    gap: 34px;
-    padding: 24px;
-    border-radius: 12px;
-    background-position: center, center 40%;
-  }
-
-  .product-name { max-width: 15em; font-size: clamp(1.85rem, 6vw, 2.85rem); }
-  .desktop-break { display: none; }
-  .access-panel { align-items: start; padding: 42px 12px 30px; }
-  .sign-in-form { gap: 18px; margin-top: 26px; }
+@media (max-width: 480px) {
+  .portal { align-items: start; }
 }
