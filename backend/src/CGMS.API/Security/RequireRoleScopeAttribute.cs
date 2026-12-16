@@ -1,13 +1,10 @@
 using System.Security.Claims;
+using CGMS.Application.Common.Models;
+using CGMS.Application.Features.Authentication;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Filters;
 
 namespace CGMS.API.Security;
-
-internal sealed record RoleScope(Guid UserId, string DisplayName, bool OrganizationWide, Guid[] DepartmentIds)
-{
-    public bool Includes(Guid departmentId) => OrganizationWide || DepartmentIds.Contains(departmentId);
-}
 
 [AttributeUsage(AttributeTargets.Class)]
 internal sealed class RequireRoleScopeAttribute(string role) : Attribute, IAsyncAuthorizationFilter
@@ -21,8 +18,8 @@ internal sealed class RequireRoleScopeAttribute(string role) : Attribute, IAsync
             return;
         }
 
-        var session = http.RequestServices.GetRequiredService<AccountSession>();
-        var grants = await session.GetGrantsAsync(userId, http.RequestAborted);
+        var authentication = http.RequestServices.GetRequiredService<AccountAuthenticationService>();
+        var grants = await authentication.GetGrantsAsync(userId, http.RequestAborted);
         var roleGrants = grants.Where(grant => grant.Role == role).ToArray();
         if (roleGrants.Length == 0)
         {

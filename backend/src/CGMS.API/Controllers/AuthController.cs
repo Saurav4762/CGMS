@@ -1,6 +1,6 @@
 using System.Security.Claims;
 using CGMS.API.Security;
-using CGMS.API.Services;
+using CGMS.Application.Features.Authentication;
 using Microsoft.AspNetCore.Antiforgery;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authorization;
@@ -27,13 +27,13 @@ public sealed class AuthController(IAntiforgery antiforgery, AccountAuthenticati
     [ValidateCsrf]
     public async Task<IActionResult> SignInAccount(SignInRequest request, CancellationToken cancellationToken)
     {
-        var principal = await authentication.AuthenticateAsync(request.Email, request.Password, cancellationToken);
-        if (principal is null)
+        var account = await authentication.AuthenticateAsync(request.Email, request.Password, cancellationToken);
+        if (account is null)
         {
             return Unauthorized();
         }
 
-        await HttpContext.SignInAsync(principal);
+        await HttpContext.SignInAsync(AccountSession.CreatePrincipal(account));
         return NoContent();
     }
 
@@ -53,6 +53,4 @@ public sealed class AuthController(IAntiforgery antiforgery, AccountAuthenticati
         return Ok(await authentication.GetCurrentAccountAsync(id, User.Identity!.Name!, User.FindFirstValue(ClaimTypes.Email),
             cancellationToken));
     }
-
-    public sealed record SignInRequest(string? Email, string? Password);
 }

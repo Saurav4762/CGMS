@@ -1,6 +1,6 @@
-namespace CGMS.API.Services;
+namespace CGMS.Application.Common.Models;
 
-internal enum WorkflowOutcome
+public enum WorkflowOutcome
 {
     Succeeded,
     Created,
@@ -11,7 +11,7 @@ internal enum WorkflowOutcome
     Retry
 }
 
-internal sealed record WorkflowResult(WorkflowOutcome Outcome, object? Value = null, string? Error = null,
+public sealed record WorkflowResult(WorkflowOutcome Outcome, object? Value = null, string? Error = null,
     string? Reference = null)
 {
     public static WorkflowResult Success(object value) => new(WorkflowOutcome.Succeeded, value);

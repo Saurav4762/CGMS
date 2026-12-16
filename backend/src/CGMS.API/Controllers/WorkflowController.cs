@@ -1,6 +1,5 @@
-using CGMS.API.Compliance;
-using CGMS.API.Security;
-using CGMS.API.Services;
+using CGMS.Application.Common.Models;
+using CGMS.Application.Features.Compliance;
 using Microsoft.AspNetCore.Mvc;
 
 namespace CGMS.API.Controllers;

@@ -1,38 +1,38 @@
+using CGMS.Application.Features.Audit;
 using System.Text.Json.Serialization;
-using CGMS.API.Security;
+using CGMS.Application.Common.Models;
 using CGMS.Domain.Entities;
-using CGMS.Infrastructure.Persistence;
+using CGMS.Application.Common.Interfaces;
 using Microsoft.EntityFrameworkCore;
-using Npgsql;
-using static CGMS.API.Services.WorkflowResult;
+using static CGMS.Application.Common.Models.WorkflowResult;
 
-namespace CGMS.API.Services;
+namespace CGMS.Application.Features.Grievances;
 
-public sealed class GrievanceReviewService(CgmsDbContext database, WorkflowAuditService audit)
+public sealed class GrievanceReviewService(IWorkflowStore database, WorkflowAuditService audit)
 {
-    internal static IQueryable<Grievance> InScope(CgmsDbContext database, RoleScope scope) =>
-        database.Grievances.Where(item => scope.OrganizationWide ||
+    internal static IQueryable<Grievance> InScope(IWorkflowStore database, RoleScope scope) =>
+        database.Query<Grievance>().Where(item => scope.OrganizationWide ||
             (item.DepartmentId.HasValue && scope.DepartmentIds.Contains(item.DepartmentId.Value)));
 
-    private static IQueryable<ReviewItem> Pending(CgmsDbContext database, IQueryable<Grievance> cases) =>
+    private static IQueryable<ReviewItem> Pending(IWorkflowStore database, IQueryable<Grievance> cases) =>
         from item in cases
         where item.Status == GrievanceStatus.AwaitingReview
-        from proposal in database.GrievanceOutcomeProposals.Where(proposal => proposal.GrievanceId == item.Id)
+        from proposal in database.Query<GrievanceOutcomeProposal>().Where(proposal => proposal.GrievanceId == item.Id)
             .OrderByDescending(proposal => proposal.SubmittedAt).ThenByDescending(proposal => proposal.Id).Take(1)
-        join officer in database.Users on proposal.ProposedById equals officer.Id
-        join department in database.Departments on item.DepartmentId equals department.Id into departments
+        join officer in database.Query<User>() on proposal.ProposedById equals officer.Id
+        join department in database.Query<Department>() on item.DepartmentId equals department.Id into departments
         from department in departments.DefaultIfEmpty()
         orderby proposal.SubmittedAt, item.Reference
         select new ReviewItem(item.Reference, item.Subject, item.Category, department == null ? null : department.Name,
             proposal.Id, officer.DisplayName, proposal.SubmittedAt);
 
-    internal async Task<WorkflowResult> GetQueueAsync(RoleScope scope, CancellationToken cancellationToken)
+    public async Task<WorkflowResult> GetQueueAsync(RoleScope scope, CancellationToken cancellationToken)
     {
         var cases = InScope(database, scope).AsNoTracking();
         return Success(await Pending(database, cases).ToArrayAsync(cancellationToken));
     }
 
-    internal async Task<WorkflowResult> GetReviewAsync(RoleScope scope, string reference,
+    public async Task<WorkflowResult> GetReviewAsync(RoleScope scope, string reference,
         CancellationToken cancellationToken)
     {
         var normalized = reference.Trim().ToUpperInvariant();
@@ -42,25 +42,25 @@ public sealed class GrievanceReviewService(CgmsDbContext database, WorkflowAudit
         if (review is null) return Unavailable();
 
         var current = cases.Where(item => item.Status == GrievanceStatus.AwaitingReview &&
-            database.GrievanceOutcomeProposals.Where(proposal => proposal.GrievanceId == item.Id)
+            database.Query<GrievanceOutcomeProposal>().Where(proposal => proposal.GrievanceId == item.Id)
                 .OrderByDescending(proposal => proposal.SubmittedAt).ThenByDescending(proposal => proposal.Id)
                 .Select(proposal => proposal.Id).FirstOrDefault() == review.ProposalId);
         var detail = await (from item in current
-                            join proposal in database.GrievanceOutcomeProposals on item.Id equals proposal.GrievanceId
+                            join proposal in database.Query<GrievanceOutcomeProposal>() on item.Id equals proposal.GrievanceId
                             where proposal.Id == review.ProposalId
                             select new { item.Description, Proposal = proposal.Text }).SingleOrDefaultAsync(cancellationToken);
         if (detail is null) return Changed();
 
-        var notes = await (from note in database.GrievanceInvestigationNotes
+        var notes = await (from note in database.Query<GrievanceInvestigationNote>()
                            join item in current on note.GrievanceId equals item.Id
-                           join author in database.Users on note.AuthorId equals author.Id
+                           join author in database.Query<User>() on note.AuthorId equals author.Id
                            orderby note.CreatedAt descending, note.Id descending
                            select new { note.Id, note.Text, note.CreatedAt, Author = author.DisplayName })
             .ToArrayAsync(cancellationToken);
         return Success(new { Case = review, detail.Description, detail.Proposal, Notes = notes });
     }
 
-    internal async Task<WorkflowResult> DecideAsync(RoleScope scope, string reference, DecisionRequest request,
+    public async Task<WorkflowResult> DecideAsync(RoleScope scope, string reference, DecisionRequest request,
         CancellationToken cancellationToken)
     {
         var feedback = string.IsNullOrWhiteSpace(request.Feedback) ? null : request.Feedback.Trim();
@@ -75,17 +75,17 @@ public sealed class GrievanceReviewService(CgmsDbContext database, WorkflowAudit
         if (!await cases.AnyAsync(cancellationToken)) return Unavailable();
 
         var status = request.Approve ? GrievanceStatus.Resolved : GrievanceStatus.Investigating;
-        await using var transaction = await database.Database.BeginTransactionAsync(cancellationToken);
+        await using var transaction = await database.BeginTransactionAsync(cancellationToken);
         try
         {
-            var updated = await cases.Where(item => item.Status == GrievanceStatus.AwaitingReview &&
-                    database.GrievanceOutcomeProposals.Where(proposal => proposal.GrievanceId == item.Id)
+            var updated = await database.SetGrievanceStatusAsync(cases.Where(item => item.Status == GrievanceStatus.AwaitingReview &&
+                    database.Query<GrievanceOutcomeProposal>().Where(proposal => proposal.GrievanceId == item.Id)
                         .OrderByDescending(proposal => proposal.SubmittedAt).ThenByDescending(proposal => proposal.Id)
-                        .Select(proposal => proposal.Id).FirstOrDefault() == request.ProposalId)
-                .ExecuteUpdateAsync(setters => setters.SetProperty(item => item.Status, status), cancellationToken);
+                        .Select(proposal => proposal.Id).FirstOrDefault() == request.ProposalId),
+                status, cancellationToken);
             if (updated == 0) return Changed();
 
-            database.GrievanceOutcomeReviews.Add(new GrievanceOutcomeReview
+            database.Add(new GrievanceOutcomeReview
             {
                 ProposalId = request.ProposalId, ReviewerId = scope.UserId, Approved = request.Approve,
                 Feedback = feedback, ReviewedAt = DateTimeOffset.UtcNow
@@ -96,8 +96,8 @@ public sealed class GrievanceReviewService(CgmsDbContext database, WorkflowAudit
             await transaction.CommitAsync(cancellationToken);
             return Success(new { Status = status.ToString() });
         }
-        catch (DbUpdateException exception) when (exception.InnerException is PostgresException
-            { SqlState: PostgresErrorCodes.UniqueViolation, ConstraintName: "IX_GrievanceOutcomeReviews_ProposalId" })
+        catch (PersistenceException exception) when (exception is
+            { Error: PersistenceError.Duplicate, Constraint: PersistenceConstraint.OutcomeReview })
         {
             return Changed();
         }

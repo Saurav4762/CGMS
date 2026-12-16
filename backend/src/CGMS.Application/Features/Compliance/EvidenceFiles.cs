@@ -1,15 +1,15 @@
 using System.Text;
-using CGMS.API.Services;
+using CGMS.Application.Common.Models;
 using CGMS.Domain.Entities;
 using Microsoft.EntityFrameworkCore;
 
-namespace CGMS.API.Compliance;
+namespace CGMS.Application.Features.Compliance;
 
 internal sealed record EvidenceInfo(Guid Id, string FileName, string? Note, DateTimeOffset SubmittedAt);
-internal sealed record EvidenceUpload(string FileName, long Length, Func<Stream> OpenReadStream);
-internal sealed record EvidenceDownload(string FileName, byte[] Content);
+public sealed record EvidenceUpload(string FileName, long Length, Func<Stream> OpenReadStream);
+public sealed record EvidenceDownload(string FileName, byte[] Content);
 
-internal static class EvidenceFiles
+public static class EvidenceFiles
 {
     public const int MaximumSize = 5 * 1024 * 1024;
     private static readonly UTF8Encoding StrictUtf8 = new(false, true);

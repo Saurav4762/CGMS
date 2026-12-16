@@ -1,13 +1,13 @@
 using System.Text.Json;
-using CGMS.API.Security;
+using CGMS.Application.Common.Models;
 using CGMS.Domain.Entities;
-using CGMS.Infrastructure.Persistence;
+using CGMS.Application.Common.Interfaces;
 using Microsoft.EntityFrameworkCore;
-using static CGMS.API.Services.WorkflowResult;
+using static CGMS.Application.Common.Models.WorkflowResult;
 
-namespace CGMS.API.Services;
+namespace CGMS.Application.Features.Audit;
 
-public sealed class WorkflowAuditService(CgmsDbContext database)
+public sealed class WorkflowAuditService(IWorkflowStore database)
 {
     private const int PageSize = 25;
     private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
@@ -26,7 +26,7 @@ public sealed class WorkflowAuditService(CgmsDbContext database)
             Reference = reference,
             Changes = JsonSerializer.Serialize(changes, JsonOptions)
         };
-        database.WorkflowAuditEvents.Add(item);
+        database.Add(item);
         return item;
     }
 
@@ -37,13 +37,13 @@ public sealed class WorkflowAuditService(CgmsDbContext database)
     internal void ComplianceTask(RoleScope scope, string action, Guid taskId,
         params Change[] changes) => Record(scope, "compliance", action, "Task", taskId.ToString(), changes);
 
-    internal async Task<WorkflowResult> ReadAsync(string? workflow, string? reference, long? before,
+    public async Task<WorkflowResult> ReadAsync(string? workflow, string? reference, long? before,
         CancellationToken cancellationToken)
     {
         if (workflow is not (null or "" or "compliance" or "grievance") || before is <= 0 || reference?.Length > 50)
             return Invalid("Choose a valid workflow, reference, and page.");
 
-        var query = database.WorkflowAuditEvents.AsNoTracking();
+        var query = database.Query<WorkflowAuditEvent>().AsNoTracking();
         if (!string.IsNullOrEmpty(workflow)) query = query.Where(item => item.Workflow == workflow);
         if (!string.IsNullOrWhiteSpace(reference))
         {

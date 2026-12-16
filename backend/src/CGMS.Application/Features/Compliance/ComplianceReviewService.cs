@@ -1,33 +1,32 @@
+using CGMS.Application.Features.Audit;
 using System.Text.Json.Serialization;
-using CGMS.API.Compliance;
-using CGMS.API.Security;
+using CGMS.Application.Common.Models;
 using CGMS.Domain.Entities;
-using CGMS.Infrastructure.Persistence;
+using CGMS.Application.Common.Interfaces;
 using Microsoft.EntityFrameworkCore;
-using Npgsql;
-using static CGMS.API.Services.WorkflowResult;
+using static CGMS.Application.Common.Models.WorkflowResult;
 
-namespace CGMS.API.Services;
+namespace CGMS.Application.Features.Compliance;
 
 internal sealed record ReviewDetails(
     [property: JsonConverter(typeof(JsonStringEnumConverter<ComplianceReviewDecision>))] ComplianceReviewDecision Decision,
     string? Note, DateTimeOffset ReviewedAt);
 
-public sealed class ComplianceReviewService(CgmsDbContext database, WorkflowAuditService audit)
+public sealed class ComplianceReviewService(IWorkflowStore database, WorkflowAuditService audit)
 {
-    private static IQueryable<ComplianceTask> InScopeTasks(CgmsDbContext database, RoleScope scope) =>
-        from task in database.ComplianceTasks
+    private static IQueryable<ComplianceTask> InScopeTasks(IWorkflowStore database, RoleScope scope) =>
+        from task in database.Query<ComplianceTask>()
         join obligation in ComplianceObligationService.InScopeObligations(database, scope) on task.ObligationId equals obligation.Id
         select task;
 
-    internal async Task<WorkflowResult> GetQueueAsync(RoleScope scope, CancellationToken cancellationToken)
+    public async Task<WorkflowResult> GetQueueAsync(RoleScope scope, CancellationToken cancellationToken)
     {
         var queue = from task in InScopeTasks(database, scope).AsNoTracking()
                     where task.Status == ComplianceTaskStatus.AwaitingReview
-                    join owner in database.Users on task.OwnerId equals owner.Id
-                    join obligation in database.ComplianceObligations on task.ObligationId equals obligation.Id
-                    join department in database.Departments on obligation.DepartmentId equals department.Id
-                    from evidence in database.ComplianceEvidence.Where(item => item.TaskId == task.Id)
+                    join owner in database.Query<User>() on task.OwnerId equals owner.Id
+                    join obligation in database.Query<ComplianceObligation>() on task.ObligationId equals obligation.Id
+                    join department in database.Query<Department>() on obligation.DepartmentId equals department.Id
+                    from evidence in database.Query<ComplianceEvidence>().Where(item => item.TaskId == task.Id)
                         .OrderByDescending(item => item.SubmittedAt).ThenByDescending(item => item.Id).Take(1)
                     orderby evidence.SubmittedAt, evidence.Id
                     select new QueueItem(task.Id, obligation.Id, obligation.Title, obligation.Description,
@@ -36,7 +35,7 @@ public sealed class ComplianceReviewService(CgmsDbContext database, WorkflowAudi
         return Success(await queue.ToArrayAsync(cancellationToken));
     }
 
-    internal async Task<WorkflowResult> RecordDecisionAsync(RoleScope scope, Guid taskId, ReviewRequest request,
+    public async Task<WorkflowResult> RecordDecisionAsync(RoleScope scope, Guid taskId, ReviewRequest request,
         CancellationToken cancellationToken)
     {
         var task = await InScopeTasks(database, scope).AsTracking()
@@ -63,7 +62,7 @@ public sealed class ComplianceReviewService(CgmsDbContext database, WorkflowAudi
             return ReviewChanged();
         }
 
-        var latestEvidenceId = await database.ComplianceEvidence.Where(item => item.TaskId == task.Id)
+        var latestEvidenceId = await database.Query<ComplianceEvidence>().Where(item => item.TaskId == task.Id)
             .OrderByDescending(item => item.SubmittedAt).ThenByDescending(item => item.Id)
             .Select(item => (Guid?)item.Id).FirstOrDefaultAsync(cancellationToken);
         if (latestEvidenceId is null || latestEvidenceId != request.EvidenceId)
@@ -77,7 +76,7 @@ public sealed class ComplianceReviewService(CgmsDbContext database, WorkflowAudi
             new WorkflowAuditService.Change("Status", approved ? "Completed" : "Changes requested", "Awaiting review"));
         task.Status = approved ? ComplianceTaskStatus.Completed : ComplianceTaskStatus.ChangesRequested;
         task.CompletedAt = approved ? reviewedAt : null;
-        database.ComplianceReviews.Add(new ComplianceReview
+        database.Add(new ComplianceReview
         {
             EvidenceId = latestEvidenceId.Value,
             ReviewerId = scope.UserId,
@@ -90,12 +89,12 @@ public sealed class ComplianceReviewService(CgmsDbContext database, WorkflowAudi
         {
             await database.SaveChangesAsync(cancellationToken);
         }
-        catch (DbUpdateConcurrencyException)
+        catch (PersistenceException exception) when (exception.Error == PersistenceError.ConcurrentWrite)
         {
             return ReviewChanged();
         }
-        catch (DbUpdateException exception) when (exception.InnerException is PostgresException
-            { SqlState: PostgresErrorCodes.UniqueViolation, ConstraintName: "IX_ComplianceReviews_EvidenceId" })
+        catch (PersistenceException exception) when (exception is
+            { Error: PersistenceError.Duplicate, Constraint: PersistenceConstraint.EvidenceReview })
         {
             return ReviewChanged();
         }

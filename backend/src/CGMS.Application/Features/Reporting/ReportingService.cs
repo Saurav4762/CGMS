@@ -1,16 +1,17 @@
+using CGMS.Application.Common.Models;
 using System.Data;
 using CGMS.Domain.Entities;
-using CGMS.Infrastructure.Persistence;
+using CGMS.Application.Common.Interfaces;
 using Microsoft.EntityFrameworkCore;
-using static CGMS.API.Services.WorkflowResult;
+using static CGMS.Application.Common.Models.WorkflowResult;
 
-namespace CGMS.API.Services;
+namespace CGMS.Application.Features.Reporting;
 
-public sealed class ReportingService(CgmsDbContext database)
+public sealed class ReportingService(IWorkflowStore database)
 {
     private const int PageSize = 20;
 
-    internal async Task<WorkflowResult> GetAsync(DateOnly asOf, string? department, string? deadlines, int? page,
+    public async Task<WorkflowResult> GetAsync(DateOnly asOf, string? department, string? deadlines, int? page,
         CancellationToken cancellationToken)
     {
         if (asOf == DateOnly.MinValue || asOf > DateOnly.MaxValue.AddDays(-7))
@@ -27,21 +28,21 @@ public sealed class ReportingService(CgmsDbContext database)
             departmentId = parsed;
         }
 
-        await using var snapshot = await database.Database.BeginTransactionAsync(IsolationLevel.RepeatableRead, cancellationToken);
-        var departments = await database.Departments.AsNoTracking().OrderBy(item => item.Name)
+        await using var snapshot = await database.BeginTransactionAsync(cancellationToken, IsolationLevel.RepeatableRead);
+        var departments = await database.Query<Department>().AsNoTracking().OrderBy(item => item.Name)
             .Select(item => new { item.Id, item.Name }).ToArrayAsync(cancellationToken);
         if (departmentId.HasValue && !departments.Any(item => item.Id == departmentId))
             return Invalid("That department is no longer available.");
 
-        var tasks = from task in database.ComplianceTasks.AsNoTracking()
-                    join obligation in database.ComplianceObligations on task.ObligationId equals obligation.Id
+        var tasks = from task in database.Query<ComplianceTask>().AsNoTracking()
+                    join obligation in database.Query<ComplianceObligation>() on task.ObligationId equals obligation.Id
                     where !unassigned && (!departmentId.HasValue || obligation.DepartmentId == departmentId)
                     select new { Task = task, Obligation = obligation };
 
         var taskCounts = await tasks.GroupBy(item => item.Task.Status)
             .Select(group => new { Status = group.Key, Count = group.Count() })
             .ToDictionaryAsync(item => item.Status, item => item.Count, cancellationToken);
-        var grievanceCounts = await database.Grievances.AsNoTracking()
+        var grievanceCounts = await database.Query<Grievance>().AsNoTracking()
             .Where(item => unassigned ? item.DepartmentId == null : !departmentId.HasValue || item.DepartmentId == departmentId)
             .GroupBy(item => item.Status).Select(group => new { Status = group.Key, Count = group.Count() })
             .ToDictionaryAsync(item => item.Status, item => item.Count, cancellationToken);
@@ -67,7 +68,7 @@ public sealed class ReportingService(CgmsDbContext database)
         var lastPage = Math.Max(1, (int)Math.Ceiling(filteredCount / (double)PageSize));
         var currentPage = Math.Min(page ?? 1, lastPage);
         var rows = await (from item in filtered
-                          join unit in database.Departments on item.Obligation.DepartmentId equals unit.Id
+                          join unit in database.Query<Department>() on item.Obligation.DepartmentId equals unit.Id
                           orderby item.Task.DueDate, item.Obligation.Title, item.Task.Id
                           select new
                           {

@@ -1,19 +1,18 @@
+using CGMS.Application.Features.Audit;
 using System.Text.Json.Serialization;
-using CGMS.API.Compliance;
-using CGMS.API.Security;
+using CGMS.Application.Common.Models;
 using CGMS.Domain.Entities;
-using CGMS.Infrastructure.Persistence;
+using CGMS.Application.Common.Interfaces;
 using Microsoft.EntityFrameworkCore;
-using Npgsql;
-using static CGMS.API.Services.WorkflowResult;
+using static CGMS.Application.Common.Models.WorkflowResult;
 
-namespace CGMS.API.Services;
+namespace CGMS.Application.Features.Compliance;
 
-public sealed class ComplianceObligationService(CgmsDbContext database, WorkflowAuditService audit)
+public sealed class ComplianceObligationService(IWorkflowStore database, WorkflowAuditService audit)
 {
-    internal async Task<WorkflowResult> GetRegisterAsync(RoleScope scope, CancellationToken cancellationToken)
+    public async Task<WorkflowResult> GetRegisterAsync(RoleScope scope, CancellationToken cancellationToken)
     {
-        var departments = await database.Departments.AsNoTracking()
+        var departments = await database.Query<Department>().AsNoTracking()
             .Where(department => scope.OrganizationWide || scope.DepartmentIds.Contains(department.Id))
             .OrderBy(department => department.Name)
             .Select(department => new { department.Id, department.Name }).ToArrayAsync(cancellationToken);
@@ -25,7 +24,7 @@ public sealed class ComplianceObligationService(CgmsDbContext database, Workflow
         return Success(new { Departments = departments, Assignees = assignees, Obligations = obligations });
     }
 
-    internal async Task<WorkflowResult> GetObligationAsync(RoleScope scope, Guid obligationId,
+    public async Task<WorkflowResult> GetObligationAsync(RoleScope scope, Guid obligationId,
         CancellationToken cancellationToken)
     {
         var records = InScopeObligations(database, scope)
@@ -34,42 +33,42 @@ public sealed class ComplianceObligationService(CgmsDbContext database, Workflow
         return obligation is null ? Missing() : Success(obligation);
     }
 
-    internal static IQueryable<ComplianceObligation> InScopeObligations(CgmsDbContext database, RoleScope scope) =>
-        database.ComplianceObligations.AsNoTracking()
+    internal static IQueryable<ComplianceObligation> InScopeObligations(IWorkflowStore database, RoleScope scope) =>
+        database.Query<ComplianceObligation>().AsNoTracking()
             .Where(obligation => scope.OrganizationWide || scope.DepartmentIds.Contains(obligation.DepartmentId));
 
-    private static IQueryable<ObligationDetails> ReadObligations(CgmsDbContext database,
+    private static IQueryable<ObligationDetails> ReadObligations(IWorkflowStore database,
         IQueryable<ComplianceObligation> records) =>
         from obligation in records
         orderby obligation.Title, obligation.Id
         select new ObligationDetails(obligation.Id, obligation.DepartmentId, obligation.Title, obligation.Description,
             obligation.SourceReference,
-            (from task in database.ComplianceTasks
-             join owner in database.Users on task.OwnerId equals owner.Id
+            (from task in database.Query<ComplianceTask>()
+             join owner in database.Query<User>() on task.OwnerId equals owner.Id
              where task.ObligationId == obligation.Id
              orderby task.DueDate, owner.DisplayName, task.Id
              select new TaskDetails(task.Id, owner.Id, owner.DisplayName, task.DueDate, task.Status, task.ProgressNote,
-                 (from evidence in database.ComplianceEvidence
+                 (from evidence in database.Query<ComplianceEvidence>()
                   where evidence.TaskId == task.Id
                   orderby evidence.SubmittedAt descending, evidence.Id
                   select new EvidenceInfo(evidence.Id, evidence.FileName, evidence.Note, evidence.SubmittedAt)).ToList())).ToList());
 
-    internal Task<WorkflowResult> DownloadEvidenceAsync(RoleScope scope, Guid obligationId, Guid taskId, Guid evidenceId,
+    public Task<WorkflowResult> DownloadEvidenceAsync(RoleScope scope, Guid obligationId, Guid taskId, Guid evidenceId,
         CancellationToken cancellationToken)
     {
-        var authorizedTasks = from task in database.ComplianceTasks
+        var authorizedTasks = from task in database.Query<ComplianceTask>()
                               join obligation in InScopeObligations(database, scope)
                                   on task.ObligationId equals obligation.Id
                               where obligation.Id == obligationId && task.Id == taskId
                               select task.Id;
-        return EvidenceFiles.DownloadAsync(database.ComplianceEvidence.AsNoTracking()
+        return EvidenceFiles.DownloadAsync(database.Query<ComplianceEvidence>().AsNoTracking()
             .Where(evidence => evidence.Id == evidenceId && evidence.TaskId == taskId && authorizedTasks.Contains(evidence.TaskId)), cancellationToken);
     }
 
-    private static IQueryable<User> EligibleAssignees(CgmsDbContext database) =>
-        database.Users.Where(user => user.IsActive && user.PasswordHash != null && user.DepartmentId != null);
+    private static IQueryable<User> EligibleAssignees(IWorkflowStore database) =>
+        database.Query<User>().Where(user => user.IsActive && user.PasswordHash != null && user.DepartmentId != null);
 
-    internal async Task<WorkflowResult> CreateObligationAsync(RoleScope scope, CreateObligationRequest request,
+    public async Task<WorkflowResult> CreateObligationAsync(RoleScope scope, CreateObligationRequest request,
         CancellationToken cancellationToken)
     {
         if (!scope.Includes(request.DepartmentId))
@@ -95,7 +94,7 @@ public sealed class ComplianceObligationService(CgmsDbContext database, Workflow
             return Invalid("Use 500 characters or fewer for the source reference.");
         }
 
-        if (!await database.Departments.AnyAsync(department => department.Id == request.DepartmentId, cancellationToken))
+        if (!await database.Query<Department>().AnyAsync(department => department.Id == request.DepartmentId, cancellationToken))
         {
             return Invalid("Choose a valid department.");
         }
@@ -107,15 +106,15 @@ public sealed class ComplianceObligationService(CgmsDbContext database, Workflow
             Description = description,
             SourceReference = string.IsNullOrEmpty(source) ? null : source
         };
-        database.ComplianceObligations.Add(obligation);
+        database.Add(obligation);
         audit.Record(scope, "compliance", "Obligation created", "Obligation", obligation.Id.ToString(),
             new("Title", title), new("Department ID", request.DepartmentId.ToString()));
         try
         {
             await database.SaveChangesAsync(cancellationToken);
         }
-        catch (DbUpdateException exception) when (exception.InnerException is PostgresException
-            { SqlState: PostgresErrorCodes.ForeignKeyViolation, ConstraintName: "FK_ComplianceObligations_Departments_DepartmentId" })
+        catch (PersistenceException exception) when (exception is
+            { Error: PersistenceError.MissingReference, Constraint: PersistenceConstraint.ObligationDepartment })
         {
             return Conflict("The selected department changed. Refresh and try again.");
         }
@@ -124,7 +123,7 @@ public sealed class ComplianceObligationService(CgmsDbContext database, Workflow
                 obligation.SourceReference, []), obligation.Id.ToString());
     }
 
-    internal async Task<WorkflowResult> AssignTaskAsync(RoleScope scope, Guid obligationId, AssignTaskRequest request,
+    public async Task<WorkflowResult> AssignTaskAsync(RoleScope scope, Guid obligationId, AssignTaskRequest request,
         CancellationToken cancellationToken)
     {
         var departmentId = await InScopeObligations(database, scope)
@@ -149,7 +148,7 @@ public sealed class ComplianceObligationService(CgmsDbContext database, Workflow
         }
 
         var task = new ComplianceTask { ObligationId = obligationId, OwnerId = owner.Id, DueDate = dueDate };
-        database.ComplianceTasks.Add(task);
+        database.Add(task);
         audit.ComplianceTask(scope, "Task assigned", task.Id,
             new("Obligation ID", obligationId.ToString()), new("Owner", owner.DisplayName),
             new("Owner ID", owner.Id.ToString()), new("Due date", dueDate.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture)),
@@ -158,8 +157,8 @@ public sealed class ComplianceObligationService(CgmsDbContext database, Workflow
         {
             await database.SaveChangesAsync(cancellationToken);
         }
-        catch (DbUpdateException exception) when (exception.InnerException is PostgresException
-            { SqlState: PostgresErrorCodes.ForeignKeyViolation })
+        catch (PersistenceException exception) when (exception is
+            { Error: PersistenceError.MissingReference })
         {
             return Conflict("The obligation or user changed. Refresh and try again.");
         }
