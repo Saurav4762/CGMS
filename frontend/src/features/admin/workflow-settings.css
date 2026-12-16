@@ -1,0 +1,54 @@
+.workflow-settings-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.workflow-card { min-width: 0; overflow-wrap: anywhere; }
+.workflow-card .directory-tools { padding-block: 16px; }
+
+.workflow-records { margin: 0; padding: 0; list-style: none; }
+
+.workflow-record {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+  padding: 10px 24px;
+  border-top: 1px solid #e2e9e2;
+}
+
+.workflow-record h3 { margin: 0; font-size: .95rem; }
+.workflow-delivery-status { text-align: right; }
+
+.workflow-deadline-form { margin-bottom: 18px; }
+
+.workflow-fieldset {
+  display: grid;
+  align-content: start;
+  gap: 14px;
+  min-inline-size: 0;
+  margin: 0;
+  padding: 12px 20px 18px;
+}
+
+.workflow-fieldset legend { padding: 0 6px; font-size: 1.15rem; font-weight: 700; }
+
+.workflow-save {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin: 12px 0;
+}
+
+@media (max-width: 860px) {
+  .workflow-settings-grid { grid-template-columns: minmax(0, 1fr); }
+}
+
+@media (max-width: 540px) {
+  .workflow-record, .workflow-fieldset { padding-inline: 16px; }
+  .workflow-delivery-status { text-align: left; }
+}

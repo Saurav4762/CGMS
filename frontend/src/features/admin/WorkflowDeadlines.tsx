@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import { getDeadlineSettings, saveDeadlineSettings } from './api'
 import type { DeadlineSettings } from './api'
+import './workflow-settings.css'
 
 const dateTime = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' })
 const deliveryLabels: Record<string, string> = {
@@ -68,46 +69,68 @@ export function WorkflowDeadlines() {
           setAttempt((current) => current + 1)
         }}>Refresh</button>
       </header>
-      {notice && <p className="directory-success" role="status">{notice}</p>}
-      {error && <p className="notice" role="alert">{error}</p>}
+      {error && !settings && <p className="notice" role="alert">{error}</p>}
       {!settings ? !error && <p className="directory-state" role="status">Loading deadline settings…</p> : (
         <>
-          <section className="directory-card grievance-detail" aria-labelledby="target-settings">
-            <div className="grievance-detail-section">
-              <h2 id="target-settings">Reminder and target settings</h2>
-              <p className="field-hint">Task owners receive upcoming reminders. Missed deadlines and grievance targets go to the department escalation contact.</p>
-              <form onSubmit={save}>
-                <fieldset className="dialog-fields" disabled={busy}>
-                  <div className="field"><label htmlFor="reminder-days">Days before a compliance deadline</label>
-                    <input id="reminder-days" type="number" name="days" min={0} max={90} defaultValue={settings.policy.complianceReminderDays} required /></div>
-                  <div className="field"><label htmlFor="ack-hours">Grievance acknowledgment target (hours)</label>
-                    <input id="ack-hours" type="number" name="acknowledgment" min={1} max={8760} defaultValue={settings.policy.acknowledgmentHours} required /></div>
-                  <div className="field"><label htmlFor="resolution-hours">Grievance resolution target (hours)</label>
-                    <input id="resolution-hours" type="number" name="resolution" min={1} max={8760} defaultValue={settings.policy.resolutionHours} required /></div>
-                  <div className="field"><label htmlFor="deadline-time-zone">Compliance calendar time zone</label>
-                    <input id="deadline-time-zone" name="timeZone" maxLength={100} defaultValue={settings.policy.timeZoneId} required /></div>
-                  <div className="directory-actions"><button type="submit" className="primary-button">{busy ? 'Saving…' : 'Save deadline settings'}</button></div>
-                </fieldset>
-              </form>
+          <form className="workflow-deadline-form" onSubmit={save}>
+            <div className="workflow-settings-grid">
+              <fieldset className="directory-card workflow-card workflow-fieldset" disabled={busy}>
+                <legend>Compliance reminders</legend>
+                <p className="field-hint">Task owners receive reminders before their tasks are due.</p>
+                <div className="field">
+                  <label htmlFor="reminder-days">Days before a compliance deadline</label>
+                  <input id="reminder-days" type="number" name="days" min={0} max={90} defaultValue={settings.policy.complianceReminderDays} required />
+                </div>
+                <div className="field">
+                  <label htmlFor="deadline-time-zone">Compliance calendar time zone</label>
+                  <input id="deadline-time-zone" name="timeZone" maxLength={100} defaultValue={settings.policy.timeZoneId} required
+                    aria-describedby="deadline-zone-hint" />
+                  <p id="deadline-zone-hint" className="field-hint">For example, Asia/Kathmandu or UTC.</p>
+                </div>
+              </fieldset>
+              <fieldset className="directory-card workflow-card workflow-fieldset" disabled={busy}>
+                <legend>Grievance deadlines</legend>
+                <p className="field-hint">Both targets are measured from the time the grievance is submitted.</p>
+                <div className="field">
+                  <label htmlFor="ack-hours">Grievance acknowledgment target (hours)</label>
+                  <input id="ack-hours" type="number" name="acknowledgment" min={1} max={8760} defaultValue={settings.policy.acknowledgmentHours} required />
+                </div>
+                <div className="field">
+                  <label htmlFor="resolution-hours">Grievance resolution target (hours)</label>
+                  <input id="resolution-hours" type="number" name="resolution" min={1} max={8760} defaultValue={settings.policy.resolutionHours} required
+                    aria-describedby="deadline-resolution-hint" />
+                  <p id="deadline-resolution-hint" className="field-hint">Use at least as many hours as the acknowledgment target.</p>
+                </div>
+              </fieldset>
             </div>
-          </section>
-          <section className="directory-card grievance-detail" aria-labelledby="deadline-deliveries">
+            <div className="workflow-save">
+              <p className="field-hint">Missed deadlines and targets go to the department’s escalation contact when email delivery is enabled.</p>
+              <button type="submit" disabled={busy} className="primary-button">{busy ? 'Saving…' : 'Save deadline settings'}</button>
+            </div>
+            {notice && <p className="directory-success" role="status">{notice}</p>}
+            {error && <p className="notice" role="alert">{error}</p>}
+          </form>
+          <section className="directory-card workflow-card" aria-labelledby="deadline-deliveries">
             <div className="directory-tools"><div><h2 id="deadline-deliveries">Recent email delivery</h2>
               <p>{settings.emailEnabled ? 'Email delivery is enabled.' : 'Email delivery is off. Configure DeadlineEmail on the server to enable it.'}</p>
             </div></div>
             {settings.deliveries.length === 0 ? <p className="directory-state">No delivery attempts yet.</p> : (
-              <div className="directory-table-wrap" role="region" aria-label="Recent delivery attempts" tabIndex={0}>
-                <table className="directory-table department-table">
-                  <thead><tr><th scope="col">Notice</th><th scope="col">Record</th><th scope="col">Status</th><th scope="col">Last attempt</th></tr></thead>
-                  <tbody>{settings.deliveries.map((item) => (
-                    <tr key={`${item.kind}:${item.reference}:${item.occurrence}`}>
-                      <th scope="row">{deliveryLabels[item.kind] ?? item.kind}</th>
-                      <td>{item.reference}</td><td>{item.sentAt ? 'Sent' : 'Unsent'} · {item.attempts} {item.attempts === 1 ? 'attempt' : 'attempts'}</td>
-                      <td><time dateTime={item.lastAttemptAt}>{dateTime.format(new Date(item.lastAttemptAt))}</time></td>
-                    </tr>
-                  ))}</tbody>
-                </table>
-              </div>
+              <ul className="workflow-records" role="list">
+                {settings.deliveries.map((item) => (
+                  <li className="workflow-record" key={`${item.kind}:${item.reference}:${item.occurrence}`}>
+                    <div>
+                      <h3>{deliveryLabels[item.kind] ?? item.kind}</h3>
+                      <p className="directory-email">Record <code>{item.reference}</code></p>
+                    </div>
+                    <div className="workflow-delivery-status">
+                      <span className={item.sentAt ? 'user-status active' : 'user-status'}>
+                        {item.sentAt ? 'Sent' : 'Unsent'} · {item.attempts} {item.attempts === 1 ? 'attempt' : 'attempts'}
+                      </span>
+                      <p className="directory-email">Last attempt <time dateTime={item.lastAttemptAt}>{dateTime.format(new Date(item.lastAttemptAt))}</time></p>
+                    </div>
+                  </li>
+                ))}
+              </ul>
             )}
           </section>
         </>

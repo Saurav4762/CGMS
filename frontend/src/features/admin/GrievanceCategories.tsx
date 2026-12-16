@@ -2,6 +2,27 @@ import { useEffect, useRef, useState } from 'react'
 import { FormDialog } from '../../shared/FormDialog'
 import { createGrievanceCategory, getGrievanceCategories, updateGrievanceCategory } from './api'
 import type { ManagedGrievanceCategory } from './api'
+import './workflow-settings.css'
+
+function CategoryList({ id, title, categories, emptyMessage, onEdit }: {
+  id: string; title: string; categories: ManagedGrievanceCategory[]; emptyMessage: string;
+  onEdit: (category: ManagedGrievanceCategory) => void
+}) {
+  return (
+    <section className="directory-card workflow-card" aria-labelledby={id}>
+      <div className="directory-tools"><h2 id={id}>{title}</h2></div>
+      {categories.length === 0 ? <p className="directory-state">{emptyMessage}</p> : (
+        <ul className="workflow-records" role="list">
+          {categories.map((category) => <li className="workflow-record" key={category.id}>
+            <h3>{category.name}</h3>
+            <button type="button" className="secondary-button" aria-label={`Edit category ${category.name}`}
+              onClick={() => onEdit(category)}>Edit</button>
+          </li>)}
+        </ul>
+      )}
+    </section>
+  )
+}
 
 export function GrievanceCategories() {
   const heading = useRef<HTMLHeadingElement>(null)
@@ -43,25 +64,16 @@ export function GrievanceCategories() {
         </div>
       </header>
       <div role="status">{notice && <p className="directory-success">{notice}</p>}</div>
-      <section className="directory-card" aria-label="Grievance category list">
-        {error ? <p className="directory-state" role="alert">{error}</p> : !categories ? (
-          <p className="directory-state" role="status">Loading categories…</p>
-        ) : categories.length === 0 ? <p className="directory-state">Create a category to make it available to intake officers.</p> : (
-          <div className="directory-table-wrap" role="region" aria-label="Grievance categories table" tabIndex={0}>
-            <table className="directory-table department-table">
-              <thead><tr><th scope="col">Category</th><th scope="col">Status</th><th scope="col">Actions</th></tr></thead>
-              <tbody>
-                {categories.map((category) => <tr key={category.id}>
-                  <th scope="row">{category.name}</th>
-                  <td><span className={category.isActive ? 'user-status active' : 'user-status'}>{category.isActive ? 'Active' : 'Archived'}</span></td>
-                  <td><button type="button" className="secondary-button" aria-label={`Edit category ${category.name}`}
-                    onClick={() => setEditor(category)}>Edit</button></td>
-                </tr>)}
-              </tbody>
-            </table>
-          </div>
-        )}
-      </section>
+      {error ? <p className="notice" role="alert">{error}</p> : !categories ? (
+        <p className="directory-state" role="status">Loading categories…</p>
+      ) : (
+        <div className="workflow-settings-grid">
+          <CategoryList id="active-categories" title="Active categories" categories={categories.filter((category) => category.isActive)}
+            emptyMessage="Create a category to make it available to intake officers." onEdit={setEditor} />
+          <CategoryList id="archived-categories" title="Archived categories" categories={categories.filter((category) => !category.isActive)}
+            emptyMessage="No archived categories." onEdit={setEditor} />
+        </div>
+      )}
       {editor && <FormDialog title={editor === 'create' ? 'Create grievance category' : 'Edit grievance category'}
         submitLabel={editor === 'create' ? 'Create category' : 'Save category'} onClose={() => setEditor(null)}
         onSubmit={async (fields) => {
@@ -78,10 +90,12 @@ export function GrievanceCategories() {
         </div>
         {editor !== 'create' && <div className="field">
           <label htmlFor="grievance-category-status">Status</label>
-          <select id="grievance-category-status" name="status" defaultValue={editor.isActive ? 'active' : 'archived'}>
+          <select id="grievance-category-status" name="status" defaultValue={editor.isActive ? 'active' : 'archived'}
+            aria-describedby="grievance-category-status-hint">
             <option value="active">Active</option>
             <option value="archived">Archived</option>
           </select>
+          <p className="field-hint" id="grievance-category-status-hint">Intake officers can select active categories. Existing cases keep their saved labels.</p>
         </div>}
       </FormDialog>}
     </>
