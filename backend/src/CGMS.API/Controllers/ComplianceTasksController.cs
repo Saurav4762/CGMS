@@ -1,10 +1,9 @@
 using CGMS.API.Security;
-using CGMS.API.Services;
-using CGMS.API.Compliance;
+using CGMS.Application.Features.Compliance;
 using CGMS.Domain.Entities;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
-using static CGMS.API.Services.ComplianceTaskService;
+using static CGMS.Application.Features.Compliance.ComplianceTaskService;
 
 namespace CGMS.API.Controllers;
 

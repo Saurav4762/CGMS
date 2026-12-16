@@ -1,34 +1,34 @@
-using CGMS.API.Security;
+using CGMS.Application.Features.Audit;
+using CGMS.Application.Common.Models;
 using CGMS.Domain.Entities;
-using CGMS.Infrastructure.Persistence;
+using CGMS.Application.Common.Interfaces;
 using Microsoft.EntityFrameworkCore;
-using Npgsql;
-using static CGMS.API.Services.WorkflowResult;
+using static CGMS.Application.Common.Models.WorkflowResult;
 
-namespace CGMS.API.Services;
+namespace CGMS.Application.Features.Grievances;
 
-public sealed class GrievanceClosureService(CgmsDbContext database, WorkflowAuditService audit)
+public sealed class GrievanceClosureService(IWorkflowStore database, WorkflowAuditService audit)
 {
-    private static IQueryable<Grievance> FindCase(CgmsDbContext database, RoleScope scope, string reference)
+    private static IQueryable<Grievance> FindCase(IWorkflowStore database, RoleScope scope, string reference)
     {
         var normalized = reference.Trim().ToUpperInvariant();
         return GrievanceReviewService.InScope(database, scope).Where(item => item.Reference == normalized);
     }
 
-    private static IQueryable<ApprovedOutcome> Approved(CgmsDbContext database, IQueryable<Grievance> cases) =>
+    private static IQueryable<ApprovedOutcome> Approved(IWorkflowStore database, IQueryable<Grievance> cases) =>
         from item in cases
         where item.Status == GrievanceStatus.Resolved
-        from proposal in database.GrievanceOutcomeProposals.Where(proposal => proposal.GrievanceId == item.Id)
+        from proposal in database.Query<GrievanceOutcomeProposal>().Where(proposal => proposal.GrievanceId == item.Id)
             .OrderByDescending(proposal => proposal.SubmittedAt).ThenByDescending(proposal => proposal.Id).Take(1)
-        join review in database.GrievanceOutcomeReviews on proposal.Id equals review.ProposalId
+        join review in database.Query<GrievanceOutcomeReview>() on proposal.Id equals review.ProposalId
         where review.Approved
         select new ApprovedOutcome { Case = item, Proposal = proposal, Review = review };
 
-    internal async Task<WorkflowResult> GetQueueAsync(RoleScope scope, CancellationToken cancellationToken)
+    public async Task<WorkflowResult> GetQueueAsync(RoleScope scope, CancellationToken cancellationToken)
     {
         var cases = GrievanceReviewService.InScope(database, scope).AsNoTracking();
         var queue = from approved in Approved(database, cases)
-                    join department in database.Departments on approved.Case.DepartmentId equals department.Id into departments
+                    join department in database.Query<Department>() on approved.Case.DepartmentId equals department.Id into departments
                     from department in departments.DefaultIfEmpty()
                     orderby approved.Review.ReviewedAt, approved.Case.Reference
                     select new
@@ -36,19 +36,19 @@ public sealed class GrievanceClosureService(CgmsDbContext database, WorkflowAudi
                         approved.Case.Reference, approved.Case.Subject,
                         Department = department == null ? null : department.Name,
                         ApprovedAt = approved.Review.ReviewedAt,
-                        Shared = database.GrievanceOutcomePublications.Any(item => item.GrievanceId == approved.Case.Id)
+                        Shared = database.Query<GrievanceOutcomePublication>().Any(item => item.GrievanceId == approved.Case.Id)
                     };
         return Success(await queue.ToArrayAsync(cancellationToken));
     }
 
-    internal async Task<WorkflowResult> GetCaseAsync(RoleScope scope, string reference,
+    public async Task<WorkflowResult> GetCaseAsync(RoleScope scope, string reference,
         CancellationToken cancellationToken)
     {
         var cases = FindCase(database, scope, reference).AsNoTracking();
         var query = from approved in Approved(database, cases)
-                    join department in database.Departments on approved.Case.DepartmentId equals department.Id into departments
+                    join department in database.Query<Department>() on approved.Case.DepartmentId equals department.Id into departments
                     from department in departments.DefaultIfEmpty()
-                    join publication in database.GrievanceOutcomePublications
+                    join publication in database.Query<GrievanceOutcomePublication>()
                         on approved.Case.Id equals publication.GrievanceId into publications
                     from publication in publications.DefaultIfEmpty()
                     select new
@@ -63,7 +63,7 @@ public sealed class GrievanceClosureService(CgmsDbContext database, WorkflowAudi
         return result is null ? Unavailable() : Success(result);
     }
 
-    internal async Task<WorkflowResult> ShareAsync(RoleScope scope, string reference, ShareRequest request,
+    public async Task<WorkflowResult> ShareAsync(RoleScope scope, string reference, ShareRequest request,
         CancellationToken cancellationToken)
     {
         var message = request.Message?.Trim();
@@ -75,17 +75,17 @@ public sealed class GrievanceClosureService(CgmsDbContext database, WorkflowAudi
         if (caseId is null) return Unavailable();
 
         var approved = Approved(database, cases).Where(item => item.Review.Id == request.ReviewId);
-        await using var transaction = await database.Database.BeginTransactionAsync(cancellationToken);
+        await using var transaction = await database.BeginTransactionAsync(cancellationToken);
         try
         {
-            var updated = await cases.Where(item => item.Status == GrievanceStatus.Resolved &&
+            var updated = await database.SetGrievanceStatusAsync(cases.Where(item => item.Status == GrievanceStatus.Resolved &&
                     approved.Any(outcome => outcome.Case.Id == item.Id) &&
-                    !database.GrievanceOutcomePublications.Any(publication => publication.GrievanceId == item.Id))
-                .ExecuteUpdateAsync(setters => setters.SetProperty(item => item.Status, GrievanceStatus.Resolved), cancellationToken);
+                    !database.Query<GrievanceOutcomePublication>().Any(publication => publication.GrievanceId == item.Id)),
+                GrievanceStatus.Resolved, cancellationToken);
             if (updated == 0) return Changed();
 
             var sharedAt = DateTimeOffset.UtcNow;
-            database.GrievanceOutcomePublications.Add(new GrievanceOutcomePublication
+            database.Add(new GrievanceOutcomePublication
             {
                 GrievanceId = caseId.Value, ReviewId = request.ReviewId,
                 SharedById = scope.UserId, Message = message, SharedAt = sharedAt
@@ -96,14 +96,14 @@ public sealed class GrievanceClosureService(CgmsDbContext database, WorkflowAudi
             await transaction.CommitAsync(cancellationToken);
             return Success(new SharedOutcome(message, sharedAt));
         }
-        catch (DbUpdateException exception) when (exception.InnerException is PostgresException
-            { SqlState: PostgresErrorCodes.UniqueViolation, ConstraintName: "PK_GrievanceOutcomePublications" })
+        catch (PersistenceException exception) when (exception is
+            { Error: PersistenceError.Duplicate, Constraint: PersistenceConstraint.OutcomePublication })
         {
             return Changed();
         }
     }
 
-    internal async Task<WorkflowResult> CloseAsync(RoleScope scope, string reference, CloseRequest request,
+    public async Task<WorkflowResult> CloseAsync(RoleScope scope, string reference, CloseRequest request,
         CancellationToken cancellationToken)
     {
         var cases = FindCase(database, scope, reference);
@@ -111,17 +111,15 @@ public sealed class GrievanceClosureService(CgmsDbContext database, WorkflowAudi
         if (caseId is null) return Unavailable();
 
         var approved = Approved(database, cases).Where(item => item.Review.Id == request.ReviewId);
-        var publication = database.GrievanceOutcomePublications
+        var publication = database.Query<GrievanceOutcomePublication>()
             .Where(item => item.GrievanceId == caseId && item.ReviewId == request.ReviewId && item.ClosedById == null);
-        await using var transaction = await database.Database.BeginTransactionAsync(cancellationToken);
+        await using var transaction = await database.BeginTransactionAsync(cancellationToken);
         var closedAt = DateTimeOffset.UtcNow;
-        var updated = await cases.Where(item => item.Status == GrievanceStatus.Resolved &&
-                approved.Any(outcome => outcome.Case.Id == item.Id) && publication.Any())
-            .ExecuteUpdateAsync(setters => setters.SetProperty(item => item.Status, GrievanceStatus.Closed)
-                .SetProperty(item => item.ClosedAt, closedAt), cancellationToken);
+        var updated = await database.CloseGrievancesAsync(cases.Where(item => item.Status == GrievanceStatus.Resolved &&
+                approved.Any(outcome => outcome.Case.Id == item.Id) && publication.Any()), closedAt, cancellationToken);
         if (updated == 0) return Changed();
 
-        var recorded = await publication.ExecuteUpdateAsync(setters => setters.SetProperty(item => item.ClosedById, scope.UserId),
+        var recorded = await database.MarkPublicationClosedAsync(publication, scope.UserId,
             cancellationToken);
         if (recorded == 0) return Changed();
 

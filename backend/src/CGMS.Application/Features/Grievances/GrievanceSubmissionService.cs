@@ -1,31 +1,31 @@
+using CGMS.Application.Features.Audit;
 using System.Security.Cryptography;
-using CGMS.API.Security;
+using CGMS.Application.Common.Models;
 using CGMS.Domain.Entities;
-using CGMS.Infrastructure.Persistence;
+using CGMS.Application.Common.Interfaces;
 using Microsoft.EntityFrameworkCore;
-using Npgsql;
-using static CGMS.API.Services.WorkflowResult;
+using static CGMS.Application.Common.Models.WorkflowResult;
 
-namespace CGMS.API.Services;
+namespace CGMS.Application.Features.Grievances;
 
-public sealed class GrievanceSubmissionService(CgmsDbContext database, WorkflowAuditService audit)
+public sealed class GrievanceSubmissionService(IWorkflowStore database, WorkflowAuditService audit)
 {
-    private static IQueryable<Grievance> OwnCases(CgmsDbContext database, Guid filerId) =>
-        database.Grievances.AsNoTracking().Where(grievance => grievance.FilerId == filerId);
+    private static IQueryable<Grievance> OwnCases(IWorkflowStore database, Guid filerId) =>
+        database.Query<Grievance>().AsNoTracking().Where(grievance => grievance.FilerId == filerId);
 
-    internal async Task<WorkflowResult> GetCasesAsync(RoleScope scope, CancellationToken cancellationToken)
+    public async Task<WorkflowResult> GetCasesAsync(RoleScope scope, CancellationToken cancellationToken)
     {
         var cases = await OwnCases(database, scope.UserId).OrderByDescending(item => item.SubmittedAt).ThenBy(item => item.Reference)
             .Select(item => new CaseSummary(item.Reference, item.Subject, PublicStatus(item.Status), item.SubmittedAt))
             .ToArrayAsync(cancellationToken);
-        var departments = await database.Departments.AsNoTracking()
+        var departments = await database.Query<Department>().AsNoTracking()
             .Where(department => scope.OrganizationWide || scope.DepartmentIds.Contains(department.Id))
             .OrderBy(department => department.Name).Select(department => new { department.Id, department.Name })
             .ToArrayAsync(cancellationToken);
         return Success(new { Cases = cases, Departments = departments, AllowsUnassigned = scope.OrganizationWide });
     }
 
-    internal async Task<WorkflowResult> GetCaseAsync(RoleScope scope, string reference,
+    public async Task<WorkflowResult> GetCaseAsync(RoleScope scope, string reference,
         CancellationToken cancellationToken)
     {
         var filerId = scope.UserId;
@@ -35,7 +35,7 @@ public sealed class GrievanceSubmissionService(CgmsDbContext database, WorkflowA
         return item is null ? Missing("Case reference not found.") : Success(item);
     }
 
-    internal async Task<WorkflowResult> SubmitAsync(RoleScope scope, SubmitRequest request,
+    public async Task<WorkflowResult> SubmitAsync(RoleScope scope, SubmitRequest request,
         CancellationToken cancellationToken)
     {
         if (request.SubmissionId == Guid.Empty)
@@ -76,7 +76,7 @@ public sealed class GrievanceSubmissionService(CgmsDbContext database, WorkflowA
                 return Denied();
             }
 
-            if (!await database.Departments.AnyAsync(department => department.Id == departmentId, cancellationToken))
+            if (!await database.Query<Department>().AnyAsync(department => department.Id == departmentId, cancellationToken))
             {
                 return Invalid("Choose a valid department.");
             }
@@ -96,7 +96,7 @@ public sealed class GrievanceSubmissionService(CgmsDbContext database, WorkflowA
             Description = description,
             Category = string.IsNullOrEmpty(category) ? null : category
         };
-        database.Grievances.Add(grievance);
+        database.Add(grievance);
         var auditEvent = audit.Grievance(scope, "Grievance submitted", grievance.Reference,
             new("Status", "Submitted"), new("Department ID", grievance.DepartmentId?.ToString() ?? "Unassigned"));
         for (var attempt = 0; attempt < 3; attempt++)
@@ -108,22 +108,22 @@ public sealed class GrievanceSubmissionService(CgmsDbContext database, WorkflowA
                     grievance.Category, PublicStatus(grievance.Status), grievance.SubmittedAt, grievance.ClosedAt, null);
                 return Created(receipt, grievance.Reference);
             }
-            catch (DbUpdateException exception) when (exception.InnerException is PostgresException
-                { SqlState: PostgresErrorCodes.UniqueViolation, ConstraintName: "IX_Grievances_Reference" })
+            catch (PersistenceException exception) when (exception is
+            { Error: PersistenceError.Duplicate, Constraint: PersistenceConstraint.GrievanceReference })
             {
                 grievance.Reference = NewReference();
                 auditEvent.Reference = grievance.Reference;
             }
-            catch (DbUpdateException exception) when (exception.InnerException is PostgresException
-                { SqlState: PostgresErrorCodes.UniqueViolation, ConstraintName: "PK_Grievances" })
+            catch (PersistenceException exception) when (exception is
+            { Error: PersistenceError.Duplicate, Constraint: PersistenceConstraint.GrievanceSubmission })
             {
                 existing = await ReadDetailsAsync(database, priorSubmission, cancellationToken);
                 return existing is null
                     ? Conflict("Couldn’t save this grievance. Start a new submission and try again.")
                     : Success(existing);
             }
-            catch (DbUpdateException exception) when (exception.InnerException is PostgresException
-                { SqlState: PostgresErrorCodes.ForeignKeyViolation, ConstraintName: "FK_Grievances_Departments_DepartmentId" })
+            catch (PersistenceException exception) when (exception is
+            { Error: PersistenceError.MissingReference, Constraint: PersistenceConstraint.GrievanceDepartment })
             {
                 return Conflict("The department changed. Refresh and try again.");
             }
@@ -132,11 +132,11 @@ public sealed class GrievanceSubmissionService(CgmsDbContext database, WorkflowA
         return Retry("Couldn’t allocate a case reference. Try again.");
     }
 
-    private static Task<CaseDetails?> ReadDetailsAsync(CgmsDbContext database, IQueryable<Grievance> query,
+    private static Task<CaseDetails?> ReadDetailsAsync(IWorkflowStore database, IQueryable<Grievance> query,
         CancellationToken cancellationToken) =>
         query.Select(item => new CaseDetails(item.Reference, item.Subject, item.Description,
             item.Category, PublicStatus(item.Status), item.SubmittedAt, item.ClosedAt,
-            database.GrievanceOutcomePublications.Where(publication => publication.GrievanceId == item.Id)
+            database.Query<GrievanceOutcomePublication>().Where(publication => publication.GrievanceId == item.Id)
                 .Select(publication => new SharedOutcome(publication.Message, publication.SharedAt)).FirstOrDefault()))
             .SingleOrDefaultAsync(cancellationToken);
 

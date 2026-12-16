@@ -1,41 +1,41 @@
+using CGMS.Application.Features.Audit;
 using System.Text.Json.Serialization;
-using CGMS.API.Compliance;
-using CGMS.API.Security;
+using CGMS.Application.Common.Models;
 using CGMS.Domain.Entities;
-using CGMS.Infrastructure.Persistence;
+using CGMS.Application.Common.Interfaces;
 using Microsoft.EntityFrameworkCore;
-using static CGMS.API.Services.WorkflowResult;
+using static CGMS.Application.Common.Models.WorkflowResult;
 
-namespace CGMS.API.Services;
+namespace CGMS.Application.Features.Compliance;
 
-public sealed class ComplianceTaskService(CgmsDbContext database, WorkflowAuditService audit)
+public sealed class ComplianceTaskService(IWorkflowStore database, WorkflowAuditService audit)
 {
-    private static IQueryable<ComplianceTask> OwnedTasks(CgmsDbContext database, RoleScope scope) =>
-        database.ComplianceTasks.Where(task => task.OwnerId == scope.UserId &&
-            database.ComplianceObligations.Any(obligation => obligation.Id == task.ObligationId &&
+    private static IQueryable<ComplianceTask> OwnedTasks(IWorkflowStore database, RoleScope scope) =>
+        database.Query<ComplianceTask>().Where(task => task.OwnerId == scope.UserId &&
+            database.Query<ComplianceObligation>().Any(obligation => obligation.Id == task.ObligationId &&
                 (scope.OrganizationWide || scope.DepartmentIds.Contains(obligation.DepartmentId))));
 
-    internal async Task<WorkflowResult> GetTasksAsync(RoleScope scope, CancellationToken cancellationToken)
+    public async Task<WorkflowResult> GetTasksAsync(RoleScope scope, CancellationToken cancellationToken)
     {
         var tasks = from task in OwnedTasks(database, scope).AsNoTracking()
-                    join obligation in database.ComplianceObligations on task.ObligationId equals obligation.Id
-                    join department in database.Departments on obligation.DepartmentId equals department.Id
+                    join obligation in database.Query<ComplianceObligation>() on task.ObligationId equals obligation.Id
+                    join department in database.Query<Department>() on obligation.DepartmentId equals department.Id
                     orderby task.DueDate, obligation.Title, task.Id
                     select new OwnedTask(task.Id, obligation.Title, obligation.Description, obligation.SourceReference,
                         department.Name, task.DueDate, task.Status, task.ProgressNote,
-                        (from evidence in database.ComplianceEvidence
+                        (from evidence in database.Query<ComplianceEvidence>()
                          where evidence.TaskId == task.Id
                          orderby evidence.SubmittedAt descending, evidence.Id
                          select new EvidenceInfo(evidence.Id, evidence.FileName, evidence.Note, evidence.SubmittedAt)).ToList(),
-                        (from review in database.ComplianceReviews
-                         join evidence in database.ComplianceEvidence on review.EvidenceId equals evidence.Id
+                        (from review in database.Query<ComplianceReview>()
+                         join evidence in database.Query<ComplianceEvidence>() on review.EvidenceId equals evidence.Id
                          where evidence.TaskId == task.Id
                          orderby review.ReviewedAt descending, review.Id descending
                          select new ReviewDetails(review.Decision, review.Note, review.ReviewedAt)).FirstOrDefault());
         return Success(await tasks.ToArrayAsync(cancellationToken));
     }
 
-    internal async Task<WorkflowResult> UpdateProgressAsync(RoleScope scope, Guid taskId, ProgressRequest request,
+    public async Task<WorkflowResult> UpdateProgressAsync(RoleScope scope, Guid taskId, ProgressRequest request,
         CancellationToken cancellationToken)
     {
         var note = request.Note?.Trim();
@@ -72,7 +72,7 @@ public sealed class ComplianceTaskService(CgmsDbContext database, WorkflowAuditS
         {
             await database.SaveChangesAsync(cancellationToken);
         }
-        catch (DbUpdateConcurrencyException)
+        catch (PersistenceException exception) when (exception.Error == PersistenceError.ConcurrentWrite)
         {
             return TaskChanged();
         }
@@ -80,7 +80,7 @@ public sealed class ComplianceTaskService(CgmsDbContext database, WorkflowAuditS
         return Success(new ProgressResult(task.Status, task.ProgressNote));
     }
 
-    internal async Task<WorkflowResult> SubmitEvidenceAsync(RoleScope scope, Guid taskId, EvidenceUpload file, string? note,
+    public async Task<WorkflowResult> SubmitEvidenceAsync(RoleScope scope, Guid taskId, EvidenceUpload file, string? note,
         CancellationToken cancellationToken)
     {
         var task = await OwnedTasks(database, scope).SingleOrDefaultAsync(item => item.Id == taskId, cancellationToken);
@@ -129,12 +129,12 @@ public sealed class ComplianceTaskService(CgmsDbContext database, WorkflowAuditS
         audit.ComplianceTask(scope, "Evidence submitted", task.Id,
             new WorkflowAuditService.Change("Status", "Awaiting review", task.Status.ToString()));
         task.Status = ComplianceTaskStatus.AwaitingReview;
-        database.ComplianceEvidence.Add(evidence);
+        database.Add(evidence);
         try
         {
             await database.SaveChangesAsync(cancellationToken);
         }
-        catch (DbUpdateConcurrencyException)
+        catch (PersistenceException exception) when (exception.Error == PersistenceError.ConcurrentWrite)
         {
             return TaskChanged();
         }
@@ -143,11 +143,11 @@ public sealed class ComplianceTaskService(CgmsDbContext database, WorkflowAuditS
             new EvidenceInfo(evidence.Id, evidence.FileName, evidence.Note, evidence.SubmittedAt)));
     }
 
-    internal Task<WorkflowResult> DownloadEvidenceAsync(RoleScope scope, Guid taskId, Guid evidenceId,
+    public Task<WorkflowResult> DownloadEvidenceAsync(RoleScope scope, Guid taskId, Guid evidenceId,
         CancellationToken cancellationToken)
     {
         var tasks = OwnedTasks(database, scope);
-        return EvidenceFiles.DownloadAsync(database.ComplianceEvidence.AsNoTracking()
+        return EvidenceFiles.DownloadAsync(database.Query<ComplianceEvidence>().AsNoTracking()
             .Where(evidence => evidence.Id == evidenceId && evidence.TaskId == taskId
                 && tasks.Any(task => task.Id == taskId)), cancellationToken);
     }

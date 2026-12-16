@@ -1,50 +1,50 @@
+using CGMS.Application.Features.Audit;
 using System.Text.Json.Serialization;
-using CGMS.API.Security;
+using CGMS.Application.Common.Models;
 using CGMS.Domain.Entities;
-using CGMS.Infrastructure.Persistence;
+using CGMS.Application.Common.Interfaces;
 using Microsoft.EntityFrameworkCore;
-using Npgsql;
-using static CGMS.API.Services.WorkflowResult;
+using static CGMS.Application.Common.Models.WorkflowResult;
 
-namespace CGMS.API.Services;
+namespace CGMS.Application.Features.Grievances;
 
-public sealed class GrievanceIntakeService(CgmsDbContext database, WorkflowAuditService audit)
+public sealed class GrievanceIntakeService(IWorkflowStore database, WorkflowAuditService audit)
 {
-    private static IQueryable<Grievance> InScope(CgmsDbContext database, RoleScope scope) =>
-        database.Grievances.Where(item => scope.OrganizationWide ||
+    private static IQueryable<Grievance> InScope(IWorkflowStore database, RoleScope scope) =>
+        database.Query<Grievance>().Where(item => scope.OrganizationWide ||
             (item.DepartmentId.HasValue && scope.DepartmentIds.Contains(item.DepartmentId.Value)));
 
     private static IQueryable<Grievance> Pending(IQueryable<Grievance> cases) =>
         cases.Where(item => item.Status == GrievanceStatus.Submitted || item.Status == GrievanceStatus.Acknowledged);
 
-    private static IQueryable<Grievance> FindCase(CgmsDbContext database, RoleScope scope, string reference)
+    private static IQueryable<Grievance> FindCase(IWorkflowStore database, RoleScope scope, string reference)
     {
         var normalizedReference = reference.Trim().ToUpperInvariant();
         return InScope(database, scope).Where(item => item.Reference == normalizedReference);
     }
 
-    private static IQueryable<User> EligibleOfficers(CgmsDbContext database, Guid? departmentId) =>
-        database.Users.Where(user => user.IsActive && user.PasswordHash != null &&
-            (from grant in database.UserRoles
-             join role in database.Roles on grant.RoleId equals role.Id
+    private static IQueryable<User> EligibleOfficers(IWorkflowStore database, Guid? departmentId) =>
+        database.Query<User>().Where(user => user.IsActive && user.PasswordHash != null &&
+            (from grant in database.Query<UserRole>()
+             join role in database.Query<Role>() on grant.RoleId equals role.Id
              where grant.UserId == user.Id && role.Name == RoleNames.CaseOfficer &&
                  (grant.DepartmentId == null || grant.DepartmentId == departmentId)
              select grant.Id).Any());
 
-    internal async Task<WorkflowResult> GetQueueAsync(RoleScope scope, CancellationToken cancellationToken)
+    public async Task<WorkflowResult> GetQueueAsync(RoleScope scope, CancellationToken cancellationToken)
     {
         var cases = await Pending(InScope(database, scope)).AsNoTracking()
             .OrderBy(item => item.SubmittedAt).ThenBy(item => item.Reference)
             .Select(item => new IntakeSummary(item.Reference, item.Subject, item.Category, item.DepartmentId,
                 item.Status, item.SubmittedAt)).ToArrayAsync(cancellationToken);
-        var departments = await database.Departments.AsNoTracking()
+        var departments = await database.Query<Department>().AsNoTracking()
             .Where(department => scope.OrganizationWide || scope.DepartmentIds.Contains(department.Id))
             .OrderBy(department => department.Name).Select(department => new { department.Id, department.Name })
             .ToArrayAsync(cancellationToken);
         return Success(new { Cases = cases, Departments = departments, AllowsUnassigned = scope.OrganizationWide });
     }
 
-    internal async Task<WorkflowResult> GetCaseAsync(RoleScope scope, string reference,
+    public async Task<WorkflowResult> GetCaseAsync(RoleScope scope, string reference,
         CancellationToken cancellationToken)
     {
         var item = await Pending(FindCase(database, scope, reference)).AsNoTracking()
@@ -65,13 +65,13 @@ public sealed class GrievanceIntakeService(CgmsDbContext database, WorkflowAudit
         return Success(new { Case = item.Summary, item.Description, Officers = officers });
     }
 
-    internal async Task<WorkflowResult> AcknowledgeAsync(RoleScope scope, string reference,
+    public async Task<WorkflowResult> AcknowledgeAsync(RoleScope scope, string reference,
         CancellationToken cancellationToken)
     {
         var cases = FindCase(database, scope, reference);
-        await using var transaction = await database.Database.BeginTransactionAsync(cancellationToken);
-        var updated = await cases.Where(item => item.Status == GrievanceStatus.Submitted)
-            .ExecuteUpdateAsync(setters => setters.SetProperty(item => item.Status, GrievanceStatus.Acknowledged), cancellationToken);
+        await using var transaction = await database.BeginTransactionAsync(cancellationToken);
+        var updated = await database.SetGrievanceStatusAsync(cases.Where(item => item.Status == GrievanceStatus.Submitted),
+                GrievanceStatus.Acknowledged, cancellationToken);
         if (updated > 0)
         {
             audit.Grievance(scope, "Grievance acknowledged", reference,
@@ -90,7 +90,7 @@ public sealed class GrievanceIntakeService(CgmsDbContext database, WorkflowAudit
         };
     }
 
-    internal async Task<WorkflowResult> CategorizeAsync(RoleScope scope, string reference, CategorizeRequest request,
+    public async Task<WorkflowResult> CategorizeAsync(RoleScope scope, string reference, CategorizeRequest request,
         CancellationToken cancellationToken)
     {
         var caseQuery = FindCase(database, scope, reference);
@@ -108,7 +108,7 @@ public sealed class GrievanceIntakeService(CgmsDbContext database, WorkflowAudit
         if (request.DepartmentId is Guid departmentId)
         {
             if (!scope.Includes(departmentId)) return Denied();
-            if (!await database.Departments.AnyAsync(item => item.Id == departmentId, cancellationToken))
+            if (!await database.Query<Department>().AnyAsync(item => item.Id == departmentId, cancellationToken))
             {
                 return Invalid("Choose a valid department.");
             }
@@ -118,13 +118,11 @@ public sealed class GrievanceIntakeService(CgmsDbContext database, WorkflowAudit
             return Denied();
         }
 
-        await using var transaction = await database.Database.BeginTransactionAsync(cancellationToken);
+        await using var transaction = await database.BeginTransactionAsync(cancellationToken);
         try
         {
-            var updated = await Pending(caseQuery)
-                .Where(item => item.DepartmentId == request.PreviousDepartmentId && item.Category == request.PreviousCategory)
-                .ExecuteUpdateAsync(setters => setters.SetProperty(item => item.Category, category)
-                    .SetProperty(item => item.DepartmentId, request.DepartmentId), cancellationToken);
+            var updated = await database.CategorizeGrievancesAsync(Pending(caseQuery)
+                .Where(item => item.DepartmentId == request.PreviousDepartmentId && item.Category == request.PreviousCategory), category, request.DepartmentId, cancellationToken);
             if (updated == 0) return CaseChanged();
 
             List<WorkflowAuditService.Change> changes = [];
@@ -141,14 +139,14 @@ public sealed class GrievanceIntakeService(CgmsDbContext database, WorkflowAudit
             await transaction.CommitAsync(cancellationToken);
             return Success(new { Category = category, request.DepartmentId });
         }
-        catch (PostgresException exception) when (exception is
-            { SqlState: PostgresErrorCodes.ForeignKeyViolation, ConstraintName: "FK_Grievances_Departments_DepartmentId" })
+        catch (PersistenceException exception) when (exception is
+            { Error: PersistenceError.MissingReference, Constraint: PersistenceConstraint.GrievanceDepartment })
         {
             return CaseChanged();
         }
     }
 
-    internal async Task<WorkflowResult> AssignAsync(RoleScope scope, string reference, AssignRequest request,
+    public async Task<WorkflowResult> AssignAsync(RoleScope scope, string reference, AssignRequest request,
         CancellationToken cancellationToken)
     {
         var caseQuery = FindCase(database, scope, reference);
@@ -171,12 +169,12 @@ public sealed class GrievanceIntakeService(CgmsDbContext database, WorkflowAudit
             return Invalid("Choose an active Case Officer with access to this department.");
         }
 
-        await using var transaction = await database.Database.BeginTransactionAsync(cancellationToken);
+        await using var transaction = await database.BeginTransactionAsync(cancellationToken);
         try
         {
-            var updated = await caseQuery
-                .Where(item => item.Status == GrievanceStatus.Acknowledged && item.DepartmentId == request.DepartmentId && eligible.Any())
-                .ExecuteUpdateAsync(setters => setters.SetProperty(item => item.Status, GrievanceStatus.Assigned), cancellationToken);
+            var updated = await database.SetGrievanceStatusAsync(caseQuery.Where(item =>
+                    item.Status == GrievanceStatus.Acknowledged && item.DepartmentId == request.DepartmentId && eligible.Any()),
+                GrievanceStatus.Assigned, cancellationToken);
             if (updated == 0)
             {
                 return CaseChanged();
@@ -189,7 +187,7 @@ public sealed class GrievanceIntakeService(CgmsDbContext database, WorkflowAudit
                 AssignedById = scope.UserId,
                 Kind = GrievanceAssignmentKind.CaseOfficer
             };
-            database.GrievanceAssignments.Add(assignment);
+            database.Add(assignment);
             audit.Grievance(scope, "Case officer assigned", reference,
                 new("Case officer", officer.DisplayName), new("Officer ID", officer.Id.ToString()),
                 new("Status", "Assigned", "Acknowledged"));
@@ -197,8 +195,8 @@ public sealed class GrievanceIntakeService(CgmsDbContext database, WorkflowAudit
             await transaction.CommitAsync(cancellationToken);
             return Success(new { OfficerName = officer.DisplayName, Status = "Assigned" });
         }
-        catch (DbUpdateException exception) when (exception.InnerException is PostgresException
-            { SqlState: PostgresErrorCodes.UniqueViolation or PostgresErrorCodes.ForeignKeyViolation })
+        catch (PersistenceException exception) when (exception is
+            { Error: PersistenceError.Duplicate or PersistenceError.MissingReference })
         {
             return CaseChanged();
         }

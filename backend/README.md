@@ -3,9 +3,16 @@
 The HTTP routes live in `src/CGMS.API/Controllers`. Each controller declares
 its route prefix, and each action declares its HTTP method and route. For
 example, `AdminController` handles `GET /api/admin/audit-log`. `Program.cs`
-registers the controllers together with `MapControllers()`. Controllers bind
-requests and format HTTP responses. The services in `src/CGMS.API/Services`
-handle workflow rules, scoped queries, and database transactions.
+registers the controllers together with `MapControllers()`. The API binds
+requests, handles sign-in cookies, and formats HTTP responses.
+
+- `CGMS.Application/Features` holds the authentication, administration, compliance,
+  grievance, reporting, and audit services and their request and response models.
+- `CGMS.Application/Common` holds shared results, access scope, and the interfaces
+  for persistence and password hashing.
+- `CGMS.Infrastructure` implements those interfaces using EF Core, PostgreSQL,
+  and ASP.NET Core Identity password hashing. It owns the context and migrations.
+- `CGMS.Domain/Entities` groups CGMS entities by feature.
 
 ## Local PostgreSQL
 

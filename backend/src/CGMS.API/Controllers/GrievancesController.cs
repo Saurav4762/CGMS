@@ -1,9 +1,9 @@
 using CGMS.API.Security;
-using CGMS.API.Services;
+using CGMS.Application.Features.Grievances;
 using CGMS.Domain.Entities;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
-using static CGMS.API.Services.GrievanceSubmissionService;
+using static CGMS.Application.Features.Grievances.GrievanceSubmissionService;
 
 namespace CGMS.API.Controllers;
 

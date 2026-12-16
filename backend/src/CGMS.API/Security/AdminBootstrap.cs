@@ -1,10 +1,5 @@
-using System.Data;
 using System.Text;
-using CGMS.Domain.Entities;
-using CGMS.Infrastructure.Persistence;
-using Microsoft.AspNetCore.Identity;
-using Microsoft.EntityFrameworkCore;
-using Npgsql;
+using CGMS.Application.Features.Administration;
 
 namespace CGMS.API.Security;
 
@@ -18,34 +13,17 @@ internal static class AdminBootstrap
             return 1;
         }
 
-        email = email.Trim();
-        displayName = displayName.Trim();
-        var normalizedEmail = AccountLogin.NormalizeEmail(email);
-        if (normalizedEmail is null || displayName.Length is 0 or > 200)
-        {
-            Console.Error.WriteLine("Provide a valid email and a display name of 1 to 200 characters.");
-            return 1;
-        }
-
         await using var scope = services.CreateAsyncScope();
-        var database = scope.ServiceProvider.GetRequiredService<CgmsDbContext>();
-        var roleId = await database.Roles.Where(role => role.Name == RoleNames.SystemAdministrator)
-            .Select(role => (Guid?)role.Id).SingleOrDefaultAsync();
-        if (roleId is null)
+        var bootstrap = scope.ServiceProvider.GetRequiredService<AdminBootstrapService>();
+        var preparation = await bootstrap.PrepareAsync(email, displayName);
+        if (preparation.Account is null)
         {
-            Console.Error.WriteLine("The SystemAdministrator role is missing. Apply the CGMS migrations first.");
-            return 1;
-        }
-
-        var adminGrants = database.UserRoles.Where(grant => grant.RoleId == roleId && grant.DepartmentId == null);
-        if (await adminGrants.AnyAsync())
-        {
-            Console.Error.WriteLine("A system administrator is already assigned.");
+            Console.Error.WriteLine(preparation.Error);
             return 1;
         }
 
         var password = ReadPassword("New admin password: ");
-        if (password is null || password.Length is < AccountLogin.MinPasswordLength or > AccountLogin.MaxPasswordLength)
+        if (password is null || !AdminBootstrapService.IsValidPassword(password))
         {
             Console.Error.WriteLine("Use a password of 12 to 1024 characters.");
             return 1;
@@ -57,44 +35,16 @@ internal static class AdminBootstrap
             return 1;
         }
 
-        var user = new User { Email = email, NormalizedEmail = normalizedEmail, DisplayName = displayName };
-        user.PasswordHash = scope.ServiceProvider.GetRequiredService<IPasswordHasher<User>>()
-            .HashPassword(user, password);
-
-        await using var transaction = await database.Database.BeginTransactionAsync(IsolationLevel.Serializable);
-        try
+        var error = await bootstrap.CreateAsync(preparation.Account, password);
+        if (error is not null)
         {
-            if (await adminGrants.AnyAsync())
-            {
-                Console.Error.WriteLine("A system administrator is already assigned.");
-                return 1;
-            }
-
-            if (await database.Users.AnyAsync(account =>
-                account.NormalizedEmail == normalizedEmail || account.Email.ToUpper() == normalizedEmail))
-            {
-                Console.Error.WriteLine("An account with that email already exists.");
-                return 1;
-            }
-
-            database.Users.Add(user);
-            database.UserRoles.Add(new UserRole { UserId = user.Id, RoleId = roleId.Value });
-            await database.SaveChangesAsync();
-            await transaction.CommitAsync();
-        }
-        catch (Exception exception) when (IsConcurrentChange(exception))
-        {
-            Console.Error.WriteLine("The account or role assignments changed during setup. Run the command again to check.");
+            Console.Error.WriteLine(error);
             return 1;
         }
 
         Console.WriteLine("Created the first CGMS system administrator.");
         return 0;
     }
-
-    private static bool IsConcurrentChange(Exception exception) =>
-        (exception as PostgresException ?? exception.InnerException as PostgresException)?.SqlState
-            is PostgresErrorCodes.SerializationFailure or PostgresErrorCodes.UniqueViolation;
 
     private static string? ReadPassword(string prompt)
     {

@@ -1,9 +1,11 @@
 using CGMS.API.Security;
-using CGMS.API.Services;
+using CGMS.Application.Features.Administration;
+using CGMS.Application.Features.Audit;
+using CGMS.Application.Features.Reporting;
 using CGMS.Domain.Entities;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
-using static CGMS.API.Services.AdministrationService;
+using static CGMS.Application.Features.Administration.AdministrationService;
 
 namespace CGMS.API.Controllers;
 
