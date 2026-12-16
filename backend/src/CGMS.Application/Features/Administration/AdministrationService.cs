@@ -124,10 +124,9 @@ public sealed class AdministrationService(IWorkflowStore database, IPasswordHash
             return Invalid("Enter a valid email and a name of 1 to 200 characters.");
         }
 
-        if (request.Password is null
-            || request.Password.Length is < AccountLogin.MinPasswordLength or > AccountLogin.MaxPasswordLength)
+        if (!AccountLogin.IsValidPassword(request.Password))
         {
-            return Invalid("Use a password of 12 to 1024 characters.");
+            return Invalid(AccountLogin.PasswordLengthError);
         }
 
         if (!await IsValidDepartmentAsync(database, request.DepartmentId, cancellationToken))

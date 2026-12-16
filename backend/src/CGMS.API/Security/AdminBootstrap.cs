@@ -1,5 +1,6 @@
 using System.Text;
 using CGMS.Application.Features.Administration;
+using CGMS.Application.Features.Authentication;
 
 namespace CGMS.API.Security;
 
@@ -23,9 +24,9 @@ internal static class AdminBootstrap
         }
 
         var password = ReadPassword("New admin password: ");
-        if (password is null || !AdminBootstrapService.IsValidPassword(password))
+        if (password is null || !AccountLogin.IsValidPassword(password))
         {
-            Console.Error.WriteLine("Use a password of 12 to 1024 characters.");
+            Console.Error.WriteLine(AccountLogin.PasswordLengthError);
             return 1;
         }
 

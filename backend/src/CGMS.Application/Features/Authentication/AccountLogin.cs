@@ -1,3 +1,4 @@
+using System.Diagnostics.CodeAnalysis;
 using System.Net.Mail;
 using System.Security.Cryptography;
 using CGMS.Application.Common.Interfaces;
@@ -9,8 +10,13 @@ namespace CGMS.Application.Features.Authentication;
 public sealed class AccountLogin(IPasswordHashService passwords)
 {
     public const int MaxEmailLength = 254;
-    public const int MinPasswordLength = 12;
+    public const int MinPasswordLength = 8;
     public const int MaxPasswordLength = 1024;
+
+    public static string PasswordLengthError => $"Use a password of {MinPasswordLength} to {MaxPasswordLength} characters.";
+
+    public static bool IsValidPassword([NotNullWhen(true)] string? password) =>
+        password?.Length is >= MinPasswordLength and <= MaxPasswordLength;
 
     private static readonly User DummyUser = new() { Email = "", DisplayName = "" };
     private readonly string _dummyHash = passwords.Hash(

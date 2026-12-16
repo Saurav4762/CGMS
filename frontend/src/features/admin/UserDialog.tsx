@@ -94,8 +94,8 @@ export function UserDialog(props: UserDialogProps) {
       <div className="field">
         <label htmlFor="new-user-password">Initial password</label>
         <input id="new-user-password" name="password" type="password" autoComplete="new-password"
-          minLength={12} maxLength={1024} required aria-describedby="password-guide" />
-        <p id="password-guide" className="field-hint">Use at least 12 characters.</p>
+          minLength={8} maxLength={1024} required aria-describedby="password-guide" />
+        <p id="password-guide" className="field-hint">Use at least 8 characters.</p>
       </div>
     </FormDialog>
   )
