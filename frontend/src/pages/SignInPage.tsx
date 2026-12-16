@@ -8,10 +8,19 @@ export function SignInPage({ onSignedIn }: SignInPageProps) {
   const [showPassword, setShowPassword] = useState(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
+  const [universitySso, setUniversitySso] = useState(false)
   const heading = useRef<HTMLHeadingElement>(null)
 
   useEffect(() => {
     heading.current?.focus()
+    const controller = new AbortController()
+    fetch('/api/auth/university', { cache: 'no-store', signal: controller.signal })
+      .then(async (response) => {
+        if (!response.ok) return
+        const settings = await response.json() as { enabled: boolean }
+        if (!controller.signal.aborted) setUniversitySso(settings.enabled)
+      }).catch(() => { /* Keep the optional university sign-in link hidden. */ })
+    return () => controller.abort()
   }, [])
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
@@ -32,10 +41,14 @@ export function SignInPage({ onSignedIn }: SignInPageProps) {
     }
   }
 
+  const universityFailed = new URLSearchParams(window.location.search).get('universitySignIn') === 'failed'
+
   return (
     <>
       <h1 id="access-heading" ref={heading} tabIndex={-1}>Sign in</h1>
       <p className="intro">Sign in with your organization account.</p>
+      {universityFailed && <p className="notice" role="alert">University sign-in could not be completed. Contact your university support team.</p>}
+      {universitySso && <p className="access-help"><a href="/api/auth/university/sign-in">Sign in with your university account</a></p>}
       <form className="sign-in-form" onSubmit={handleSubmit}>
         <div className="field">
           <label htmlFor="email">Email address</label>

@@ -13,6 +13,7 @@ public static class DependencyInjection
     public static IServiceCollection AddApplication(this IServiceCollection services) => services
         .AddSingleton<AccountLogin>()
         .AddScoped<AccountAuthenticationService>()
+        .AddScoped<UniversityProvisioningService>()
         .AddScoped<AdminBootstrapService>()
         .AddScoped<AdministrationService>()
         .AddScoped<GrievanceCategoryService>()

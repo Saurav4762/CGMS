@@ -5,9 +5,11 @@ using Microsoft.AspNetCore.Authentication.Cookies;
 
 namespace CGMS.API.Security;
 
-internal sealed class AccountSession(AccountAuthenticationService authentication) : CookieAuthenticationEvents
+internal sealed class AccountSession(AccountAuthenticationService authentication, UniversitySignIn universitySignIn) : CookieAuthenticationEvents
 {
-    internal static ClaimsPrincipal CreatePrincipal(CurrentAccount account)
+    private const string UniversitySession = "cgms:university-session";
+
+    internal static ClaimsPrincipal CreatePrincipal(CurrentAccount account, bool university = false)
     {
         var claims = new List<Claim>
         {
@@ -15,6 +17,7 @@ internal sealed class AccountSession(AccountAuthenticationService authentication
             new(ClaimTypes.Name, account.DisplayName),
             new(ClaimTypes.Email, account.Email!)
         };
+        if (university) claims.Add(new Claim(UniversitySession, "true"));
         claims.AddRange(account.Roles.Where(grant => grant.DepartmentId is null)
             .Select(grant => new Claim(ClaimTypes.Role, grant.Role)));
 
@@ -24,12 +27,14 @@ internal sealed class AccountSession(AccountAuthenticationService authentication
     public override async Task ValidatePrincipal(CookieValidatePrincipalContext context)
     {
         var cancellationToken = context.HttpContext.RequestAborted;
-        if (Guid.TryParse(context.Principal?.FindFirstValue(ClaimTypes.NameIdentifier), out var userId))
+        var university = context.Principal?.HasClaim(UniversitySession, "true") == true;
+        if ((!university || universitySignIn.Enabled) &&
+            Guid.TryParse(context.Principal?.FindFirstValue(ClaimTypes.NameIdentifier), out var userId))
         {
-            var account = await authentication.GetActiveAccountAsync(userId, cancellationToken);
+            var account = await authentication.GetActiveAccountAsync(userId, university ? universitySignIn.Issuer : null, cancellationToken);
             if (account is not null)
             {
-                context.ReplacePrincipal(CreatePrincipal(account));
+                context.ReplacePrincipal(CreatePrincipal(account, university));
                 return;
             }
         }

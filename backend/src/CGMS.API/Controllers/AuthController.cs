@@ -20,6 +20,22 @@ public sealed class AuthController(IAntiforgery antiforgery, AccountAuthenticati
     [AllowAnonymous]
     public IActionResult GetCsrfToken() => Ok(new { Token = antiforgery.GetAndStoreTokens(HttpContext).RequestToken });
 
+    [HttpGet("university")]
+    [AllowAnonymous]
+    [ResponseCache(NoStore = true)]
+    public async Task<IActionResult> UniversityStatus([FromServices] IAuthenticationSchemeProvider schemes) =>
+        Ok(new { Enabled = await schemes.GetSchemeAsync(UniversitySignIn.Scheme) is not null });
+
+    [HttpGet("university/sign-in")]
+    [AllowAnonymous]
+    [ResponseCache(NoStore = true)]
+    public async Task<IActionResult> StartUniversitySignIn([FromServices] IAuthenticationSchemeProvider schemes)
+    {
+        if (await schemes.GetSchemeAsync(UniversitySignIn.Scheme) is null) return NotFound();
+        if (User.Identity?.IsAuthenticated == true) return LocalRedirect("/");
+        return Challenge(new AuthenticationProperties { RedirectUri = "/" }, UniversitySignIn.Scheme);
+    }
+
     [HttpPost("sign-in")]
     [AllowAnonymous]
     [EnableRateLimiting(SignInRateLimit)]
