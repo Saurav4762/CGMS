@@ -27,7 +27,7 @@
 }
 
 .obligation-list li:last-child .obligation-list-item {
-  border-radius: 0 0 13px 13px;
+  border-radius: 0 0 var(--radius-md) var(--radius-md);
 }
 
 .obligation-list-item {
@@ -59,7 +59,7 @@
 
 .obligation-list-title {
   overflow-wrap: anywhere;
-  font-weight: 650;
+  font-weight: 600;
 }
 
 .obligation-list-department {
@@ -75,7 +75,6 @@
   align-self: center;
   color: var(--color-text-muted);
   font-size: .85rem;
-  max-width: 8rem;
 }
 
 .obligation-list-due {
@@ -93,8 +92,8 @@
 
 .obligation-summary h2 {
   margin: 0;
-  font-size: clamp(1.3rem, 2.4vw, 1.8rem);
-  letter-spacing: -.025em;
+  font-size: 18px;
+  font-weight: 600;
 }
 
 .task-heading {
@@ -112,13 +111,13 @@
 .task-status,
 .task-overdue {
   display: inline-block;
-  padding: 4px 8px;
-  border-radius: 6px;
+  padding: 4px 10px;
+  border-radius: var(--radius-full);
   background: var(--color-neutral-bg);
   color: var(--color-neutral-text);
-  font-size: .8rem;
-  font-weight: 650;
-  overflow-wrap: anywhere;
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
 }
 
 .task-status-Completed { background: var(--color-success-bg); color: var(--color-success-text); }
@@ -141,7 +140,7 @@
 .obligation-source dt {
   color: var(--color-text-muted);
   font-size: .85rem;
-  font-weight: 650;
+  font-weight: 600;
 }
 
 .obligation-source dd { margin: 4px 0 0; }
@@ -224,18 +223,18 @@
 .evidence-list li {
   padding: 10px 12px;
   border: 1px solid var(--color-border);
-  border-radius: 8px;
+  border-radius: var(--radius-md);
   overflow-wrap: anywhere;
 }
 
-.evidence-list a { color: var(--color-chip-text); font-weight: 650; }
+.evidence-list a { color: var(--color-chip-text); font-weight: 600; }
 .evidence-list time { display: block; margin-top: 4px; color: var(--color-text-muted); font-size: .8rem; }
 .evidence-list p { margin: 8px 0 0; white-space: pre-wrap; }
-.register-task-evidence summary { color: var(--color-primary); cursor: pointer; font-size: .875rem; font-weight: 650; }
+.register-task-evidence summary { color: var(--color-primary); cursor: pointer; font-size: .875rem; font-weight: 600; }
 
 .field .evidence-input {
   height: auto;
-  min-height: 42px;
+  min-height: 40px;
   padding: 8px;
 }
 
@@ -246,7 +245,7 @@
     display: inline-block;
     margin: 0 18px 12px;
     color: var(--color-success-text);
-    font-weight: 650;
+    font-weight: 600;
   }
 }
 

@@ -33,7 +33,7 @@
   padding: 12px 20px 18px;
 }
 
-.workflow-fieldset legend { padding: 0 6px; font-size: 1.15rem; font-weight: 700; }
+.workflow-fieldset legend { padding: 0 6px; font-size: 18px; font-weight: 600; }
 
 .workflow-save {
   display: flex;

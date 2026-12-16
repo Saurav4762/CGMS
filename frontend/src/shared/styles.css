@@ -45,26 +45,36 @@
 
 * { box-sizing: border-box; }
 body { min-width: 280px; margin: 0; }
-button, input { font: inherit; }
+button, input, select, textarea { font: inherit; }
 
-button:focus-visible, input:focus-visible {
+button, input, select, textarea, a {
+  transition: background-color var(--transition-ui), color var(--transition-ui), border-color var(--transition-ui);
+}
+
+:is(button, a, summary, input, select, textarea, [tabindex="0"]):focus-visible {
   outline: 2px solid var(--color-focus-ring);
-  outline-offset: 3px;
+  outline-offset: 2px;
+}
+
+:is(input, select, textarea):focus-visible {
+  border-color: var(--color-primary);
+  box-shadow: 0 0 0 3px var(--color-focus-halo);
 }
 
 .portal {
   display: grid;
   place-items: center;
   min-height: 100svh;
-  padding: 28px 16px;
+  padding: 32px 16px;
 }
 
 .access-content {
   width: min(100%, 440px);
   min-width: 0;
-  padding: clamp(22px, 6vw, 32px);
+  padding: 24px;
   border: 1px solid var(--color-border);
-  border-radius: 12px;
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-card);
   background: var(--color-surface);
 }
 
@@ -90,7 +100,7 @@ button:focus-visible, input:focus-visible {
   place-items: center;
   width: 34px;
   height: 34px;
-  border-radius: 8px;
+  border-radius: var(--radius-md);
   background: var(--color-primary);
   color: var(--color-surface);
   font-size: 1rem;
@@ -98,12 +108,12 @@ button:focus-visible, input:focus-visible {
   letter-spacing: normal;
 }
 
-.access-content h1 {
+:is(.access-content, .workspace-profile, .directory-heading) h1 {
   margin: 0;
-  font-size: 1.7rem;
-  font-weight: 650;
+  font-size: 28px;
+  font-weight: 600;
   line-height: 1.2;
-  letter-spacing: -.025em;
+  letter-spacing: -.01em;
 }
 
 .access-content h1:focus { outline: none; }
@@ -121,21 +131,19 @@ button:focus-visible, input:focus-visible {
 }
 
 .field { display: grid; gap: 9px; }
-.field label { font-size: 0.9rem; font-weight: 650; }
+.field label { font-size: 0.9rem; font-weight: 600; }
 
-.field input {
+.field :is(input, select, textarea) {
   width: 100%;
-  height: 52px;
-  padding: 0 14px;
+  min-height: 40px;
+  padding: 8px 12px;
   border: 1px solid var(--color-border);
-  border-radius: 8px;
+  border-radius: var(--radius-sm);
   background: var(--color-surface);
   color: var(--color-text);
 }
 
 .field input::placeholder { color: var(--color-text-muted); }
-.access-content .field input { height: 44px; }
-.access-content .primary-button { min-height: 44px; }
 .password-field { position: relative; }
 .password-field input { padding-right: 76px; }
 
@@ -156,19 +164,24 @@ button:focus-visible, input:focus-visible {
 
 .primary-button {
   position: relative;
-  min-height: 52px;
+  min-height: 40px;
   width: 100%;
-  padding: 10px 42px;
+  padding: 0 16px;
   border: 1px solid transparent;
-  border-radius: 8px;
+  border-radius: var(--radius-md);
   background: var(--color-primary);
-  color: var(--color-surface);
-  font-weight: 650;
+  color: var(--color-primary-contrast);
+  font-weight: 600;
   cursor: pointer;
 }
 
 .primary-button:hover:enabled { background: var(--color-primary-hover); }
-.primary-button:disabled { opacity: 0.75; cursor: progress; }
+:is(.primary-button, .secondary-button, .ghost-button, .danger-button):disabled { opacity: 0.5; cursor: not-allowed; }
+.primary-button:active:enabled { background: var(--color-primary-hover); }
+.ghost-button, .danger-button { min-height: 40px; padding: 0 16px; border: 1px solid transparent; border-radius: var(--radius-md); background: transparent; color: var(--color-text); font-weight: 600; cursor: pointer; }
+.ghost-button:hover:enabled, .ghost-button:active:enabled { background: var(--color-table-header); }
+.danger-button { background: var(--color-danger-bg); color: var(--color-danger); }
+.danger-button:hover:enabled, .danger-button:active:enabled { border-color: var(--color-danger); }
 
 .access-help {
   margin: 18px 0 0;
@@ -184,7 +197,7 @@ button:focus-visible, input:focus-visible {
   margin: 18px 0;
   padding: 12px 14px;
   border: 1px solid var(--color-danger-bg);
-  border-radius: 8px;
+  border-radius: var(--radius-md);
   background: var(--color-danger-bg);
   color: var(--color-danger);
   font-size: 0.9rem;
@@ -202,7 +215,7 @@ button:focus-visible, input:focus-visible {
   overflow-wrap: anywhere;
 }
 
-.account-details dt { color: var(--color-text-muted); font-size: 0.85rem; font-weight: 650; }
+.account-details dt { color: var(--color-text-muted); font-size: 0.85rem; font-weight: 600; }
 .account-details dd { margin: 4px 0 0; }
 
 .role-list {
@@ -217,11 +230,15 @@ button:focus-visible, input:focus-visible {
 .role-list li {
   padding: 4px 10px;
   border: 1px solid var(--color-border);
-  border-radius: 999px;
+  border-radius: var(--radius-full);
   background: var(--color-success-bg);
   color: var(--color-chip-text);
   font-size: 0.825rem;
-  font-weight: 650;
+  font-weight: 600;
+  white-space: nowrap;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 @media (max-width: 480px) {

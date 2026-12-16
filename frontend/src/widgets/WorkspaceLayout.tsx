@@ -48,7 +48,10 @@ export function WorkspaceLayout({ children, name, role, navigation, onSignedOut 
   return (
     <div className="admin-shell" data-collapsed={!compact && collapsed} data-drawer-open={drawerOpen}>
       <aside className="admin-sidebar" id="workspace-sidebar" inert={compact && !drawerOpen}
-        onKeyDown={(event) => { if (drawerOpen && event.key === 'Escape' && !event.defaultPrevented) closeDrawer() }}>
+        onKeyDown={(event) => {
+          if (drawerOpen && event.key === 'Escape' && !event.defaultPrevented &&
+            !(event.target instanceof Element && event.target.closest('dialog'))) closeDrawer()
+        }}>
         <div className="admin-sidebar-header">
           <a className="admin-brand" href="/" aria-label="CGMS home"><span className="brand-mark" aria-hidden="true">C</span><span>CGMS</span></a>
           {compact ? <button ref={drawerClose} type="button" className="sidebar-toggle" aria-label="Close navigation"
