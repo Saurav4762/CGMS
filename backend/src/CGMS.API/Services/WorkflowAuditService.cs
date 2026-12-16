@@ -1,24 +1,24 @@
-using System.Security.Claims;
 using System.Text.Json;
+using CGMS.API.Security;
 using CGMS.Domain.Entities;
 using CGMS.Infrastructure.Persistence;
-using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
+using static CGMS.API.Services.WorkflowResult;
 
-namespace CGMS.API.Security;
+namespace CGMS.API.Services;
 
-internal static class WorkflowAudit
+public sealed class WorkflowAuditService(CgmsDbContext database)
 {
     private const int PageSize = 25;
     private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
 
-    public static WorkflowAuditEvent Record(CgmsDbContext database, HttpContext context, string workflow,
+    internal WorkflowAuditEvent Record(RoleScope scope, string workflow,
         string action, string targetType, string reference, params Change[] changes)
     {
         var item = new WorkflowAuditEvent
         {
-            ActorId = Guid.Parse(context.User.FindFirstValue(ClaimTypes.NameIdentifier)!),
-            ActorName = context.User.Identity!.Name!,
+            ActorId = scope.UserId,
+            ActorName = scope.DisplayName,
             OccurredAt = DateTimeOffset.UtcNow,
             Workflow = workflow,
             Action = action,
@@ -30,18 +30,18 @@ internal static class WorkflowAudit
         return item;
     }
 
-    public static WorkflowAuditEvent Grievance(CgmsDbContext database, HttpContext context, string action,
+    internal WorkflowAuditEvent Grievance(RoleScope scope, string action,
         string reference, params Change[] changes) =>
-        Record(database, context, "grievance", action, "Case", reference.Trim().ToUpperInvariant(), changes);
+        Record(scope, "grievance", action, "Case", reference.Trim().ToUpperInvariant(), changes);
 
-    public static void ComplianceTask(CgmsDbContext database, HttpContext context, string action, Guid taskId,
-        params Change[] changes) => Record(database, context, "compliance", action, "Task", taskId.ToString(), changes);
+    internal void ComplianceTask(RoleScope scope, string action, Guid taskId,
+        params Change[] changes) => Record(scope, "compliance", action, "Task", taskId.ToString(), changes);
 
-    public static async Task<IActionResult> ReadAsync(string? workflow, string? reference, long? before,
-        CgmsDbContext database, CancellationToken cancellationToken)
+    internal async Task<WorkflowResult> ReadAsync(string? workflow, string? reference, long? before,
+        CancellationToken cancellationToken)
     {
         if (workflow is not (null or "" or "compliance" or "grievance") || before is <= 0 || reference?.Length > 50)
-            return new BadRequestObjectResult(new { Error = "Choose a valid workflow, reference, and page." });
+            return Invalid("Choose a valid workflow, reference, and page.");
 
         var query = database.WorkflowAuditEvents.AsNoTracking();
         if (!string.IsNullOrEmpty(workflow)) query = query.Where(item => item.Workflow == workflow);
@@ -53,7 +53,7 @@ internal static class WorkflowAudit
         if (before.HasValue) query = query.Where(item => item.Id < before.Value);
 
         var items = await query.OrderByDescending(item => item.Id).Take(PageSize + 1).ToArrayAsync(cancellationToken);
-        return new OkObjectResult(new
+        return Success(new
         {
             Events = items.Take(PageSize).Select(item => new
             {

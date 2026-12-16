@@ -1,6 +1,7 @@
 using System.Threading.RateLimiting;
 using CGMS.API.Controllers;
 using CGMS.API.Security;
+using CGMS.API.Services;
 using CGMS.Domain.Entities;
 using CGMS.Infrastructure.Persistence;
 using Microsoft.AspNetCore.Authentication.Cookies;
@@ -62,6 +63,7 @@ builder.Services.Configure<PasswordHasherOptions>(options => options.IterationCo
 builder.Services.AddSingleton<IPasswordHasher<User>, PasswordHasher<User>>();
 builder.Services.AddSingleton<AccountLogin>();
 builder.Services.AddScoped<AccountSession>();
+builder.Services.AddWorkflowServices();
 
 var app = builder.Build();
 

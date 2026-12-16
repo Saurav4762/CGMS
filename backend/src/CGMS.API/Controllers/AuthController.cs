@@ -1,6 +1,6 @@
 using System.Security.Claims;
 using CGMS.API.Security;
-using CGMS.Infrastructure.Persistence;
+using CGMS.API.Services;
 using Microsoft.AspNetCore.Antiforgery;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authorization;
@@ -12,8 +12,7 @@ namespace CGMS.API.Controllers;
 [ApiController]
 [Route("api/auth")]
 [Authorize]
-public sealed class AuthController(IAntiforgery antiforgery, AccountLogin login, AccountSession session,
-    CgmsDbContext database) : ControllerBase
+public sealed class AuthController(IAntiforgery antiforgery, AccountAuthenticationService authentication) : ControllerBase
 {
     internal const string SignInRateLimit = "SignIn";
 
@@ -28,14 +27,13 @@ public sealed class AuthController(IAntiforgery antiforgery, AccountLogin login,
     [ValidateCsrf]
     public async Task<IActionResult> SignInAccount(SignInRequest request, CancellationToken cancellationToken)
     {
-        var user = await login.VerifyAsync(database, request.Email, request.Password, cancellationToken);
-        if (user is null)
+        var principal = await authentication.AuthenticateAsync(request.Email, request.Password, cancellationToken);
+        if (principal is null)
         {
             return Unauthorized();
         }
 
-        var grants = await session.GetGrantsAsync(user.Id, cancellationToken);
-        await HttpContext.SignInAsync(AccountSession.CreatePrincipal(user, grants));
+        await HttpContext.SignInAsync(principal);
         return NoContent();
     }
 
@@ -52,14 +50,8 @@ public sealed class AuthController(IAntiforgery antiforgery, AccountLogin login,
     public async Task<IActionResult> GetCurrentUser(CancellationToken cancellationToken)
     {
         var id = Guid.Parse(User.FindFirstValue(ClaimTypes.NameIdentifier)!);
-        var grants = await session.GetGrantsAsync(id, cancellationToken);
-        return Ok(new
-        {
-            Id = id,
-            DisplayName = User.Identity!.Name,
-            Email = User.FindFirstValue(ClaimTypes.Email),
-            Roles = grants
-        });
+        return Ok(await authentication.GetCurrentAccountAsync(id, User.Identity!.Name!, User.FindFirstValue(ClaimTypes.Email),
+            cancellationToken));
     }
 
     public sealed record SignInRequest(string? Email, string? Password);

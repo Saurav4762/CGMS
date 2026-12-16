@@ -4,7 +4,7 @@ using Microsoft.AspNetCore.Mvc.Filters;
 
 namespace CGMS.API.Security;
 
-internal sealed record RoleScope(Guid UserId, bool OrganizationWide, Guid[] DepartmentIds)
+internal sealed record RoleScope(Guid UserId, string DisplayName, bool OrganizationWide, Guid[] DepartmentIds)
 {
     public bool Includes(Guid departmentId) => OrganizationWide || DepartmentIds.Contains(departmentId);
 }
@@ -32,6 +32,7 @@ internal sealed class RequireRoleScopeAttribute(string role) : Attribute, IAsync
 
         var scope = new RoleScope(
             userId,
+            http.User.Identity!.Name!,
             roleGrants.Any(grant => grant.DepartmentId is null),
             roleGrants.Where(grant => grant.DepartmentId.HasValue)
                 .Select(grant => grant.DepartmentId!.Value).ToArray());

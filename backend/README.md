@@ -3,7 +3,9 @@
 The HTTP routes live in `src/CGMS.API/Controllers`. Each controller declares
 its route prefix, and each action declares its HTTP method and route. For
 example, `AdminController` handles `GET /api/admin/audit-log`. `Program.cs`
-registers the controllers together with `MapControllers()`.
+registers the controllers together with `MapControllers()`. Controllers bind
+requests and format HTTP responses. The services in `src/CGMS.API/Services`
+handle workflow rules, scoped queries, and database transactions.
 
 ## Local PostgreSQL
 

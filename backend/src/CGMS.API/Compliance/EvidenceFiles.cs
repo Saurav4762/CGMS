@@ -1,11 +1,13 @@
 using System.Text;
+using CGMS.API.Services;
 using CGMS.Domain.Entities;
-using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 
 namespace CGMS.API.Compliance;
 
 internal sealed record EvidenceInfo(Guid Id, string FileName, string? Note, DateTimeOffset SubmittedAt);
+internal sealed record EvidenceUpload(string FileName, long Length, Func<Stream> OpenReadStream);
+internal sealed record EvidenceDownload(string FileName, byte[] Content);
 
 internal static class EvidenceFiles
 {
@@ -14,9 +16,9 @@ internal static class EvidenceFiles
     private static readonly byte[] PngSignature = [0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A];
     private static readonly byte[] JpegSignature = [0xFF, 0xD8, 0xFF];
 
-    public static string GetFileName(IFormFile file)
+    public static string GetFileName(string fileName)
     {
-        var name = Path.GetFileName(file.FileName.Replace('\\', '/'));
+        var name = Path.GetFileName(fileName.Replace('\\', '/'));
         var invalid = Path.GetInvalidFileNameChars();
         return new string(name.Where(character => !char.IsControl(character) && !invalid.Contains(character)).ToArray()).Trim();
     }
@@ -43,17 +45,16 @@ internal static class EvidenceFiles
         }
     }
 
-    public static async Task<IActionResult> DownloadAsync(IQueryable<ComplianceEvidence> query, HttpContext context,
+    public static async Task<WorkflowResult> DownloadAsync(IQueryable<ComplianceEvidence> query,
         CancellationToken cancellationToken)
     {
-        var file = await query.Select(evidence => new { evidence.FileName, evidence.Content })
+        var file = await query.Select(evidence => new EvidenceDownload(evidence.FileName, evidence.Content))
             .SingleOrDefaultAsync(cancellationToken);
         if (file is null)
         {
-            return new NotFoundResult();
+            return WorkflowResult.Missing();
         }
 
-        context.Response.Headers["X-Content-Type-Options"] = "nosniff";
-        return new FileContentResult(file.Content, "application/octet-stream") { FileDownloadName = file.FileName };
+        return WorkflowResult.Success(file);
     }
 }
