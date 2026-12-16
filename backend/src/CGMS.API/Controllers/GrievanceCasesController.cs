@@ -2,27 +2,18 @@ using System.Text.Json.Serialization;
 using CGMS.API.Security;
 using CGMS.Domain.Entities;
 using CGMS.Infrastructure.Persistence;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 
-namespace CGMS.API.Grievances;
+namespace CGMS.API.Controllers;
 
-internal static class CaseOfficerEndpoints
+[ApiController]
+[Route("api/grievance-cases")]
+[Authorize]
+[RequireRoleScope(RoleNames.CaseOfficer)]
+public sealed class GrievanceCasesController(CgmsDbContext database) : ControllerBase
 {
-    public static void MapCaseOfficerWorkspace(this WebApplication app)
-    {
-        var cases = app.MapGroup("/api/grievance-cases").RequireAuthorization();
-        cases.AddEndpointFilter((context, next) => RoleScopeFilter.InvokeAsync(context, next, RoleNames.CaseOfficer));
-        cases.MapGet("", GetCasesAsync);
-        cases.MapGet("/{reference}", GetCaseAsync);
-
-        var writes = cases.MapGroup("");
-        writes.WithMetadata(new RequestSizeLimitAttribute(32_768));
-        writes.AddEndpointFilter<CsrfValidationFilter>();
-        writes.MapPost("/{reference}/notes", AddNoteAsync);
-        writes.MapPost("/{reference}/outcomes", ProposeOutcomeAsync);
-    }
-
     private static IQueryable<Grievance> AssignedCases(CgmsDbContext database, RoleScope scope) =>
         database.Grievances.Where(item =>
             (scope.OrganizationWide || (item.DepartmentId.HasValue && scope.DepartmentIds.Contains(item.DepartmentId.Value))) &&
@@ -44,16 +35,17 @@ internal static class CaseOfficerEndpoints
         select new CaseSummary(item.Reference, item.Subject, item.Category,
             department == null ? null : department.Name, item.Status, item.SubmittedAt);
 
-    private static async Task<IResult> GetCasesAsync(HttpContext context, CgmsDbContext database, CancellationToken cancellationToken)
+    [HttpGet]
+    public async Task<IActionResult> GetCasesAsync(CancellationToken cancellationToken)
     {
-        var cases = AssignedCases(database, context.Features.Get<RoleScope>()!).AsNoTracking();
-        return TypedResults.Ok(await ReadSummaries(database, cases).ToArrayAsync(cancellationToken));
+        var cases = AssignedCases(database, HttpContext.Features.Get<RoleScope>()!).AsNoTracking();
+        return Ok(await ReadSummaries(database, cases).ToArrayAsync(cancellationToken));
     }
 
-    private static async Task<IResult> GetCaseAsync(string reference, HttpContext context, CgmsDbContext database,
-        CancellationToken cancellationToken)
+    [HttpGet("{reference}")]
+    public async Task<IActionResult> GetCaseAsync(string reference, CancellationToken cancellationToken)
     {
-        var cases = FindCase(database, context.Features.Get<RoleScope>()!, reference).AsNoTracking();
+        var cases = FindCase(database, HttpContext.Features.Get<RoleScope>()!, reference).AsNoTracking();
         var summary = await ReadSummaries(database, cases).SingleOrDefaultAsync(cancellationToken);
         if (summary is null) return Unavailable();
 
@@ -79,23 +71,29 @@ internal static class CaseOfficerEndpoints
                              where caseIds.Contains(proposal.GrievanceId)
                              select new { review.ProposalId, review.Approved, review.Feedback, review.ReviewedAt,
                                  Reviewer = reviewer.DisplayName }).ToArrayAsync(cancellationToken);
-        return TypedResults.Ok(new { Case = summary, Description = description, Notes = notes, Proposals = proposals, Reviews = reviews });
+        return Ok(new { Case = summary, Description = description, Notes = notes, Proposals = proposals, Reviews = reviews });
     }
 
-    private static Task<IResult> AddNoteAsync(string reference, CaseText request, HttpContext context,
-        CgmsDbContext database, CancellationToken cancellationToken) =>
-        RecordAsync(reference, request, context, database, GrievanceStatus.Investigating, cancellationToken);
+    [HttpPost("{reference}/notes")]
+    [RequestSizeLimit(32_768)]
+    [ValidateCsrf]
+    public Task<IActionResult> AddNoteAsync(string reference, CaseText request,
+        CancellationToken cancellationToken) =>
+        RecordAsync(reference, request, HttpContext, database, GrievanceStatus.Investigating, cancellationToken);
 
-    private static Task<IResult> ProposeOutcomeAsync(string reference, CaseText request, HttpContext context,
-        CgmsDbContext database, CancellationToken cancellationToken) =>
-        RecordAsync(reference, request, context, database, GrievanceStatus.AwaitingReview, cancellationToken);
+    [HttpPost("{reference}/outcomes")]
+    [RequestSizeLimit(32_768)]
+    [ValidateCsrf]
+    public Task<IActionResult> ProposeOutcomeAsync(string reference, CaseText request,
+        CancellationToken cancellationToken) =>
+        RecordAsync(reference, request, HttpContext, database, GrievanceStatus.AwaitingReview, cancellationToken);
 
-    private static async Task<IResult> RecordAsync(string reference, CaseText request, HttpContext context,
+    private async Task<IActionResult> RecordAsync(string reference, CaseText request, HttpContext context,
         CgmsDbContext database, GrievanceStatus status, CancellationToken cancellationToken)
     {
         var text = request.Text?.Trim();
         if (string.IsNullOrEmpty(text) || text.Length > 4000 || text.Contains('\0'))
-            return TypedResults.BadRequest(new { Error = "Enter text of 1 to 4,000 characters." });
+            return BadRequest(new { Error = "Enter text of 1 to 4,000 characters." });
 
         var scope = context.Features.Get<RoleScope>()!;
         var cases = FindCase(database, scope, reference);
@@ -108,7 +106,7 @@ internal static class CaseOfficerEndpoints
             .ExecuteUpdateAsync(setters => setters.SetProperty(item => item.Status, status), cancellationToken);
         if (updated == 0)
         {
-            return TypedResults.Conflict(new { Error = "This case changed or has been submitted for review. Refresh and try again." });
+            return Conflict(new { Error = "This case changed or has been submitted for review. Refresh and try again." });
         }
 
         var now = DateTimeOffset.UtcNow;
@@ -132,13 +130,13 @@ internal static class CaseOfficerEndpoints
             new WorkflowAudit.Change("Status", noteAdded ? "Investigating" : "Awaiting review"));
         await database.SaveChangesAsync(cancellationToken);
         await transaction.CommitAsync(cancellationToken);
-        return TypedResults.Ok(new { Status = status.ToString() });
+        return Ok(new { Status = status.ToString() });
     }
 
-    private static IResult Unavailable() =>
-        TypedResults.NotFound(new { Error = "This case is unavailable in your assignments." });
+    private IActionResult Unavailable() =>
+        NotFound(new { Error = "This case is unavailable in your assignments." });
 
-    private sealed record CaseText(string? Text);
+    public sealed record CaseText(string? Text);
     private sealed record CaseSummary(string Reference, string Subject, string? Category, string? Department,
         [property: JsonConverter(typeof(JsonStringEnumConverter<GrievanceStatus>))] GrievanceStatus Status,
         DateTimeOffset SubmittedAt);

@@ -7,7 +7,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace CGMS.API.Security;
 
-internal sealed class AccountLogin(IPasswordHasher<User> passwords)
+public sealed class AccountLogin(IPasswordHasher<User> passwords)
 {
     public const int MaxEmailLength = 254;
     public const int MinPasswordLength = 12;

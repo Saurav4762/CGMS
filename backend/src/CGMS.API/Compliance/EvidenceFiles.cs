@@ -1,5 +1,6 @@
 using System.Text;
 using CGMS.Domain.Entities;
+using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 
 namespace CGMS.API.Compliance;
@@ -42,17 +43,17 @@ internal static class EvidenceFiles
         }
     }
 
-    public static async Task<IResult> DownloadAsync(IQueryable<ComplianceEvidence> query, HttpContext context,
+    public static async Task<IActionResult> DownloadAsync(IQueryable<ComplianceEvidence> query, HttpContext context,
         CancellationToken cancellationToken)
     {
         var file = await query.Select(evidence => new { evidence.FileName, evidence.Content })
             .SingleOrDefaultAsync(cancellationToken);
         if (file is null)
         {
-            return TypedResults.NotFound();
+            return new NotFoundResult();
         }
 
         context.Response.Headers["X-Content-Type-Options"] = "nosniff";
-        return TypedResults.File(file.Content, "application/octet-stream", file.FileName);
+        return new FileContentResult(file.Content, "application/octet-stream") { FileDownloadName = file.FileName };
     }
 }

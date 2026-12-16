@@ -1,5 +1,6 @@
 using System.Security.Claims;
-using CGMS.Domain.Entities;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc.Filters;
 
 namespace CGMS.API.Security;
 
@@ -8,15 +9,16 @@ internal sealed record RoleScope(Guid UserId, bool OrganizationWide, Guid[] Depa
     public bool Includes(Guid departmentId) => OrganizationWide || DepartmentIds.Contains(departmentId);
 }
 
-internal static class RoleScopeFilter
+[AttributeUsage(AttributeTargets.Class)]
+internal sealed class RequireRoleScopeAttribute(string role) : Attribute, IAsyncAuthorizationFilter
 {
-    public static async ValueTask<object?> InvokeAsync(EndpointFilterInvocationContext context, EndpointFilterDelegate next,
-        string role)
+    public async Task OnAuthorizationAsync(AuthorizationFilterContext context)
     {
         var http = context.HttpContext;
         if (!Guid.TryParse(http.User.FindFirstValue(ClaimTypes.NameIdentifier), out var userId))
         {
-            return TypedResults.Forbid();
+            context.Result = new ForbidResult();
+            return;
         }
 
         var session = http.RequestServices.GetRequiredService<AccountSession>();
@@ -24,7 +26,8 @@ internal static class RoleScopeFilter
         var roleGrants = grants.Where(grant => grant.Role == role).ToArray();
         if (roleGrants.Length == 0)
         {
-            return TypedResults.Forbid();
+            context.Result = new ForbidResult();
+            return;
         }
 
         var scope = new RoleScope(
@@ -34,6 +37,5 @@ internal static class RoleScopeFilter
                 .Select(grant => grant.DepartmentId!.Value).ToArray());
         http.Features.Set(scope);
         http.Response.Headers.CacheControl = "no-store";
-        return await next(context);
     }
 }

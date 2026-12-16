@@ -1,31 +1,23 @@
 using CGMS.API.Security;
 using CGMS.Domain.Entities;
 using CGMS.Infrastructure.Persistence;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
 
-namespace CGMS.API.Grievances;
+namespace CGMS.API.Controllers;
 
-internal static class GrievanceClosureEndpoints
+[ApiController]
+[Route("api/grievance-closures")]
+[Authorize]
+[RequireRoleScope(RoleNames.GrievanceReviewer)]
+public sealed class GrievanceClosureController(CgmsDbContext database) : ControllerBase
 {
-    public static void MapGrievanceClosures(this WebApplication app)
-    {
-        var closures = app.MapGroup("/api/grievance-closures").RequireAuthorization();
-        closures.AddEndpointFilter((context, next) => RoleScopeFilter.InvokeAsync(context, next, RoleNames.GrievanceReviewer));
-        closures.MapGet("", GetQueueAsync);
-        closures.MapGet("/{reference}", GetCaseAsync);
-
-        var writes = closures.MapGroup("").WithMetadata(new RequestSizeLimitAttribute(32_768));
-        writes.AddEndpointFilter<CsrfValidationFilter>();
-        writes.MapPost("/{reference}/share", ShareAsync);
-        writes.MapPost("/{reference}/close", CloseAsync);
-    }
-
     private static IQueryable<Grievance> FindCase(CgmsDbContext database, RoleScope scope, string reference)
     {
         var normalized = reference.Trim().ToUpperInvariant();
-        return GrievanceReviewEndpoints.InScope(database, scope).Where(item => item.Reference == normalized);
+        return GrievanceReviewController.InScope(database, scope).Where(item => item.Reference == normalized);
     }
 
     private static IQueryable<ApprovedOutcome> Approved(CgmsDbContext database, IQueryable<Grievance> cases) =>
@@ -37,9 +29,10 @@ internal static class GrievanceClosureEndpoints
         where review.Approved
         select new ApprovedOutcome { Case = item, Proposal = proposal, Review = review };
 
-    private static async Task<IResult> GetQueueAsync(HttpContext context, CgmsDbContext database, CancellationToken cancellationToken)
+    [HttpGet]
+    public async Task<IActionResult> GetQueueAsync(CancellationToken cancellationToken)
     {
-        var cases = GrievanceReviewEndpoints.InScope(database, context.Features.Get<RoleScope>()!).AsNoTracking();
+        var cases = GrievanceReviewController.InScope(database, HttpContext.Features.Get<RoleScope>()!).AsNoTracking();
         var queue = from approved in Approved(database, cases)
                     join department in database.Departments on approved.Case.DepartmentId equals department.Id into departments
                     from department in departments.DefaultIfEmpty()
@@ -51,13 +44,13 @@ internal static class GrievanceClosureEndpoints
                         ApprovedAt = approved.Review.ReviewedAt,
                         Shared = database.GrievanceOutcomePublications.Any(item => item.GrievanceId == approved.Case.Id)
                     };
-        return TypedResults.Ok(await queue.ToArrayAsync(cancellationToken));
+        return Ok(await queue.ToArrayAsync(cancellationToken));
     }
 
-    private static async Task<IResult> GetCaseAsync(string reference, HttpContext context, CgmsDbContext database,
-        CancellationToken cancellationToken)
+    [HttpGet("{reference}")]
+    public async Task<IActionResult> GetCaseAsync(string reference, CancellationToken cancellationToken)
     {
-        var cases = FindCase(database, context.Features.Get<RoleScope>()!, reference).AsNoTracking();
+        var cases = FindCase(database, HttpContext.Features.Get<RoleScope>()!, reference).AsNoTracking();
         var query = from approved in Approved(database, cases)
                     join department in database.Departments on approved.Case.DepartmentId equals department.Id into departments
                     from department in departments.DefaultIfEmpty()
@@ -73,17 +66,20 @@ internal static class GrievanceClosureEndpoints
                         Publication = publication == null ? null : new SharedOutcome(publication.Message, publication.SharedAt)
                     };
         var result = await query.SingleOrDefaultAsync(cancellationToken);
-        return result is null ? Unavailable() : Results.Ok(result);
+        return result is null ? Unavailable() : Ok(result);
     }
 
-    private static async Task<IResult> ShareAsync(string reference, ShareRequest request, HttpContext context,
-        CgmsDbContext database, CancellationToken cancellationToken)
+    [HttpPost("{reference}/share")]
+    [RequestSizeLimit(32_768)]
+    [ValidateCsrf]
+    public async Task<IActionResult> ShareAsync(string reference, ShareRequest request,
+        CancellationToken cancellationToken)
     {
         var message = request.Message?.Trim();
         if (request.ReviewId == Guid.Empty || string.IsNullOrEmpty(message) || message.Length > 4000 || message.Contains('\0'))
-            return TypedResults.BadRequest(new { Error = "Enter a filer-facing outcome of 1 to 4,000 characters." });
+            return BadRequest(new { Error = "Enter a filer-facing outcome of 1 to 4,000 characters." });
 
-        var scope = context.Features.Get<RoleScope>()!;
+        var scope = HttpContext.Features.Get<RoleScope>()!;
         var cases = FindCase(database, scope, reference);
         var caseId = await cases.Select(item => (Guid?)item.Id).SingleOrDefaultAsync(cancellationToken);
         if (caseId is null) return Unavailable();
@@ -104,11 +100,11 @@ internal static class GrievanceClosureEndpoints
                 GrievanceId = caseId.Value, ReviewId = request.ReviewId,
                 SharedById = scope.UserId, Message = message, SharedAt = sharedAt
             });
-            WorkflowAudit.Grievance(database, context, "Outcome shared", reference,
+            WorkflowAudit.Grievance(database, HttpContext, "Outcome shared", reference,
                 new WorkflowAudit.Change("Publication", "Shared with filer"));
             await database.SaveChangesAsync(cancellationToken);
             await transaction.CommitAsync(cancellationToken);
-            return TypedResults.Ok(new SharedOutcome(message, sharedAt));
+            return Ok(new SharedOutcome(message, sharedAt));
         }
         catch (DbUpdateException exception) when (exception.InnerException is PostgresException
             { SqlState: PostgresErrorCodes.UniqueViolation, ConstraintName: "PK_GrievanceOutcomePublications" })
@@ -117,10 +113,13 @@ internal static class GrievanceClosureEndpoints
         }
     }
 
-    private static async Task<IResult> CloseAsync(string reference, CloseRequest request, HttpContext context,
-        CgmsDbContext database, CancellationToken cancellationToken)
+    [HttpPost("{reference}/close")]
+    [RequestSizeLimit(32_768)]
+    [ValidateCsrf]
+    public async Task<IActionResult> CloseAsync(string reference, CloseRequest request,
+        CancellationToken cancellationToken)
     {
-        var scope = context.Features.Get<RoleScope>()!;
+        var scope = HttpContext.Features.Get<RoleScope>()!;
         var cases = FindCase(database, scope, reference);
         var caseId = await cases.Select(item => (Guid?)item.Id).SingleOrDefaultAsync(cancellationToken);
         if (caseId is null) return Unavailable();
@@ -140,18 +139,18 @@ internal static class GrievanceClosureEndpoints
             cancellationToken);
         if (recorded == 0) return Changed();
 
-        WorkflowAudit.Grievance(database, context, "Grievance closed", reference,
+        WorkflowAudit.Grievance(database, HttpContext, "Grievance closed", reference,
             new WorkflowAudit.Change("Status", "Closed", "Resolved"));
         await database.SaveChangesAsync(cancellationToken);
         await transaction.CommitAsync(cancellationToken);
-        return TypedResults.Ok(new { Status = "Closed", ClosedAt = closedAt });
+        return Ok(new { Status = "Closed", ClosedAt = closedAt });
     }
 
-    private static IResult Unavailable() =>
-        TypedResults.NotFound(new { Error = "This grievance is unavailable for closure." });
+    private IActionResult Unavailable() =>
+        NotFound(new { Error = "This grievance is unavailable for closure." });
 
-    private static IResult Changed() =>
-        TypedResults.Conflict(new { Error = "Share the current approved outcome before closing. If the case has changed, refresh the closure queue." });
+    private IActionResult Changed() =>
+        Conflict(new { Error = "Share the current approved outcome before closing. If the case has changed, refresh the closure queue." });
 
     private sealed class ApprovedOutcome
     {
@@ -159,8 +158,8 @@ internal static class GrievanceClosureEndpoints
         public required GrievanceOutcomeProposal Proposal { get; init; }
         public required GrievanceOutcomeReview Review { get; init; }
     }
-    private sealed record ShareRequest(Guid ReviewId, string? Message);
-    private sealed record CloseRequest(Guid ReviewId);
+    public sealed record ShareRequest(Guid ReviewId, string? Message);
+    public sealed record CloseRequest(Guid ReviewId);
 }
 
 internal sealed record SharedOutcome(string Message, DateTimeOffset SharedAt);

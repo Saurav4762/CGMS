@@ -1,6 +1,5 @@
 using System.Threading.RateLimiting;
-using CGMS.API.Compliance;
-using CGMS.API.Grievances;
+using CGMS.API.Controllers;
 using CGMS.API.Security;
 using CGMS.Domain.Entities;
 using CGMS.Infrastructure.Persistence;
@@ -13,7 +12,10 @@ var builder = WebApplication.CreateBuilder(args);
 
 // Add services to the container.
 
-builder.Services.AddControllers();
+builder.Services.AddControllers().ConfigureApiBehaviorOptions(options =>
+{
+    options.SuppressMapClientErrors = true;
+});
 // Learn more about configuring OpenAPI at https://aka.ms/aspnet/openapi
 builder.Services.AddOpenApi();
 builder.Services.AddDbContext<CgmsDbContext>(options =>
@@ -52,7 +54,7 @@ builder.Services.AddAntiforgery(options =>
 builder.Services.AddRateLimiter(options =>
 {
     options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
-    options.AddPolicy(AuthEndpoints.SignInRateLimit, context => RateLimitPartition.GetFixedWindowLimiter(
+    options.AddPolicy(AuthController.SignInRateLimit, context => RateLimitPartition.GetFixedWindowLimiter(
         context.Connection.RemoteIpAddress?.ToString() ?? "unknown",
         _ => new FixedWindowRateLimiterOptions { PermitLimit = 10, Window = TimeSpan.FromMinutes(1) }));
 });
@@ -84,17 +86,6 @@ app.UseHttpsRedirection();
 app.UseRateLimiter();
 app.UseAuthentication();
 app.UseAuthorization();
-app.UseAntiforgery();
-
 app.MapControllers();
-app.MapAccountEndpoints();
-app.MapAdminEndpoints();
-app.MapComplianceEndpoints();
-app.MapMyComplianceTasks();
-app.MapFilerGrievances();
-app.MapGrievanceIntake();
-app.MapCaseOfficerWorkspace();
-app.MapGrievanceReviews();
-app.MapGrievanceClosures();
 
 app.Run();

@@ -2,6 +2,7 @@ using System.Security.Claims;
 using System.Text.Json;
 using CGMS.Domain.Entities;
 using CGMS.Infrastructure.Persistence;
+using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 
 namespace CGMS.API.Security;
@@ -36,11 +37,11 @@ internal static class WorkflowAudit
     public static void ComplianceTask(CgmsDbContext database, HttpContext context, string action, Guid taskId,
         params Change[] changes) => Record(database, context, "compliance", action, "Task", taskId.ToString(), changes);
 
-    public static async Task<IResult> ReadAsync(string? workflow, string? reference, long? before,
+    public static async Task<IActionResult> ReadAsync(string? workflow, string? reference, long? before,
         CgmsDbContext database, CancellationToken cancellationToken)
     {
         if (workflow is not (null or "" or "compliance" or "grievance") || before is <= 0 || reference?.Length > 50)
-            return TypedResults.BadRequest(new { Error = "Choose a valid workflow, reference, and page." });
+            return new BadRequestObjectResult(new { Error = "Choose a valid workflow, reference, and page." });
 
         var query = database.WorkflowAuditEvents.AsNoTracking();
         if (!string.IsNullOrEmpty(workflow)) query = query.Where(item => item.Workflow == workflow);
@@ -52,7 +53,7 @@ internal static class WorkflowAudit
         if (before.HasValue) query = query.Where(item => item.Id < before.Value);
 
         var items = await query.OrderByDescending(item => item.Id).Take(PageSize + 1).ToArrayAsync(cancellationToken);
-        return TypedResults.Ok(new
+        return new OkObjectResult(new
         {
             Events = items.Take(PageSize).Select(item => new
             {

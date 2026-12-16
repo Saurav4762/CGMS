@@ -1,6 +1,7 @@
 using System.Data;
 using CGMS.Domain.Entities;
 using CGMS.Infrastructure.Persistence;
+using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 
 namespace CGMS.API.Security;
@@ -9,20 +10,20 @@ internal static class AdminReporting
 {
     private const int PageSize = 20;
 
-    public static async Task<IResult> GetAsync(DateOnly asOf, string? department, string? deadlines, int? page,
+    public static async Task<IActionResult> GetAsync(DateOnly asOf, string? department, string? deadlines, int? page,
         CgmsDbContext database, CancellationToken cancellationToken)
     {
         if (asOf == DateOnly.MinValue || asOf > DateOnly.MaxValue.AddDays(-7))
-            return TypedResults.BadRequest(new { Error = "Choose a valid report date." });
+            return new BadRequestObjectResult(new { Error = "Choose a valid report date." });
         if (deadlines is not (null or "all" or "overdue" or "next7") || page is < 1)
-            return TypedResults.BadRequest(new { Error = "Choose a valid deadline filter and page." });
+            return new BadRequestObjectResult(new { Error = "Choose a valid deadline filter and page." });
 
         var unassigned = department == "unassigned";
         Guid? departmentId = null;
         if (!string.IsNullOrEmpty(department) && !unassigned)
         {
             if (!Guid.TryParse(department, out var parsed) || parsed == Guid.Empty)
-                return TypedResults.BadRequest(new { Error = "Choose a valid department." });
+                return new BadRequestObjectResult(new { Error = "Choose a valid department." });
             departmentId = parsed;
         }
 
@@ -30,7 +31,7 @@ internal static class AdminReporting
         var departments = await database.Departments.AsNoTracking().OrderBy(item => item.Name)
             .Select(item => new { item.Id, item.Name }).ToArrayAsync(cancellationToken);
         if (departmentId.HasValue && !departments.Any(item => item.Id == departmentId))
-            return TypedResults.BadRequest(new { Error = "That department is no longer available." });
+            return new BadRequestObjectResult(new { Error = "That department is no longer available." });
 
         var tasks = from task in database.ComplianceTasks.AsNoTracking()
                     join obligation in database.ComplianceObligations on task.ObligationId equals obligation.Id
@@ -76,7 +77,7 @@ internal static class AdminReporting
             .Skip((currentPage - 1) * PageSize).Take(PageSize).ToArrayAsync(cancellationToken);
         await snapshot.CommitAsync(cancellationToken);
 
-        return TypedResults.Ok(new
+        return new OkObjectResult(new
         {
             AsOf = asOf,
             Departments = departments,
