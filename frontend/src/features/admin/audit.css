@@ -1,11 +1,67 @@
-.audit-filters { justify-content: flex-start; align-items: end; }
+.audit-filters { justify-content: flex-start; align-items: end; gap: 12px; }
 .audit-filters label { display: block; margin-bottom: 6px; color: #385548; font-size: .85rem; font-weight: 650; }
-.directory-table.audit-table { min-width: 860px; }
-.audit-table th, .audit-table td { vertical-align: top; }
-.audit-table tbody th { font-weight: 650; }
-.audit-secondary { display: block; margin-top: 4px; color: #4c6258; font-size: .8rem; font-weight: 400; }
+.audit-result-status { padding: 0 24px 12px; color: #4c6258; font-size: .85rem; }
+.audit-result-status:empty { padding: 0; }
+
+.audit-events { margin: 0; padding: 0; list-style: none; }
+
+.audit-event {
+  display: grid;
+  grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
+  align-items: start;
+  gap: 12px 24px;
+  padding: 14px 24px;
+  border-top: 1px solid #e2e9e2;
+  overflow-wrap: anywhere;
+}
+
+.audit-event-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 10px;
+}
+
+.audit-event-heading h2 { margin: 0; font-size: 1.06rem; }
 .audit-workflow { text-transform: capitalize; }
-.audit-changes { display: grid; gap: 6px; margin: 0; }
-.audit-changes dt { color: #385548; font-size: .8rem; font-weight: 650; }
-.audit-changes dd { margin: 1px 0 0; }
-.audit-pagination { padding: 16px 24px; border-top: 1px solid #e2e9e2; }
+
+.audit-event-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 20px;
+  margin: 8px 0 0;
+}
+
+.audit-event-meta > div { min-width: 0; }
+.audit-event-reference { flex-basis: 100%; }
+
+.audit-event-meta dt,
+.audit-changes dt { color: #4c6258; font-size: .8rem; font-weight: 650; }
+.audit-event-meta dd,
+.audit-changes dd { margin: 2px 0 0; font-size: .875rem; }
+.audit-event-meta code { color: #385548; font-size: .8rem; }
+
+.audit-actor-id { margin-top: 4px; color: #385548; font-size: .78rem; }
+.audit-actor-id summary { cursor: pointer; }
+
+.audit-changes {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 10px 12px;
+  border-radius: 8px;
+  background: #f0f5f1;
+}
+
+.audit-previous, .audit-change-arrow { color: #4c6258; }
+.audit-pagination { padding: 12px 24px; border-top: 1px solid #e2e9e2; }
+
+@media (max-width: 900px) {
+  .audit-event { grid-template-columns: minmax(0, 1fr); }
+}
+
+@media (max-width: 540px) {
+  .audit-filters .directory-department-filter,
+  .audit-filters .directory-search { width: 100%; }
+  .audit-event, .audit-result-status, .audit-pagination { padding-inline: 16px; }
+}

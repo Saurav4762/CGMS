@@ -1,0 +1,80 @@
+.admin-priority-nav {
+  display: grid;
+  gap: 4px;
+  padding-bottom: 8px;
+  margin-bottom: 4px;
+  border-bottom: 1px solid #dce4dd;
+}
+
+.admin-directory .directory-tools {
+  padding-block: 16px;
+}
+
+.admin-directory .directory-filters { width: min(100%, 465px); }
+
+.admin-directory-notice {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+}
+
+.admin-records {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.admin-records > li { border-top: 1px solid #e2e9e2; }
+
+.admin-record {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.35fr) max-content;
+  gap: 12px 20px;
+  align-items: start;
+  padding: 16px 24px;
+  overflow-wrap: anywhere;
+}
+
+.admin-record-identity h3 { margin: 0; font-size: 1.02rem; }
+.admin-record-identity .user-status { margin-top: 8px; }
+
+.admin-record-info {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+}
+
+.admin-record-info dt {
+  color: #4c6258;
+  font-size: .8rem;
+  font-weight: 650;
+}
+
+.admin-record-info dd { margin: 4px 0 0; font-size: .9rem; }
+.admin-record-info .directory-roles li { display: grid; gap: 2px; max-width: 100%; }
+.admin-record-info .directory-roles span { font-weight: 400; }
+
+.admin-record-actions { flex-direction: column; align-items: stretch; }
+.admin-record-actions .secondary-button { white-space: normal; }
+
+.admin-action-emphasis { border-color: #9cbbaa; background: #edf5ef; }
+.admin-action-emphasis:hover:enabled { background: #dfeee3; }
+
+@media (max-width: 900px) {
+  .admin-record { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  .admin-record-actions { grid-column: 1 / -1; flex-direction: row; }
+}
+
+@media (max-width: 760px) {
+  .admin-priority-nav { display: flex; flex-wrap: wrap; width: 100%; }
+}
+
+@media (max-width: 520px) {
+  .admin-directory .directory-filters,
+  .admin-directory .directory-search,
+  .admin-directory .directory-department-filter { width: 100%; }
+
+  .admin-record { grid-template-columns: minmax(0, 1fr); padding-inline: 16px; }
+}
