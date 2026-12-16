@@ -4,6 +4,7 @@ import type { AdminDirectory, ManagedDepartment, ManagedUser, RoleGrant } from '
 import { FormDialog } from '../shared/FormDialog'
 import { DepartmentDirectory } from '../features/admin/DepartmentDirectory'
 import { GrievanceCategories } from '../features/admin/GrievanceCategories'
+import { WorkflowDeadlines } from '../features/admin/WorkflowDeadlines'
 import { AuditLog } from '../features/admin/AuditLog'
 import { UserDialog } from '../features/admin/UserDialog'
 import type { Account } from '../features/auth/api'
@@ -114,7 +115,8 @@ export function AdminDashboardPage({
       onOpenTasks={onOpenTasks} onOpenGrievances={onOpenGrievances} onOpenIntake={onOpenIntake}
       section={section} onSectionChange={changeSection}>
       {section === 'reporting' ? <ReportingDashboard /> : section === 'audit' ? <AuditLog />
-        : section === 'grievance-categories' ? <GrievanceCategories /> : <>
+        : section === 'grievance-categories' ? <GrievanceCategories />
+          : section === 'workflow-deadlines' ? <WorkflowDeadlines /> : <>
       <header className="directory-heading">
         <div>
           <h1 ref={heading} tabIndex={-1}>{showingDepartments ? 'Departments' : 'User management'}</h1>

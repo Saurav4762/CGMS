@@ -21,7 +21,7 @@ internal sealed class GrievanceReviewRepository(IWorkflowStore database) : IGrie
         var detail = await (from item in current
                             join proposal in database.Query<GrievanceOutcomeProposal>() on item.Id equals proposal.GrievanceId
                             where proposal.Id == review.ProposalId
-                            select new { item.Description, Proposal = proposal.Text }).SingleOrDefaultAsync(cancellationToken);
+                            select new { item.Description, item.SubmittedAt, Proposal = proposal.Text }).SingleOrDefaultAsync(cancellationToken);
         if (detail is null) return null;
 
         var notes = await (from note in database.Query<GrievanceInvestigationNote>()
@@ -30,7 +30,7 @@ internal sealed class GrievanceReviewRepository(IWorkflowStore database) : IGrie
                            orderby note.CreatedAt descending, note.Id descending
                            select new GrievanceReviewNote(note.Id, note.Text, note.CreatedAt, author.DisplayName))
             .ToArrayAsync(cancellationToken);
-        return new(review, detail.Description, detail.Proposal, notes);
+        return new(review, detail.Description, detail.Proposal, notes, detail.SubmittedAt);
     }
 
     public Task<bool> CaseExistsAsync(RoleScope scope, string reference, CancellationToken cancellationToken) =>

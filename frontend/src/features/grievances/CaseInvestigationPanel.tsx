@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { FormDialog } from '../../shared/FormDialog'
 import { getInvestigation, investigationStatus, saveInvestigationEntry } from './caseOfficerApi'
 import type { CaseInvestigation } from './caseOfficerApi'
+import { GrievanceTargetDate } from './GrievanceTargetDate'
 
 const timeFormat = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' })
 
@@ -43,6 +44,7 @@ export function CaseInvestigationPanel({ reference, onSaved }: { reference: stri
           <div><dt>Department</dt><dd>{item.department ?? 'Unassigned'}</dd></div>
           <div><dt>Category</dt><dd>{item.category ?? 'Uncategorized'}</dd></div>
           <div><dt>Submitted</dt><dd><time dateTime={item.submittedAt}>{timeFormat.format(new Date(item.submittedAt))}</time></dd></div>
+          <GrievanceTargetDate label="Resolution target" dueAt={details.targets.resolutionDueAt} />
         </dl>
       </div>
       <div className="grievance-detail-section">

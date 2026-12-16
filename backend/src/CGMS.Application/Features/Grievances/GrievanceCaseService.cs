@@ -1,4 +1,5 @@
 using CGMS.Application.Features.Audit;
+using CGMS.Application.Features.Deadlines;
 using System.Text.Json.Serialization;
 using CGMS.Application.Common.Models;
 using CGMS.Domain.Entities;
@@ -8,7 +9,7 @@ using static CGMS.Application.Common.Models.WorkflowResult;
 
 namespace CGMS.Application.Features.Grievances;
 
-public sealed class GrievanceCaseService(IWorkflowStore database, WorkflowAuditService audit)
+public sealed class GrievanceCaseService(IWorkflowStore database, WorkflowAuditService audit, WorkflowDeadlineService deadlines)
 {
     private static IQueryable<Grievance> AssignedCases(IWorkflowStore database, RoleScope scope) =>
         database.Query<Grievance>().Where(item =>
@@ -66,7 +67,8 @@ public sealed class GrievanceCaseService(IWorkflowStore database, WorkflowAuditS
                              where caseIds.Contains(proposal.GrievanceId)
                              select new { review.ProposalId, review.Approved, review.Feedback, review.ReviewedAt,
                                  Reviewer = reviewer.DisplayName }).ToArrayAsync(cancellationToken);
-        return Success(new { Case = summary, Description = description, Notes = notes, Proposals = proposals, Reviews = reviews });
+        var targets = await deadlines.GetGrievanceTargetsAsync(summary.SubmittedAt, cancellationToken);
+        return Success(new { Case = summary, Description = description, Notes = notes, Proposals = proposals, Reviews = reviews, Targets = targets });
     }
 
     public Task<WorkflowResult> AddNoteAsync(RoleScope scope, string reference, CaseText request,

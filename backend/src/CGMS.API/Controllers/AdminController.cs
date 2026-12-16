@@ -1,6 +1,7 @@
 using CGMS.API.Security;
 using CGMS.Application.Features.Administration;
 using CGMS.Application.Features.Audit;
+using CGMS.Application.Features.Deadlines;
 using CGMS.Application.Features.Reporting;
 using CGMS.Domain.Entities;
 using Microsoft.AspNetCore.Authorization;
@@ -14,8 +15,18 @@ namespace CGMS.API.Controllers;
 [Authorize(Roles = RoleNames.SystemAdministrator)]
 [ResponseCache(NoStore = true)]
 public sealed class AdminController(AdministrationService service, GrievanceCategoryService categories,
-    ReportingService reporting, WorkflowAuditService audit) : WorkflowController
+    ReportingService reporting, WorkflowAuditService audit, WorkflowDeadlineService deadlines) : WorkflowController
 {
+    [HttpGet("workflow-deadlines")]
+    public async Task<IActionResult> GetWorkflowDeadlines(CancellationToken cancellationToken) =>
+        Respond(await deadlines.ReadAsync(cancellationToken));
+
+    [HttpPut("workflow-deadlines")]
+    [RequestSizeLimit(8_192)]
+    [ValidateCsrf]
+    public async Task<IActionResult> SetWorkflowDeadlines(WorkflowDeadlineService.Settings request,
+        CancellationToken cancellationToken) => Respond(await deadlines.UpdateAsync(request, cancellationToken));
+
     [HttpGet("reporting")]
     public async Task<IActionResult> GetReporting([FromQuery] DateOnly asOf, [FromQuery] string? department,
         [FromQuery] string? deadlines, [FromQuery] int? page, CancellationToken cancellationToken) =>

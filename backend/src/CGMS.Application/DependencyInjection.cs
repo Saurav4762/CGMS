@@ -2,6 +2,7 @@ using CGMS.Application.Features.Administration;
 using CGMS.Application.Features.Audit;
 using CGMS.Application.Features.Authentication;
 using CGMS.Application.Features.Compliance;
+using CGMS.Application.Features.Deadlines;
 using CGMS.Application.Features.Grievances;
 using CGMS.Application.Features.Reporting;
 using Microsoft.Extensions.DependencyInjection;
@@ -20,6 +21,8 @@ public static class DependencyInjection
         .AddScoped<ComplianceObligationService>()
         .AddScoped<ComplianceTaskService>()
         .AddScoped<ComplianceReviewService>()
+        .AddScoped<WorkflowDeadlineService>()
+        .AddScoped<DeadlineNotificationProcessor>()
         .AddScoped<GrievanceSubmissionService>()
         .AddScoped<GrievanceIntakeService>()
         .AddScoped<GrievanceCaseService>()

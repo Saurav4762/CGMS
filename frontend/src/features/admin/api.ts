@@ -3,6 +3,14 @@ import { readJsonResponse, writeWithCsrf } from '../../shared/api'
 export type CatalogEntry = { id: string; name: string }
 export type ManagedDepartment = CatalogEntry & { escalationContactName: string | null; escalationContactEmail: string | null }
 export type ManagedGrievanceCategory = CatalogEntry & { isActive: boolean }
+export type DeadlinePolicy = {
+  complianceReminderDays: number; acknowledgmentHours: number; resolutionHours: number; timeZoneId: string
+}
+export type DeadlineSettings = {
+  policy: DeadlinePolicy
+  emailEnabled: boolean
+  deliveries: { kind: string; reference: string; occurrence: string; attempts: number; lastAttemptAt: string; sentAt: string | null }[]
+}
 export type RoleGrant = { roleId: string; name: string; departmentId: string | null }
 export type ManagedUser = {
   id: string
@@ -64,6 +72,14 @@ export async function createGrievanceCategory(name: string) {
 export async function updateGrievanceCategory(id: string, name: string, isActive: boolean) {
   return readResponse<ManagedGrievanceCategory>(await writeWithCsrf(`${adminPath}/grievance-categories/${id}`,
     { name, isActive }, 'PUT'))
+}
+
+export function getDeadlineSettings(signal: AbortSignal) {
+  return get<DeadlineSettings>('workflow-deadlines', signal)
+}
+
+export async function saveDeadlineSettings(policy: DeadlinePolicy) {
+  return readResponse<DeadlinePolicy>(await writeWithCsrf(`${adminPath}/workflow-deadlines`, policy, 'PUT'))
 }
 
 export async function setUserDepartment(userId: string, departmentId: string | null) {

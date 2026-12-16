@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { FormDialog } from '../../shared/FormDialog'
 import { getGrievanceReview, reviewGrievance } from './grievanceReviewApi'
 import type { GrievanceReviewDetails } from './grievanceReviewApi'
+import { GrievanceTargetDate } from './GrievanceTargetDate'
 
 const dateFormat = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' })
 
@@ -43,6 +44,7 @@ export function GrievanceReviewPanel({ reference, onDecided }: { reference: stri
           <div><dt>Category</dt><dd>{item.category ?? 'Uncategorized'}</dd></div>
           <div><dt>Case officer</dt><dd>{item.officer}</dd></div>
           <div><dt>Proposal submitted</dt><dd><time dateTime={item.submittedAt}>{dateFormat.format(new Date(item.submittedAt))}</time></dd></div>
+          <GrievanceTargetDate label="Resolution target" dueAt={details.targets.resolutionDueAt} />
         </dl>
       </div>
       <div className="grievance-detail-section">

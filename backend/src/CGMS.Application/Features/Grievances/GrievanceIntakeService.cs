@@ -1,4 +1,5 @@
 using CGMS.Application.Features.Audit;
+using CGMS.Application.Features.Deadlines;
 using System.Text.Json.Serialization;
 using CGMS.Application.Common.Models;
 using CGMS.Domain.Entities;
@@ -7,7 +8,8 @@ using static CGMS.Application.Common.Models.WorkflowResult;
 
 namespace CGMS.Application.Features.Grievances;
 
-public sealed class GrievanceIntakeService(IGrievanceIntakeRepository intake, IWorkflowStore database, WorkflowAuditService audit)
+public sealed class GrievanceIntakeService(IGrievanceIntakeRepository intake, IWorkflowStore database, WorkflowAuditService audit,
+    WorkflowDeadlineService deadlines)
 {
     public async Task<WorkflowResult> GetQueueAsync(RoleScope scope, CancellationToken cancellationToken) =>
         Success(await intake.GetQueueAsync(scope, cancellationToken));
@@ -16,7 +18,9 @@ public sealed class GrievanceIntakeService(IGrievanceIntakeRepository intake, IW
         CancellationToken cancellationToken)
     {
         var item = await intake.GetCaseAsync(scope, reference, cancellationToken);
-        return item is null ? CaseUnavailable() : Success(item);
+        if (item is null) return CaseUnavailable();
+        var targets = await deadlines.GetGrievanceTargetsAsync(item.Case.SubmittedAt, cancellationToken);
+        return Success(new { item.Case, item.Description, item.Officers, Targets = targets });
     }
 
     public async Task<WorkflowResult> AcknowledgeAsync(RoleScope scope, string reference,
