@@ -14,12 +14,15 @@ public class CgmsDbContext(DbContextOptions<CgmsDbContext> options) : DbContext(
     public DbSet<ComplianceEvidence> ComplianceEvidence => Set<ComplianceEvidence>();
     public DbSet<ComplianceReview> ComplianceReviews => Set<ComplianceReview>();
     public DbSet<Grievance> Grievances => Set<Grievance>();
+    public DbSet<GrievanceCategory> GrievanceCategories => Set<GrievanceCategory>();
     public DbSet<GrievanceAssignment> GrievanceAssignments => Set<GrievanceAssignment>();
     public DbSet<GrievanceInvestigationNote> GrievanceInvestigationNotes => Set<GrievanceInvestigationNote>();
     public DbSet<GrievanceOutcomeProposal> GrievanceOutcomeProposals => Set<GrievanceOutcomeProposal>();
     public DbSet<GrievanceOutcomeReview> GrievanceOutcomeReviews => Set<GrievanceOutcomeReview>();
     public DbSet<GrievanceOutcomePublication> GrievanceOutcomePublications => Set<GrievanceOutcomePublication>();
     public DbSet<WorkflowAuditEvent> WorkflowAuditEvents => Set<WorkflowAuditEvent>();
+    public DbSet<WorkflowDeadlinePolicy> WorkflowDeadlinePolicies => Set<WorkflowDeadlinePolicy>();
+    public DbSet<DeadlineDelivery> DeadlineDeliveries => Set<DeadlineDelivery>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder) =>
         modelBuilder.ApplyConfigurationsFromAssembly(typeof(CgmsDbContext).Assembly);

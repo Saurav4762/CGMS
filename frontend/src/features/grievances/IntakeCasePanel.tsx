@@ -2,15 +2,16 @@ import { useEffect, useState } from 'react'
 import { FormDialog } from '../../shared/FormDialog'
 import { acknowledgeCase, assignCase, categorizeCase, getIntakeCase } from './intakeApi'
 import type { IntakeDetails, IntakeQueue } from './intakeApi'
+import { GrievanceTargetDate } from './GrievanceTargetDate'
 
-type IntakeCasePanelProps = Pick<IntakeQueue, 'departments' | 'allowsUnassigned'> & {
+type IntakeCasePanelProps = Pick<IntakeQueue, 'departments' | 'categories' | 'allowsUnassigned'> & {
   reference: string
   onChanged: (message: string) => void
 }
 
 const submittedDate = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' })
 
-export function IntakeCasePanel({ reference, departments, allowsUnassigned, onChanged }: IntakeCasePanelProps) {
+export function IntakeCasePanel({ reference, departments, categories, allowsUnassigned, onChanged }: IntakeCasePanelProps) {
   const [details, setDetails] = useState<IntakeDetails | null>(null)
   const [error, setError] = useState('')
   const [acknowledging, setAcknowledging] = useState(false)
@@ -53,6 +54,7 @@ export function IntakeCasePanel({ reference, departments, allowsUnassigned, onCh
 
   const item = details.case
   const department = departments.find((entry) => entry.id === item.departmentId)
+  const activeCategory = categories.find((entry) => entry.name === item.category)
   return (
     <section className="directory-card grievance-detail" aria-labelledby="intake-case-title">
       <div className="grievance-detail-section">
@@ -63,6 +65,8 @@ export function IntakeCasePanel({ reference, departments, allowsUnassigned, onCh
           <div><dt>Category</dt><dd>{item.category ?? 'Uncategorized'}</dd></div>
           <div><dt>Department</dt><dd>{department?.name ?? 'Unassigned'}</dd></div>
           <div><dt>Submitted</dt><dd><time dateTime={item.submittedAt}>{submittedDate.format(new Date(item.submittedAt))}</time></dd></div>
+          <GrievanceTargetDate label="Acknowledgment target" dueAt={details.targets.acknowledgmentDueAt} />
+          <GrievanceTargetDate label="Resolution target" dueAt={details.targets.resolutionDueAt} />
         </dl>
       </div>
       <div className="grievance-detail-section">
@@ -71,6 +75,7 @@ export function IntakeCasePanel({ reference, departments, allowsUnassigned, onCh
       </div>
       <div className="grievance-detail-section">
         {error && <p className="notice" role="alert">{error}</p>}
+        {categories.length === 0 && <p className="field-hint">Ask a System Administrator to add an active grievance category.</p>}
         {item.status === 'Acknowledged' && details.officers.length === 0 && (
           <p className="field-hint">{item.departmentId
             ? 'Assign a Case Officer role for this department to make someone eligible.'
@@ -82,7 +87,8 @@ export function IntakeCasePanel({ reference, departments, allowsUnassigned, onCh
               {acknowledging ? 'Acknowledging…' : 'Acknowledge'}
             </button>
           )}
-          <button className="secondary-button" type="button" onClick={() => setEditor('category')} disabled={acknowledging}>
+          <button className="secondary-button" type="button" onClick={() => setEditor('category')}
+            disabled={acknowledging || categories.length === 0}>
             Categorize
           </button>
           {item.status === 'Acknowledged' && (
@@ -100,7 +106,11 @@ export function IntakeCasePanel({ reference, departments, allowsUnassigned, onCh
           }}>
           <div className="field">
             <label htmlFor="intake-category">Category</label>
-            <input id="intake-category" name="category" defaultValue={item.category ?? ''} maxLength={100} required />
+            <select id="intake-category" name="category" defaultValue={activeCategory?.name ?? ''} required>
+              <option value="">Choose an active category</option>
+              {categories.map((entry) => <option key={entry.id} value={entry.name}>{entry.name}</option>)}
+            </select>
+            {item.category && !activeCategory && <p className="field-hint">Current label is {item.category}. Select an active category to update it.</p>}
           </div>
           <div className="field">
             <label htmlFor="intake-department">Department</label>

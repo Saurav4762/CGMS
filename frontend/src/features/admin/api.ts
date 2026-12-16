@@ -1,6 +1,16 @@
 import { readJsonResponse, writeWithCsrf } from '../../shared/api'
 
 export type CatalogEntry = { id: string; name: string }
+export type ManagedDepartment = CatalogEntry & { escalationContactName: string | null; escalationContactEmail: string | null }
+export type ManagedGrievanceCategory = CatalogEntry & { isActive: boolean }
+export type DeadlinePolicy = {
+  complianceReminderDays: number; acknowledgmentHours: number; resolutionHours: number; timeZoneId: string
+}
+export type DeadlineSettings = {
+  policy: DeadlinePolicy
+  emailEnabled: boolean
+  deliveries: { kind: string; reference: string; occurrence: string; attempts: number; lastAttemptAt: string; sentAt: string | null }[]
+}
 export type RoleGrant = { roleId: string; name: string; departmentId: string | null }
 export type ManagedUser = {
   id: string
@@ -14,13 +24,13 @@ export type ManagedUser = {
 export type AdminDirectory = {
   users: ManagedUser[]
   roles: CatalogEntry[]
-  departments: CatalogEntry[]
+  departments: ManagedDepartment[]
 }
 
 const adminPath = '/api/admin'
 
 function readResponse<T>(response: Response): Promise<T> {
-  return readJsonResponse<T>(response, 'Only a System Administrator can manage users, roles, and departments.')
+  return readJsonResponse<T>(response, 'Only a System Administrator can manage these settings.')
 }
 
 async function get<T>(path: string, signal: AbortSignal) {
@@ -31,7 +41,7 @@ export async function getDirectory(signal: AbortSignal): Promise<AdminDirectory>
   const [users, roles, departments] = await Promise.all([
     get<ManagedUser[]>('users', signal),
     get<CatalogEntry[]>('roles', signal),
-    get<CatalogEntry[]>('departments', signal),
+    get<ManagedDepartment[]>('departments', signal),
   ])
   return { users, roles, departments }
 }
@@ -43,7 +53,33 @@ export async function createUser(form: {
 }
 
 export async function createDepartment(name: string) {
-  return readResponse<CatalogEntry>(await writeWithCsrf(`${adminPath}/departments`, { name }))
+  return readResponse<ManagedDepartment>(await writeWithCsrf(`${adminPath}/departments`, { name }))
+}
+
+export async function setEscalationContact(departmentId: string, name: string, email: string) {
+  return readResponse<ManagedDepartment>(await writeWithCsrf(`${adminPath}/departments/${departmentId}/escalation-contact`,
+    { name: name.trim() || null, email: email.trim() || null }, 'PUT'))
+}
+
+export function getGrievanceCategories(signal: AbortSignal) {
+  return get<ManagedGrievanceCategory[]>('grievance-categories', signal)
+}
+
+export async function createGrievanceCategory(name: string) {
+  return readResponse<ManagedGrievanceCategory>(await writeWithCsrf(`${adminPath}/grievance-categories`, { name }))
+}
+
+export async function updateGrievanceCategory(id: string, name: string, isActive: boolean) {
+  return readResponse<ManagedGrievanceCategory>(await writeWithCsrf(`${adminPath}/grievance-categories/${id}`,
+    { name, isActive }, 'PUT'))
+}
+
+export function getDeadlineSettings(signal: AbortSignal) {
+  return get<DeadlineSettings>('workflow-deadlines', signal)
+}
+
+export async function saveDeadlineSettings(policy: DeadlinePolicy) {
+  return readResponse<DeadlinePolicy>(await writeWithCsrf(`${adminPath}/workflow-deadlines`, policy, 'PUT'))
 }
 
 export async function setUserDepartment(userId: string, departmentId: string | null) {

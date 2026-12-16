@@ -1,6 +1,7 @@
 using CGMS.API.Security;
 using CGMS.Application.Features.Administration;
 using CGMS.Application.Features.Audit;
+using CGMS.Application.Features.Deadlines;
 using CGMS.Application.Features.Reporting;
 using CGMS.Domain.Entities;
 using Microsoft.AspNetCore.Authorization;
@@ -13,8 +14,19 @@ namespace CGMS.API.Controllers;
 [Route("api/admin")]
 [Authorize(Roles = RoleNames.SystemAdministrator)]
 [ResponseCache(NoStore = true)]
-public sealed class AdminController(AdministrationService service, ReportingService reporting, WorkflowAuditService audit) : WorkflowController
+public sealed class AdminController(AdministrationService service, GrievanceCategoryService categories,
+    ReportingService reporting, WorkflowAuditService audit, WorkflowDeadlineService deadlines) : WorkflowController
 {
+    [HttpGet("workflow-deadlines")]
+    public async Task<IActionResult> GetWorkflowDeadlines(CancellationToken cancellationToken) =>
+        Respond(await deadlines.ReadAsync(cancellationToken));
+
+    [HttpPut("workflow-deadlines")]
+    [RequestSizeLimit(8_192)]
+    [ValidateCsrf]
+    public async Task<IActionResult> SetWorkflowDeadlines(WorkflowDeadlineService.Settings request,
+        CancellationToken cancellationToken) => Respond(await deadlines.UpdateAsync(request, cancellationToken));
+
     [HttpGet("reporting")]
     public async Task<IActionResult> GetReporting([FromQuery] DateOnly asOf, [FromQuery] string? department,
         [FromQuery] string? deadlines, [FromQuery] int? page, CancellationToken cancellationToken) =>
@@ -36,6 +48,29 @@ public sealed class AdminController(AdministrationService service, ReportingServ
     [HttpGet("departments/{departmentId:guid}")]
     public async Task<IActionResult> GetDepartment(Guid departmentId, CancellationToken cancellationToken) =>
         Respond(await service.GetDepartment(departmentId, cancellationToken));
+
+    [HttpPut("departments/{departmentId:guid}/escalation-contact")]
+    [RequestSizeLimit(8_192)]
+    [ValidateCsrf]
+    public async Task<IActionResult> SetEscalationContact(Guid departmentId, EscalationContactRequest request,
+        CancellationToken cancellationToken) =>
+        Respond(await service.SetEscalationContactAsync(departmentId, request, cancellationToken));
+
+    [HttpGet("grievance-categories")]
+    public async Task<IActionResult> GetGrievanceCategories(CancellationToken cancellationToken) =>
+        Respond(await categories.ListAsync(cancellationToken));
+
+    [HttpPost("grievance-categories")]
+    [RequestSizeLimit(8_192)]
+    [ValidateCsrf]
+    public async Task<IActionResult> CreateGrievanceCategory(GrievanceCategoryService.CreateRequest request,
+        CancellationToken cancellationToken) => Respond(await categories.CreateAsync(request, cancellationToken));
+
+    [HttpPut("grievance-categories/{categoryId:guid}")]
+    [RequestSizeLimit(8_192)]
+    [ValidateCsrf]
+    public async Task<IActionResult> UpdateGrievanceCategory(Guid categoryId, GrievanceCategoryService.UpdateRequest request,
+        CancellationToken cancellationToken) => Respond(await categories.UpdateAsync(categoryId, request, cancellationToken));
 
     [HttpGet("users")]
     public async Task<IActionResult> GetUsers(CancellationToken cancellationToken) =>

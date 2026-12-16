@@ -1,4 +1,5 @@
 import { readJsonResponse, writeWithCsrf } from '../../shared/api'
+import type { GrievanceTargets } from './GrievanceTargetDate'
 
 export type AssignedCase = {
   reference: string
@@ -16,6 +17,7 @@ export type CaseInvestigation = {
   notes: (Entry & { createdAt: string })[]
   proposals: (Entry & { submittedAt: string })[]
   reviews: { proposalId: string; approved: boolean; feedback: string | null; reviewedAt: string; reviewer: string }[]
+  targets: GrievanceTargets
 }
 
 const root = '/api/grievance-cases'

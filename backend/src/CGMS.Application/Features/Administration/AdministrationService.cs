@@ -17,12 +17,14 @@ public sealed class AdministrationService(IWorkflowStore database, IPasswordHash
 
     public async Task<WorkflowResult> GetDepartments(CancellationToken cancellationToken) =>
         Success(await database.Query<Department>().AsNoTracking().OrderBy(department => department.Name)
-            .Select(department => new AdminDepartment(department.Id, department.Name)).ToArrayAsync(cancellationToken));
+            .Select(department => new AdminDepartment(department.Id, department.Name, department.EscalationContactName,
+                department.EscalationContactEmail)).ToArrayAsync(cancellationToken));
 
     public async Task<WorkflowResult> GetDepartment(Guid departmentId, CancellationToken cancellationToken)
     {
         var department = await database.Query<Department>().Where(item => item.Id == departmentId)
-            .Select(item => new AdminDepartment(item.Id, item.Name)).SingleOrDefaultAsync(cancellationToken);
+            .Select(item => new AdminDepartment(item.Id, item.Name, item.EscalationContactName,
+                item.EscalationContactEmail)).SingleOrDefaultAsync(cancellationToken);
         return department is null ? Missing() : Success(department);
     }
 
@@ -66,7 +68,7 @@ public sealed class AdministrationService(IWorkflowStore database, IPasswordHash
             database.Add(department);
             await database.SaveChangesAsync(cancellationToken);
             await transaction.CommitAsync(cancellationToken);
-            return Created(new AdminDepartment(department.Id, department.Name), department.Id.ToString());
+            return Created(new AdminDepartment(department.Id, department.Name, null, null), department.Id.ToString());
         }
         catch (PersistenceException exception) when (exception is
             { Error: PersistenceError.Duplicate, Constraint: PersistenceConstraint.DepartmentName })
@@ -214,11 +216,41 @@ public sealed class AdministrationService(IWorkflowStore database, IPasswordHash
         CancellationToken cancellationToken) => departmentId is null
         || await database.Query<Department>().AnyAsync(department => department.Id == departmentId, cancellationToken);
 
+    public async Task<WorkflowResult> SetEscalationContactAsync(Guid departmentId, EscalationContactRequest request,
+        CancellationToken cancellationToken)
+    {
+        var name = request.Name?.Trim() ?? "";
+        var email = request.Email?.Trim() ?? "";
+        if ((name.Length != 0 || email.Length != 0) &&
+            (name.Length is 0 or > 200 || name.Contains('\0') || AccountLogin.NormalizeEmail(email) is null))
+        {
+            return Invalid("Enter a contact name and valid email, or leave both blank to clear the contact.");
+        }
+
+        var department = await database.Query<Department>().SingleOrDefaultAsync(item => item.Id == departmentId, cancellationToken);
+        if (department is null) return Missing("That department no longer exists.");
+
+        department.EscalationContactName = name.Length == 0 ? null : name;
+        department.EscalationContactEmail = email.Length == 0 ? null : email;
+        try
+        {
+            await database.SaveChangesAsync(cancellationToken);
+        }
+        catch (PersistenceException exception) when (exception.Error == PersistenceError.ConcurrentWrite)
+        {
+            return Conflict("This department contact changed. Refresh the directory and try again.");
+        }
+
+        return Success(new AdminDepartment(department.Id, department.Name, department.EscalationContactName,
+            department.EscalationContactEmail));
+    }
+
     public sealed record CreateDepartmentRequest(string? Name);
+    public sealed record EscalationContactRequest([property: JsonRequired] string? Name, [property: JsonRequired] string? Email);
     public sealed record SetDepartmentRequest([property: JsonRequired] Guid? DepartmentId);
     public sealed record CreateUserRequest(string? DisplayName, string? Email, string? Password, Guid? DepartmentId);
     public sealed record AssignRoleRequest(Guid RoleId, Guid? DepartmentId);
-    private sealed record AdminDepartment(Guid Id, string Name);
+    private sealed record AdminDepartment(Guid Id, string Name, string? EscalationContactName, string? EscalationContactEmail);
     private sealed record AdminUser(Guid Id, string DisplayName, string Email, bool IsActive, Guid? DepartmentId, List<AdminGrant> Roles);
     private sealed record AdminGrant(Guid RoleId, string Name, Guid? DepartmentId);
 }

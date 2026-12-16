@@ -1,4 +1,5 @@
 import { readJsonResponse, writeWithCsrf } from '../../shared/api'
+import type { GrievanceTargets } from './GrievanceTargetDate'
 
 export type IntakeStatus = 'Submitted' | 'Acknowledged'
 export type IntakeCase = {
@@ -12,12 +13,14 @@ export type IntakeCase = {
 export type IntakeQueue = {
   cases: IntakeCase[]
   departments: { id: string; name: string }[]
+  categories: { id: string; name: string }[]
   allowsUnassigned: boolean
 }
 export type IntakeDetails = {
   case: IntakeCase
   description: string
   officers: { id: string; displayName: string; email: string }[]
+  targets: GrievanceTargets
 }
 
 const path = '/api/grievance-intake'
