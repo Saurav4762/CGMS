@@ -190,6 +190,7 @@
 .directory-department-filter select:focus-visible { outline: 2px solid var(--color-focus-ring); outline-offset: 3px; }
 
 .directory-table-wrap {
+  position: relative;
   overflow-x: auto;
   border-bottom-right-radius: inherit;
   border-bottom-left-radius: inherit;

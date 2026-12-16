@@ -33,7 +33,7 @@ export function DepartmentDirectory({ departments, users, onViewUsers, onContact
         <div className="directory-table-wrap" role="region" aria-label="Department directory table" tabIndex={0}>
           <table className="directory-table admin-department-table">
             <thead><tr><th scope="col">Name</th><th scope="col">Users</th><th scope="col">Escalation contact</th>
-              <th scope="col" className="admin-actions-column"><span className="sr-only">Actions</span></th></tr></thead>
+              <th scope="col" className="admin-actions-column" aria-label="Actions" /></tr></thead>
             <tbody>
               {departments.map((department) => (
                 <tr key={department.id}>

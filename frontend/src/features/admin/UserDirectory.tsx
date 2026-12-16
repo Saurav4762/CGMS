@@ -51,7 +51,7 @@ export function UserDirectory({
             <thead>
               <tr><th scope="col">Name</th><th scope="col">Department</th><th scope="col">Roles</th>
                 <th scope="col" className="admin-status-column">Status</th>
-                <th scope="col" className="admin-actions-column"><span className="sr-only">Actions</span></th></tr>
+                <th scope="col" className="admin-actions-column" aria-label="Actions" /></tr>
             </thead>
             <tbody>
               {users.map((user) => (
