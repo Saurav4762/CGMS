@@ -23,7 +23,7 @@
 }
 
 .obligation-list li {
-  border-top: 1px solid #e2e9e2;
+  border-top: 1px solid var(--color-border);
 }
 
 .obligation-list li:last-child .obligation-list-item {
@@ -38,19 +38,19 @@
   padding: 12px 14px;
   border: 0;
   border-left: 3px solid transparent;
-  background: #fff;
-  color: #172b25;
+  background: var(--color-surface);
+  color: var(--color-text);
   text-align: left;
   cursor: pointer;
 }
 
 .obligation-list-item:hover,
 .obligation-list-item[aria-pressed='true'] {
-  background: #edf4ed;
+  background: var(--color-table-header);
 }
 
 .obligation-list-item[aria-pressed='true'] {
-  border-left-color: #2f6e55;
+  border-left-color: var(--color-focus-ring);
 }
 
 .obligation-list-item:focus-visible {
@@ -65,7 +65,7 @@
 .obligation-list-department {
   grid-row: 2;
   overflow-wrap: anywhere;
-  color: #4c6258;
+  color: var(--color-text-muted);
   font-size: .85rem;
 }
 
@@ -73,7 +73,7 @@
   grid-row: 1 / span 2;
   grid-column: 2;
   align-self: center;
-  color: #385548;
+  color: var(--color-text-muted);
   font-size: .85rem;
   max-width: 8rem;
 }
@@ -107,29 +107,29 @@
 
 .task-overview-due { margin: 8px 0 0; font-size: .95rem; }
 
-.task-due-date { color: #385548; font-weight: 600; }
+.task-due-date { color: var(--color-text-muted); font-weight: 600; }
 
 .task-status,
 .task-overdue {
   display: inline-block;
   padding: 4px 8px;
   border-radius: 6px;
-  background: #eef3fa;
-  color: #294969;
+  background: var(--color-neutral-bg);
+  color: var(--color-neutral-text);
   font-size: .8rem;
   font-weight: 650;
   overflow-wrap: anywhere;
 }
 
-.task-status-Completed { background: #e4f2e8; color: #22553b; }
-.task-status-Assigned { background: #edf0ee; color: #3c5348; }
+.task-status-Completed { background: var(--color-success-bg); color: var(--color-success-text); }
+.task-status-Assigned { background: var(--color-neutral-bg); color: var(--color-neutral-text); }
 .task-status-ChangesRequested,
-.task-overdue { background: #fff0dc; color: #754515; }
+.task-overdue { background: var(--color-warning-bg); color: var(--color-warning); }
 .task-overdue { margin-inline-start: 6px; }
 
 .obligation-description {
   margin: 12px 0 0;
-  color: #385548;
+  color: var(--color-text-muted);
   line-height: 1.55;
   white-space: pre-wrap;
 }
@@ -139,7 +139,7 @@
 }
 
 .obligation-source dt {
-  color: #4c6258;
+  color: var(--color-text-muted);
   font-size: .85rem;
   font-weight: 650;
 }
@@ -148,7 +148,7 @@
 
 .obligation-task-heading {
   padding: 15px 24px;
-  border-top: 1px solid #e2e9e2;
+  border-top: 1px solid var(--color-border);
 }
 
 .obligation-task-heading h3 {
@@ -159,7 +159,7 @@
 .obligation-task-note {
   margin: 0;
   padding: 0 24px 18px;
-  color: #4c6258;
+  color: var(--color-text-muted);
 }
 
 .directory-table.obligation-task-table {
@@ -174,7 +174,7 @@
 
 .owner-task-section {
   padding: 16px 24px;
-  border-top: 1px solid #e2e9e2;
+  border-top: 1px solid var(--color-border);
   overflow-wrap: anywhere;
 }
 
@@ -183,7 +183,7 @@
   font-size: 1.06rem;
 }
 
-.compliance-next-action { background: #f0f6f1; }
+.compliance-next-action { background: var(--color-table-header); }
 .compliance-next-action h3 { font-size: 1rem; }
 .compliance-next-action p { margin: 6px 0 0; }
 
@@ -199,7 +199,7 @@
 }
 
 .review-outcome time {
-  color: #4c6258;
+  color: var(--color-text-muted);
   font-size: .85rem;
 }
 
@@ -223,15 +223,15 @@
 
 .evidence-list li {
   padding: 10px 12px;
-  border: 1px solid #d9e4db;
+  border: 1px solid var(--color-border);
   border-radius: 8px;
   overflow-wrap: anywhere;
 }
 
-.evidence-list a { color: #204737; font-weight: 650; }
-.evidence-list time { display: block; margin-top: 4px; color: #4c6258; font-size: .8rem; }
+.evidence-list a { color: var(--color-chip-text); font-weight: 650; }
+.evidence-list time { display: block; margin-top: 4px; color: var(--color-text-muted); font-size: .8rem; }
 .evidence-list p { margin: 8px 0 0; white-space: pre-wrap; }
-.register-task-evidence summary { color: #2d644e; cursor: pointer; font-size: .875rem; font-weight: 650; }
+.register-task-evidence summary { color: var(--color-primary); cursor: pointer; font-size: .875rem; font-weight: 650; }
 
 .field .evidence-input {
   height: auto;
@@ -245,7 +245,7 @@
   .compliance-detail-jump {
     display: inline-block;
     margin: 0 18px 12px;
-    color: #22553b;
+    color: var(--color-success-text);
     font-weight: 650;
   }
 }

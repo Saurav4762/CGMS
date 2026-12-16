@@ -3,7 +3,7 @@
   gap: 4px;
   padding-bottom: 8px;
   margin-bottom: 4px;
-  border-bottom: 1px solid #dce4dd;
+  border-bottom: 1px solid var(--color-border);
 }
 
 .admin-directory .directory-tools {
@@ -26,7 +26,7 @@
   list-style: none;
 }
 
-.admin-records > li { border-top: 1px solid #e2e9e2; }
+.admin-records > li { border-top: 1px solid var(--color-border); }
 
 .admin-record {
   display: grid;
@@ -47,7 +47,7 @@
 }
 
 .admin-record-info dt {
-  color: #4c6258;
+  color: var(--color-text-muted);
   font-size: .8rem;
   font-weight: 650;
 }
@@ -59,8 +59,8 @@
 .admin-record-actions { flex-direction: column; align-items: stretch; }
 .admin-record-actions .secondary-button { white-space: normal; }
 
-.admin-action-emphasis { border-color: #9cbbaa; background: #edf5ef; }
-.admin-action-emphasis:hover:enabled { background: #dfeee3; }
+.admin-action-emphasis { border-color: var(--color-border); background: var(--color-chip-bg); }
+.admin-action-emphasis:hover:enabled { background: var(--color-chip-bg); }
 
 @media (max-width: 900px) {
   .admin-record { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }

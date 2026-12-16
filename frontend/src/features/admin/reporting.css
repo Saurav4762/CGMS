@@ -9,7 +9,7 @@
   display: grid;
   gap: 6px;
   min-width: 0;
-  color: #385548;
+  color: var(--color-text-muted);
   font-size: .85rem;
   font-weight: 650;
 }
@@ -18,10 +18,10 @@
   min-height: 42px;
   max-width: min(380px, 100%);
   padding: 8px 12px;
-  border: 1px solid #aebeb5;
+  border: 1px solid var(--color-border);
   border-radius: 8px;
-  background: #fff;
-  color: #172b25;
+  background: var(--color-surface);
+  color: var(--color-text);
   font: inherit;
 }
 
@@ -51,12 +51,12 @@
   min-width: 0;
   padding: 10px;
   border-radius: 8px;
-  background: #f0f5f1;
-  color: #204737;
+  background: var(--color-table-header);
+  color: var(--color-chip-text);
   overflow-wrap: anywhere;
 }
 
-.report-metrics .report-metric-alert { background: #fff1e6; color: #813c18; }
+.report-metrics .report-metric-alert { background: var(--color-warning-bg); color: var(--color-warning); }
 .report-metrics dt { font-size: .8rem; font-weight: 650; }
 .report-metrics dd { margin: 0; font-size: clamp(1.4rem, 2.6vw, 2rem); font-weight: 700; line-height: 1; }
 .report-metrics small { font-size: .8rem; font-weight: 600; white-space: nowrap; }
@@ -64,7 +64,7 @@
 
 .report-breakdown,
 .report-deadline-link {
-  color: #22553b;
+  color: var(--color-success-text);
   font-size: .875rem;
   font-weight: 650;
 }
@@ -85,14 +85,14 @@
   grid-template-columns: minmax(0, 1fr) minmax(24px, .8fr) minmax(2ch, auto);
   align-items: center;
   gap: 8px;
-  color: #385548;
+  color: var(--color-text-muted);
   font-size: .8rem;
   font-weight: 400;
 }
 
 .report-status-list strong { text-align: right; }
-.report-bar { height: 6px; border-radius: 8px; background: #e8efe9; }
-.report-bar span { display: block; height: 100%; border-radius: inherit; background: #337453; }
+.report-bar { height: 6px; border-radius: 8px; background: var(--color-table-header); }
+.report-bar span { display: block; height: 100%; border-radius: inherit; background: var(--color-primary); }
 
 #report-deadlines-heading { scroll-margin-top: 16px; }
 
@@ -104,12 +104,12 @@
   align-items: center;
   gap: 8px 16px;
   padding: 12px 24px;
-  border-top: 1px solid #e2e9e2;
+  border-top: 1px solid var(--color-border);
   overflow-wrap: anywhere;
 }
 
 .report-deadline-title h3 { margin: 0; font-size: .95rem; }
-.report-deadline-title p { margin: 4px 0 0; color: #4c6258; }
+.report-deadline-title p { margin: 4px 0 0; color: var(--color-text-muted); }
 .report-deadline-title p, .report-deadline-due { font-size: .85rem; }
 
 .report-deadline-due {
@@ -117,15 +117,15 @@
   flex-wrap: wrap;
   align-items: center;
   gap: 4px 8px;
-  color: #385548;
+  color: var(--color-text-muted);
   font-weight: 600;
 }
 
 .report-overdue {
   padding: 4px 8px;
   border-radius: 6px;
-  background: #fff1e6;
-  color: #813c18;
+  background: var(--color-warning-bg);
+  color: var(--color-warning);
   font-size: .8rem;
   font-weight: 650;
 }
@@ -137,8 +137,8 @@
   flex-wrap: wrap;
   gap: 12px;
   padding: 12px 24px;
-  border-top: 1px solid #e2e9e2;
-  color: #4c6258;
+  border-top: 1px solid var(--color-border);
+  color: var(--color-text-muted);
   font-size: .875rem;
 }
 
