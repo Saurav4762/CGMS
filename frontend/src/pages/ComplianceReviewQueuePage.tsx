@@ -5,7 +5,7 @@ import { EvidenceList } from '../features/compliance/EvidenceList'
 import { getReviewQueue, reviewEvidenceUrl } from '../features/compliance/reviewApi'
 import type { QueuedReview } from '../features/compliance/reviewApi'
 import { ReviewDecisionDialog } from '../features/compliance/ReviewDecisionDialog'
-import { formatDueDate } from '../features/compliance/taskPresentation'
+import { ComplianceDetailJump, ComplianceNextAction, TaskDueDate, TaskOverview } from '../features/compliance/TaskOverview'
 import { ComplianceNavigation } from '../widgets/ComplianceNavigation'
 import { WorkspaceLayout } from '../widgets/WorkspaceLayout'
 import './compliance-register.css'
@@ -19,8 +19,6 @@ type ComplianceReviewQueueProps = {
   onOpenGrievances?: () => void
   onOpenIntake?: () => void
 }
-
-const submissionDate = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' })
 
 export function ComplianceReviewQueuePage({
   account, onSignedOut, onOpenAdmin, onOpenRegister, onOpenTasks, onOpenGrievances, onOpenIntake,
@@ -74,7 +72,6 @@ export function ComplianceReviewQueuePage({
       <header className="directory-heading">
         <div>
           <h1 ref={heading} tabIndex={-1}>Review queue</h1>
-          <p>Review evidence and approve tasks or return them with feedback.</p>
         </div>
         <button className="secondary-button" type="button" onClick={refresh} disabled={!queue && !loadError}>Refresh queue</button>
       </header>
@@ -89,6 +86,7 @@ export function ComplianceReviewQueuePage({
                   <p>{queue.length} {queue.length === 1 ? 'submission' : 'submissions'}</p>
                 </div>
               </div>
+              {selected && <ComplianceDetailJump target="selected-review-task">Go to selected task</ComplianceDetailJump>}
               {queue.length === 0 ? (
                 <p className="directory-state">No evidence is waiting for review.</p>
               ) : (
@@ -100,7 +98,7 @@ export function ComplianceReviewQueuePage({
                         onClick={() => { setSelectedId(item.taskId); setNotice('') }}>
                         <span className="obligation-list-title">{item.title}</span>
                         <span className="obligation-list-department">{item.ownerName} · {item.departmentName}</span>
-                        <time dateTime={item.evidence.submittedAt}>{submissionDate.format(new Date(item.evidence.submittedAt))}</time>
+                        <span className="obligation-list-due"><TaskDueDate date={item.dueDate} status="AwaitingReview" showLabel /></span>
                       </button>
                     </li>
                   ))}
@@ -108,14 +106,22 @@ export function ComplianceReviewQueuePage({
               )}
             </section>
             {selected && (
-              <section className="directory-card obligation-details" aria-labelledby="review-detail-title">
-                <div className="obligation-summary">
-                  <h2 id="review-detail-title">{selected.title}</h2>
+              <section id="selected-review-task" tabIndex={-1} className="directory-card obligation-details" aria-labelledby="review-detail-title">
+                <TaskOverview headingId="review-detail-title" title={selected.title} status="AwaitingReview" dueDate={selected.dueDate} />
+                <ComplianceNextAction hint="Check the submitted evidence below, then approve the task or request changes.">
+                  <button className="secondary-button" type="button" onClick={() => setDecision('ChangesRequested')}>Request changes</button>
+                  <button className="primary-button" type="button" onClick={() => setDecision('Approved')}>Approve task</button>
+                </ComplianceNextAction>
+                <div className="owner-task-section">
+                  <h3>Submitted evidence</h3>
+                  <EvidenceList files={[selected.evidence]} downloadUrl={() => reviewEvidenceUrl(selected)} />
+                </div>
+                <div className="owner-task-section">
+                  <h3>Task details</h3>
                   <p className="obligation-description">{selected.description}</p>
                   <dl className="obligation-source task-metadata">
                     <div><dt>Assignee</dt><dd>{selected.ownerName}</dd></div>
                     <div><dt>Department</dt><dd>{selected.departmentName}</dd></div>
-                    <div><dt>Due date</dt><dd><time dateTime={selected.dueDate}>{formatDueDate(selected.dueDate)}</time></dd></div>
                     {selected.sourceReference && <div><dt>Source reference</dt><dd>{selected.sourceReference}</dd></div>}
                   </dl>
                 </div>
@@ -125,14 +131,6 @@ export function ComplianceReviewQueuePage({
                     <p className="obligation-description">{selected.progressNote}</p>
                   </div>
                 )}
-                <div className="owner-task-section">
-                  <h3>Submitted evidence</h3>
-                  <EvidenceList files={[selected.evidence]} downloadUrl={() => reviewEvidenceUrl(selected)} />
-                </div>
-                <div className="owner-task-section task-options">
-                  <button className="secondary-button" type="button" onClick={() => setDecision('ChangesRequested')}>Request changes</button>
-                  <button className="primary-button" type="button" onClick={() => setDecision('Approved')}>Approve task</button>
-                </div>
               </section>
             )}
           </div>

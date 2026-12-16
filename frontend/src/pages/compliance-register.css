@@ -1,8 +1,8 @@
 .compliance-register {
   display: grid;
-  grid-template-columns: minmax(0, .76fr) minmax(0, 1.24fr);
+  grid-template-columns: minmax(260px, 340px) minmax(0, 1fr);
   align-items: start;
-  gap: 24px;
+  gap: 16px;
 }
 
 .obligation-register-list .directory-tools {
@@ -34,8 +34,8 @@
   display: grid;
   width: 100%;
   grid-template-columns: minmax(0, 1fr) auto;
-  gap: 4px 14px;
-  padding: 15px 22px;
+  gap: 4px 12px;
+  padding: 12px 14px;
   border: 0;
   border-left: 3px solid transparent;
   background: #fff;
@@ -75,7 +75,16 @@
   align-self: center;
   color: #385548;
   font-size: .85rem;
+  max-width: 8rem;
 }
+
+.obligation-list-due {
+  grid-column: 1 / -1;
+  font-size: .85rem;
+}
+
+.compliance-detail-jump { display: none; }
+.obligation-details { scroll-margin-top: 16px; }
 
 .obligation-summary {
   padding: 23px 24px;
@@ -87,6 +96,36 @@
   font-size: clamp(1.3rem, 2.4vw, 1.8rem);
   letter-spacing: -.025em;
 }
+
+.task-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+}
+
+.task-overview-due { margin: 8px 0 0; font-size: .95rem; }
+
+.task-due-date { color: #385548; font-weight: 600; }
+
+.task-status,
+.task-overdue {
+  display: inline-block;
+  padding: 4px 8px;
+  border-radius: 6px;
+  background: #eef3fa;
+  color: #294969;
+  font-size: .8rem;
+  font-weight: 650;
+  overflow-wrap: anywhere;
+}
+
+.task-status-Completed { background: #e4f2e8; color: #22553b; }
+.task-status-Assigned { background: #edf0ee; color: #3c5348; }
+.task-status-ChangesRequested,
+.task-overdue { background: #fff0dc; color: #754515; }
+.task-overdue { margin-inline-start: 6px; }
 
 .obligation-description {
   margin: 12px 0 0;
@@ -108,11 +147,6 @@
 .obligation-source dd { margin: 4px 0 0; }
 
 .obligation-task-heading {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: space-between;
-  align-items: center;
-  gap: 10px;
   padding: 15px 24px;
   border-top: 1px solid #e2e9e2;
 }
@@ -132,11 +166,6 @@
   min-width: 300px;
 }
 
-.obligation-list-count.overdue {
-  background: #fff0dc;
-  color: #754515;
-}
-
 .task-metadata {
   display: flex;
   flex-wrap: wrap;
@@ -154,18 +183,21 @@
   font-size: 1.06rem;
 }
 
+.compliance-next-action { background: #f0f6f1; }
+.compliance-next-action h3 { font-size: 1rem; }
+.compliance-next-action p { margin: 6px 0 0; }
+
 .task-options {
   display: flex;
   flex-wrap: wrap;
-  justify-content: flex-end;
   gap: 8px;
+  margin-top: 12px;
 }
 
 .review-list-item {
   grid-template-columns: minmax(0, 1fr);
 }
 
-.review-list-item time,
 .review-outcome time {
   color: #4c6258;
   font-size: .85rem;
@@ -207,8 +239,15 @@
   padding: 8px;
 }
 
-@media (max-width: 1050px) {
+@media (max-width: 900px) {
   .compliance-register { grid-template-columns: minmax(0, 1fr); }
+  .obligation-list { max-height: 16rem; overflow-y: auto; }
+  .compliance-detail-jump {
+    display: inline-block;
+    margin: 0 18px 12px;
+    color: #22553b;
+    font-weight: 650;
+  }
 }
 
 @media (max-width: 520px) {
