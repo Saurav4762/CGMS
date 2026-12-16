@@ -2,9 +2,18 @@ import { useEffect, useState } from 'react'
 import { FormDialog } from '../../shared/FormDialog'
 import { getInvestigation, investigationStatus, saveInvestigationEntry } from './caseOfficerApi'
 import type { CaseInvestigation } from './caseOfficerApi'
+import { GrievanceCaseHeader, GrievanceNextAction } from './GrievanceCaseHeader'
 import { GrievanceTargetDate } from './GrievanceTargetDate'
 
 const timeFormat = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' })
+
+const investigationNextAction = {
+  Assigned: 'Record an investigation note or submit a proposed outcome when ready.',
+  Investigating: 'Add any remaining notes or propose an outcome for review.',
+  AwaitingReview: 'The grievance reviewer will decide on your proposed outcome.',
+  Resolved: 'The reviewer will share the outcome and close the case.',
+  Closed: 'This case is complete.',
+}
 
 export function CaseInvestigationPanel({ reference, onSaved }: { reference: string; onSaved: (message: string) => void }) {
   const [details, setDetails] = useState<CaseInvestigation | null>(null)
@@ -24,7 +33,7 @@ export function CaseInvestigationPanel({ reference, onSaved }: { reference: stri
 
   if (!details) {
     return (
-      <section className="directory-card grievance-detail-section" aria-labelledby="investigation-title">
+      <section id="selected-grievance" tabIndex={-1} className="directory-card grievance-detail-section" aria-labelledby="investigation-title">
         <h2 id="investigation-title">Case details</h2>
         {error ? <p className="notice" role="alert">{error}</p> : <p role="status">Loading case details…</p>}
       </section>
@@ -34,13 +43,23 @@ export function CaseInvestigationPanel({ reference, onSaved }: { reference: stri
   const item = details.case
   const canEdit = item.status === 'Assigned' || item.status === 'Investigating'
   const proposing = editor === 'outcomes'
+  const notesFirst = item.status === 'Assigned'
+  const latestProposal = details.proposals[0]
+  const changesRequested = item.status === 'Investigating' &&
+    details.reviews.some((review) => review.proposalId === latestProposal?.id && !review.approved)
+  const nextAction = changesRequested ? 'Read the reviewer’s feedback under Proposed outcomes, then submit a revised outcome.'
+    : investigationNextAction[item.status]
   return (
-    <section className="directory-card grievance-detail" aria-labelledby="investigation-title">
+    <section id="selected-grievance" tabIndex={-1} className="directory-card grievance-detail" aria-labelledby="investigation-title">
+      <GrievanceCaseHeader headingId="investigation-title" subject={item.subject} reference={item.reference} status={investigationStatus[item.status]} />
+      <GrievanceNextAction hint={nextAction}>
+        {canEdit && <>
+          <button className={notesFirst ? 'primary-button' : 'secondary-button'} type="button" onClick={() => setEditor('notes')}>Add investigation note</button>
+          <button className={notesFirst ? 'secondary-button' : 'primary-button'} type="button" onClick={() => setEditor('outcomes')}>Propose outcome</button>
+        </>}
+      </GrievanceNextAction>
       <div className="grievance-detail-section">
-        <div className="case-reference-line"><span className="case-reference">{item.reference}</span></div>
-        <h2 id="investigation-title">{item.subject}</h2>
         <dl className="case-metadata">
-          <div><dt>Status</dt><dd><span className="user-status active">{investigationStatus[item.status]}</span></dd></div>
           <div><dt>Department</dt><dd>{item.department ?? 'Unassigned'}</dd></div>
           <div><dt>Category</dt><dd>{item.category ?? 'Uncategorized'}</dd></div>
           <div><dt>Submitted</dt><dd><time dateTime={item.submittedAt}>{timeFormat.format(new Date(item.submittedAt))}</time></dd></div>
@@ -81,12 +100,6 @@ export function CaseInvestigationPanel({ reference, onSaved }: { reference: stri
               </li>
             })}
           </ul>
-        </div>
-      )}
-      {canEdit && (
-        <div className="grievance-detail-section directory-actions">
-          <button className="secondary-button" type="button" onClick={() => setEditor('notes')}>Add investigation note</button>
-          <button className="primary-button" type="button" onClick={() => setEditor('outcomes')}>Propose outcome</button>
         </div>
       )}
       {editor && (

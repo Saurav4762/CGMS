@@ -1,31 +1,32 @@
 import { Fragment } from 'react'
 import type { Obligation } from './api'
 import { EvidenceList } from './EvidenceList'
-import { formatDueDate, taskStatusLabels } from './taskPresentation'
+import { ComplianceNextAction, TaskDueDate, TaskStatusBadge } from './TaskOverview'
 
 type ObligationDetailsProps = {
   obligation: Obligation
   canAssign: boolean
   onAssign: () => void
+  onOpenReviewQueue: () => void
 }
 
-export function ObligationDetails({ obligation, canAssign, onAssign }: ObligationDetailsProps) {
+export function ObligationDetails({ obligation, canAssign, onAssign, onOpenReviewQueue }: ObligationDetailsProps) {
+  const awaitsReview = obligation.tasks.some((task) => task.status === 'AwaitingReview')
+  const nextAction = awaitsReview ? 'Evidence is ready to review.' : canAssign ? 'Assign a task to set its owner and due date.'
+    : 'Add an active user to this department to assign tasks.'
+
   return (
-    <section className="directory-card obligation-details" aria-labelledby="obligation-details-title">
-      <div className="obligation-summary">
+    <section id="selected-obligation" tabIndex={-1} className="directory-card obligation-details" aria-labelledby="obligation-details-title">
+      <header className="obligation-summary">
         <h2 id="obligation-details-title">{obligation.title}</h2>
-        <p className="obligation-description">{obligation.description}</p>
-        {obligation.sourceReference && (
-          <dl className="obligation-source">
-            <div><dt>Source reference</dt><dd>{obligation.sourceReference}</dd></div>
-          </dl>
-        )}
-      </div>
+      </header>
+      <ComplianceNextAction hint={nextAction}>
+        <button className={awaitsReview ? 'secondary-button' : 'primary-button'} type="button" onClick={onAssign} disabled={!canAssign}>Assign task</button>
+        {awaitsReview && <button className="primary-button" type="button" onClick={onOpenReviewQueue}>Open review queue</button>}
+      </ComplianceNextAction>
       <div className="obligation-task-heading">
         <h3>Tasks</h3>
-        <button className="secondary-button" type="button" onClick={onAssign} disabled={!canAssign}>Assign task</button>
       </div>
-      {!canAssign && <p className="obligation-task-note">Add an active user to this department to assign tasks.</p>}
       {obligation.tasks.length === 0 ? <p className="obligation-task-note">No tasks assigned yet.</p> : (
         <div className="directory-table-wrap" role="region" aria-label="Assigned tasks" tabIndex={0}>
           <table className="directory-table obligation-task-table">
@@ -35,8 +36,8 @@ export function ObligationDetails({ obligation, canAssign, onAssign }: Obligatio
                 <Fragment key={task.id}>
                   <tr>
                     <th scope="row">{task.ownerName}</th>
-                    <td><time dateTime={task.dueDate}>{formatDueDate(task.dueDate)}</time></td>
-                    <td><span className="user-status active">{taskStatusLabels[task.status]}</span></td>
+                    <td><TaskDueDate date={task.dueDate} status={task.status} /></td>
+                    <td><TaskStatusBadge status={task.status} /></td>
                   </tr>
                   {(task.progressNote || task.evidence.length > 0) && (
                     <tr>
@@ -56,6 +57,15 @@ export function ObligationDetails({ obligation, canAssign, onAssign }: Obligatio
           </table>
         </div>
       )}
+      <div className="owner-task-section">
+        <h3>Obligation details</h3>
+        <p className="obligation-description">{obligation.description}</p>
+        {obligation.sourceReference && (
+          <dl className="obligation-source">
+            <div><dt>Source reference</dt><dd>{obligation.sourceReference}</dd></div>
+          </dl>
+        )}
+      </div>
     </section>
   )
 }

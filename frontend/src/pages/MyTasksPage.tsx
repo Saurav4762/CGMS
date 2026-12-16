@@ -5,7 +5,8 @@ import { EvidenceList } from '../features/compliance/EvidenceList'
 import { getMyTasks, ownerEvidenceUrl } from '../features/compliance/myTasksApi'
 import type { MyTask } from '../features/compliance/myTasksApi'
 import { MyTaskDialog } from '../features/compliance/MyTaskDialog'
-import { formatDueDate, isOpenTask, isOverdue, taskStatusLabels } from '../features/compliance/taskPresentation'
+import { isOpenTask, taskStatusLabels } from '../features/compliance/taskPresentation'
+import { ComplianceDetailJump, ComplianceNextAction, TaskDueDate, TaskOverview, TaskStatusBadge } from '../features/compliance/TaskOverview'
 import { WorkspaceLayout } from '../widgets/WorkspaceLayout'
 import './compliance-register.css'
 
@@ -19,6 +20,14 @@ type MyTasksProps = {
 }
 
 const reviewDate = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' })
+
+const ownerNextAction: Record<TaskStatus, string> = {
+  Assigned: 'Update progress as you work, then submit evidence when it’s ready.',
+  InProgress: 'Submit evidence when the work is ready for review.',
+  ChangesRequested: 'Read the reviewer’s feedback below and submit revised evidence.',
+  AwaitingReview: 'Your evidence is with the reviewer. Check back here for their decision.',
+  Completed: 'Your evidence was approved. This task is complete.',
+}
 
 export function MyTasksPage({
   account, onSignedOut, onOpenAdmin, onOpenRegister, onOpenGrievances, onOpenIntake,
@@ -70,7 +79,6 @@ export function MyTasksPage({
       <header className="directory-heading">
         <div>
           <h1 ref={heading} tabIndex={-1}>My Tasks</h1>
-          <p>Track due dates, update progress, and submit evidence for review.</p>
         </div>
       </header>
       <div role="status">{notice && <p className="directory-success">{notice}</p>}</div>
@@ -100,6 +108,7 @@ export function MyTasksPage({
                 </label>
               )}
             </div>
+            {selected && <ComplianceDetailJump target="selected-task">Go to selected task</ComplianceDetailJump>}
             {shown.length === 0 ? (
               <p className="directory-state">{filter ? 'No tasks match this status.' : 'You have no assigned tasks in your scope.'}</p>
             ) : (
@@ -109,10 +118,9 @@ export function MyTasksPage({
                     <button className="obligation-list-item" type="button" aria-pressed={selected?.id === task.id}
                       onClick={() => { setSelectedId(task.id); setNotice('') }}>
                       <span className="obligation-list-title">{task.title}</span>
-                      <span className="obligation-list-department">{task.departmentName} · <time dateTime={task.dueDate}>{formatDueDate(task.dueDate)}</time></span>
-                      <span className={`obligation-list-count user-status ${isOverdue(task.dueDate, task.status) ? 'overdue' : 'active'}`}>
-                        {isOverdue(task.dueDate, task.status) ? 'Overdue' : taskStatusLabels[task.status]}
-                      </span>
+                      <span className="obligation-list-department">{task.departmentName}</span>
+                      <span className="obligation-list-count"><TaskStatusBadge status={task.status} /></span>
+                      <span className="obligation-list-due"><TaskDueDate date={task.dueDate} status={task.status} showLabel /></span>
                     </button>
                   </li>
                 ))}
@@ -120,16 +128,14 @@ export function MyTasksPage({
             )}
           </section>
           {selected && (
-            <section className="directory-card obligation-details" aria-labelledby="owner-task-title">
-              <div className="obligation-summary">
-                <h2 id="owner-task-title">{selected.title}</h2>
-                <p className="obligation-description">{selected.description}</p>
-                <dl className="obligation-source task-metadata">
-                  <div><dt>Due date</dt><dd><time dateTime={selected.dueDate}>{formatDueDate(selected.dueDate)}</time></dd></div>
-                  <div><dt>Status</dt><dd>{taskStatusLabels[selected.status]}</dd></div>
-                  {selected.sourceReference && <div><dt>Source reference</dt><dd>{selected.sourceReference}</dd></div>}
-                </dl>
-              </div>
+            <section id="selected-task" tabIndex={-1} className="directory-card obligation-details" aria-labelledby="owner-task-title">
+              <TaskOverview headingId="owner-task-title" title={selected.title} status={selected.status} dueDate={selected.dueDate} />
+              <ComplianceNextAction hint={ownerNextAction[selected.status]}>
+                {isOpenTask(selected.status) && <>
+                  <button className="secondary-button" type="button" onClick={() => { setNotice(''); setEditor('progress') }}>Update progress</button>
+                  <button className="primary-button" type="button" onClick={() => { setNotice(''); setEditor('evidence') }}>Submit evidence</button>
+                </>}
+              </ComplianceNextAction>
               {selected.latestReview && (
                 <div className="owner-task-section">
                   <h3>Latest review</h3>
@@ -143,6 +149,13 @@ export function MyTasksPage({
                 </div>
               )}
               <div className="owner-task-section">
+                <h3>Task details</h3>
+                <p className="obligation-description">{selected.description}</p>
+                {selected.sourceReference && <dl className="obligation-source">
+                  <div><dt>Source reference</dt><dd>{selected.sourceReference}</dd></div>
+                </dl>}
+              </div>
+              <div className="owner-task-section">
                 <h3>Progress</h3>
                 <p className="obligation-description">{selected.progressNote || 'No progress note yet.'}</p>
               </div>
@@ -152,12 +165,6 @@ export function MyTasksPage({
                   ? <EvidenceList files={selected.evidence} downloadUrl={(id) => ownerEvidenceUrl(selected.id, id)} />
                   : <p className="obligation-description">No evidence submitted yet.</p>}
               </div>
-              {isOpenTask(selected.status) && (
-                <div className="owner-task-section task-options">
-                  <button className="secondary-button" type="button" onClick={() => { setNotice(''); setEditor('progress') }}>Update progress</button>
-                  <button className="primary-button" type="button" onClick={() => { setNotice(''); setEditor('evidence') }}>Submit evidence</button>
-                </div>
-              )}
             </section>
           )}
         </div>

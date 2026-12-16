@@ -4,6 +4,7 @@ import { getRegister } from '../features/compliance/api'
 import type { ComplianceTask, Obligation, Register } from '../features/compliance/api'
 import { ObligationDetails } from '../features/compliance/ObligationDetails'
 import { ObligationDialog } from '../features/compliance/ObligationDialog'
+import { ComplianceDetailJump } from '../features/compliance/TaskOverview'
 import { ComplianceNavigation } from '../widgets/ComplianceNavigation'
 import { WorkspaceLayout } from '../widgets/WorkspaceLayout'
 import './compliance-register.css'
@@ -82,7 +83,6 @@ export function ComplianceRegisterPage({
       <header className="directory-heading">
         <div>
           <h1 ref={heading} tabIndex={-1}>Obligation register</h1>
-          <p>Track obligations, assign owners, and set task deadlines.</p>
         </div>
         <button className="primary-button dashboard-create" type="button"
           disabled={!register?.departments.length} onClick={() => { setNotice(''); setEditor('create') }}>
@@ -121,6 +121,7 @@ export function ComplianceRegisterPage({
                   onChange={(event) => setSearch(event.target.value)} />
               </label>
             </div>
+            {selected && <ComplianceDetailJump target="selected-obligation">Go to selected obligation</ComplianceDetailJump>}
             {obligations.length > 0 ? (
               <ul className="obligation-list">
                 {obligations.map((item) => (
@@ -141,7 +142,7 @@ export function ComplianceRegisterPage({
             )}
           </section>
           {selected && <ObligationDetails obligation={selected} canAssign={assignees.length > 0}
-            onAssign={() => { setNotice(''); setEditor('assign') }} />}
+            onAssign={() => { setNotice(''); setEditor('assign') }} onOpenReviewQueue={onOpenReviewQueue} />}
         </div>
       )}
       {editor === 'create' && register && <ObligationDialog mode="create" departments={register.departments}

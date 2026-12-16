@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { FormDialog } from '../../shared/FormDialog'
 import { acknowledgeCase, assignCase, categorizeCase, getIntakeCase } from './intakeApi'
 import type { IntakeDetails, IntakeQueue } from './intakeApi'
+import { GrievanceCaseHeader, GrievanceNextAction } from './GrievanceCaseHeader'
 import { GrievanceTargetDate } from './GrievanceTargetDate'
 
 type IntakeCasePanelProps = Pick<IntakeQueue, 'departments' | 'categories' | 'allowsUnassigned'> & {
@@ -43,7 +44,7 @@ export function IntakeCasePanel({ reference, departments, categories, allowsUnas
 
   if (!details) {
     return (
-      <section className="directory-card grievance-detail" aria-labelledby="intake-case-title">
+      <section id="selected-grievance" tabIndex={-1} className="directory-card grievance-detail" aria-labelledby="intake-case-title">
         <div className="grievance-detail-section">
           <h2 id="intake-case-title">Case details</h2>
           {error ? <p className="notice" role="alert">{error}</p> : <p role="status">Loading case details…</p>}
@@ -55,13 +56,28 @@ export function IntakeCasePanel({ reference, departments, categories, allowsUnas
   const item = details.case
   const department = departments.find((entry) => entry.id === item.departmentId)
   const activeCategory = categories.find((entry) => entry.name === item.category)
+  const submitted = item.status === 'Submitted'
+  const categorizeNext = !submitted && !activeCategory && categories.length > 0
+  const nextAction = submitted ? 'Acknowledge receipt of this grievance.'
+    : categorizeNext ? 'Choose a category and check the department before assigning an officer.'
+      : details.officers.length ? 'Assign a case officer to investigate.'
+        : 'Choose a department with an eligible case officer, or ask an administrator to grant the role.'
   return (
-    <section className="directory-card grievance-detail" aria-labelledby="intake-case-title">
+    <section id="selected-grievance" tabIndex={-1} className="directory-card grievance-detail" aria-labelledby="intake-case-title">
+      <GrievanceCaseHeader headingId="intake-case-title" subject={item.subject} reference={item.reference} status={item.status} />
+      <GrievanceNextAction hint={nextAction}>
+        {submitted && <button className="primary-button" type="button" onClick={acknowledge} disabled={acknowledging}>
+          {acknowledging ? 'Acknowledging…' : 'Acknowledge'}
+        </button>}
+        <button className={categorizeNext ? 'primary-button' : 'secondary-button'} type="button"
+          onClick={() => setEditor('category')} disabled={acknowledging || categories.length === 0}>Categorize</button>
+        {!submitted && <button className={categorizeNext ? 'secondary-button' : 'primary-button'} type="button"
+          onClick={() => setEditor('assign')} disabled={details.officers.length === 0}>Assign officer</button>}
+      </GrievanceNextAction>
+      {error && <p className="notice grievance-action-notice" role="alert">{error}</p>}
+      {categories.length === 0 && <p className="field-hint grievance-action-notice">Ask a System Administrator to add an active grievance category.</p>}
       <div className="grievance-detail-section">
-        <div className="case-reference-line"><span className="case-reference">{item.reference}</span></div>
-        <h2 id="intake-case-title">{item.subject}</h2>
         <dl className="case-metadata">
-          <div><dt>Status</dt><dd><span className="user-status active">{item.status}</span></dd></div>
           <div><dt>Category</dt><dd>{item.category ?? 'Uncategorized'}</dd></div>
           <div><dt>Department</dt><dd>{department?.name ?? 'Unassigned'}</dd></div>
           <div><dt>Submitted</dt><dd><time dateTime={item.submittedAt}>{submittedDate.format(new Date(item.submittedAt))}</time></dd></div>
@@ -72,31 +88,6 @@ export function IntakeCasePanel({ reference, departments, categories, allowsUnas
       <div className="grievance-detail-section">
         <h3>Description</h3>
         <p className="case-description">{details.description}</p>
-      </div>
-      <div className="grievance-detail-section">
-        {error && <p className="notice" role="alert">{error}</p>}
-        {categories.length === 0 && <p className="field-hint">Ask a System Administrator to add an active grievance category.</p>}
-        {item.status === 'Acknowledged' && details.officers.length === 0 && (
-          <p className="field-hint">{item.departmentId
-            ? 'Assign a Case Officer role for this department to make someone eligible.'
-            : 'Set a department or use an organization-wide Case Officer.'}</p>
-        )}
-        <div className="directory-actions">
-          {item.status === 'Submitted' && (
-            <button className="primary-button" type="button" onClick={acknowledge} disabled={acknowledging}>
-              {acknowledging ? 'Acknowledging…' : 'Acknowledge'}
-            </button>
-          )}
-          <button className="secondary-button" type="button" onClick={() => setEditor('category')}
-            disabled={acknowledging || categories.length === 0}>
-            Categorize
-          </button>
-          {item.status === 'Acknowledged' && (
-            <button className="primary-button" type="button" onClick={() => setEditor('assign')} disabled={details.officers.length === 0}>
-              Assign officer
-            </button>
-          )}
-        </div>
       </div>
       {editor === 'category' && (
         <FormDialog title="Categorize case" submitLabel="Save category" description={item.reference}

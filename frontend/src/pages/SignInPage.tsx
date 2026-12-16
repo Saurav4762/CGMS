@@ -46,9 +46,7 @@ export function SignInPage({ onSignedIn }: SignInPageProps) {
   return (
     <>
       <h1 id="access-heading" ref={heading} tabIndex={-1}>Sign in</h1>
-      <p className="intro">Sign in with your organization account.</p>
       {universityFailed && <p className="notice" role="alert">University sign-in could not be completed. Contact your university support team.</p>}
-      {universitySso && <p className="access-help"><a href="/api/auth/university/sign-in">Sign in with your university account</a></p>}
       <form className="sign-in-form" onSubmit={handleSubmit}>
         <div className="field">
           <label htmlFor="email">Email address</label>
@@ -70,9 +68,9 @@ export function SignInPage({ onSignedIn }: SignInPageProps) {
         {error && <p className="notice" role="alert">{error}</p>}
         <button className="primary-button" type="submit" disabled={busy}>
           {busy ? 'Signing in…' : 'Sign in'}
-          <span className="button-arrow" aria-hidden="true">→</span>
         </button>
       </form>
+      {universitySso && <p className="access-assistance"><a href="/api/auth/university/sign-in">Sign in with your university account</a></p>}
       <p className="access-help">Need access? Contact your system administrator.</p>
     </>
   )
