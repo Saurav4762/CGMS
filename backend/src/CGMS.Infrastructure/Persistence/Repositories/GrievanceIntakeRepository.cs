@@ -1,0 +1,99 @@
+using CGMS.Application.Common.Interfaces;
+using CGMS.Application.Common.Models;
+using CGMS.Application.Features.Grievances;
+using CGMS.Domain.Entities;
+using Microsoft.EntityFrameworkCore;
+
+namespace CGMS.Infrastructure.Persistence.Repositories;
+
+internal sealed class GrievanceIntakeRepository(IWorkflowStore database) : IGrievanceIntakeRepository
+{
+    public async Task<GrievanceIntakeQueue> GetQueueAsync(RoleScope scope, CancellationToken cancellationToken)
+    {
+        var cases = await Pending(InScope(scope)).AsNoTracking()
+            .OrderBy(item => item.SubmittedAt).ThenBy(item => item.Reference)
+            .Select(item => new IntakeSummary(item.Reference, item.Subject, item.Category, item.DepartmentId,
+                item.Status, item.SubmittedAt)).ToArrayAsync(cancellationToken);
+        var departments = await database.Query<Department>().AsNoTracking()
+            .Where(department => scope.OrganizationWide || scope.DepartmentIds.Contains(department.Id))
+            .OrderBy(department => department.Name).Select(department => new IntakeDepartment(department.Id, department.Name))
+            .ToArrayAsync(cancellationToken);
+        return new(cases, departments, scope.OrganizationWide);
+    }
+
+    public async Task<GrievanceIntakeDetail?> GetCaseAsync(RoleScope scope, string reference,
+        CancellationToken cancellationToken)
+    {
+        var item = await Pending(FindCase(scope, reference)).AsNoTracking()
+            .Select(grievance => new
+            {
+                Summary = new IntakeSummary(grievance.Reference, grievance.Subject, grievance.Category, grievance.DepartmentId,
+                    grievance.Status, grievance.SubmittedAt),
+                grievance.Description
+            }).SingleOrDefaultAsync(cancellationToken);
+        if (item is null) return null;
+
+        var officers = await EligibleOfficers(item.Summary.DepartmentId).AsNoTracking()
+            .OrderBy(user => user.DisplayName).ThenBy(user => user.Email)
+            .Select(user => new IntakeOfficer(user.Id, user.DisplayName, user.Email)).ToArrayAsync(cancellationToken);
+        return new(item.Summary, item.Description, officers);
+    }
+
+    public Task<int> AcknowledgeSubmittedAsync(RoleScope scope, string reference, CancellationToken cancellationToken) =>
+        database.SetGrievanceStatusAsync(FindCase(scope, reference).Where(item => item.Status == GrievanceStatus.Submitted),
+            GrievanceStatus.Acknowledged, cancellationToken);
+
+    public Task<GrievanceStatus?> GetStatusAsync(RoleScope scope, string reference, CancellationToken cancellationToken) =>
+        FindCase(scope, reference).Select(item => (GrievanceStatus?)item.Status).SingleOrDefaultAsync(cancellationToken);
+
+    public Task<bool> CaseExistsAsync(RoleScope scope, string reference, CancellationToken cancellationToken) =>
+        FindCase(scope, reference).AnyAsync(cancellationToken);
+
+    public Task<bool> DepartmentExistsAsync(Guid departmentId, CancellationToken cancellationToken) =>
+        database.Query<Department>().AnyAsync(item => item.Id == departmentId, cancellationToken);
+
+    public Task<int> UpdatePendingCategoryAsync(RoleScope scope, string reference, string category, Guid? departmentId,
+        string? previousCategory, Guid? previousDepartmentId, CancellationToken cancellationToken) =>
+        database.CategorizeGrievancesAsync(Pending(FindCase(scope, reference)).Where(item =>
+            item.DepartmentId == previousDepartmentId && item.Category == previousCategory), category, departmentId, cancellationToken);
+
+    public Task<IntakeAssignmentCase?> FindCaseForAssignmentAsync(RoleScope scope, string reference,
+        CancellationToken cancellationToken) => FindCase(scope, reference)
+        .Select(item => new IntakeAssignmentCase(item.Id, item.Status, item.DepartmentId)).SingleOrDefaultAsync(cancellationToken);
+
+    public Task<IntakeAssignee?> FindEligibleAssigneeAsync(Guid officerId, Guid? departmentId,
+        CancellationToken cancellationToken) => EligibleOfficers(departmentId).Where(user => user.Id == officerId)
+        .Select(user => new IntakeAssignee(user.Id, user.DisplayName)).SingleOrDefaultAsync(cancellationToken);
+
+    public Task<int> MarkAcknowledgedCaseAssignedAsync(RoleScope scope, string reference, Guid officerId, Guid? departmentId,
+        CancellationToken cancellationToken)
+    {
+        var eligible = EligibleOfficers(departmentId).Where(user => user.Id == officerId);
+        return database.SetGrievanceStatusAsync(FindCase(scope, reference).Where(item =>
+                item.Status == GrievanceStatus.Acknowledged && item.DepartmentId == departmentId && eligible.Any()),
+            GrievanceStatus.Assigned, cancellationToken);
+    }
+
+    public void AddAssignment(GrievanceAssignment assignment) => database.Add(assignment);
+
+    private IQueryable<Grievance> InScope(RoleScope scope) =>
+        database.Query<Grievance>().Where(item => scope.OrganizationWide ||
+            (item.DepartmentId.HasValue && scope.DepartmentIds.Contains(item.DepartmentId.Value)));
+
+    private static IQueryable<Grievance> Pending(IQueryable<Grievance> cases) =>
+        cases.Where(item => item.Status == GrievanceStatus.Submitted || item.Status == GrievanceStatus.Acknowledged);
+
+    private IQueryable<Grievance> FindCase(RoleScope scope, string reference)
+    {
+        var normalizedReference = reference.Trim().ToUpperInvariant();
+        return InScope(scope).Where(item => item.Reference == normalizedReference);
+    }
+
+    private IQueryable<User> EligibleOfficers(Guid? departmentId) =>
+        database.Query<User>().Where(user => user.IsActive && user.PasswordHash != null &&
+            (from grant in database.Query<UserRole>()
+             join role in database.Query<Role>() on grant.RoleId equals role.Id
+             where grant.UserId == user.Id && role.Name == RoleNames.CaseOfficer &&
+                 (grant.DepartmentId == null || grant.DepartmentId == departmentId)
+             select grant.Id).Any());
+}

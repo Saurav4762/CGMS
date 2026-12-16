@@ -5,7 +5,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace CGMS.Application.Features.Compliance;
 
-internal sealed record EvidenceInfo(Guid Id, string FileName, string? Note, DateTimeOffset SubmittedAt);
+public sealed record EvidenceInfo(Guid Id, string FileName, string? Note, DateTimeOffset SubmittedAt);
 public sealed record EvidenceUpload(string FileName, long Length, Func<Stream> OpenReadStream);
 public sealed record EvidenceDownload(string FileName, byte[] Content);
 

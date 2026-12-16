@@ -33,9 +33,8 @@ public sealed class ComplianceObligationService(IWorkflowStore database, Workflo
         return obligation is null ? Missing() : Success(obligation);
     }
 
-    internal static IQueryable<ComplianceObligation> InScopeObligations(IWorkflowStore database, RoleScope scope) =>
-        database.Query<ComplianceObligation>().AsNoTracking()
-            .Where(obligation => scope.OrganizationWide || scope.DepartmentIds.Contains(obligation.DepartmentId));
+    private static IQueryable<ComplianceObligation> InScopeObligations(IWorkflowStore database, RoleScope scope) =>
+        database.Query<ComplianceObligation>().AsNoTracking().InScope(scope);
 
     private static IQueryable<ObligationDetails> ReadObligations(IWorkflowStore database,
         IQueryable<ComplianceObligation> records) =>

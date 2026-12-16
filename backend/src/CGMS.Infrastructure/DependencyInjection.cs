@@ -1,4 +1,6 @@
 using CGMS.Application.Common.Interfaces;
+using CGMS.Application.Features.Compliance;
+using CGMS.Application.Features.Grievances;
 using CGMS.Domain.Entities;
 using CGMS.Infrastructure.Identity;
 using CGMS.Infrastructure.Persistence;
@@ -15,6 +17,8 @@ public static class DependencyInjection
     {
         services.AddDbContext<CgmsDbContext>(options => options.UseNpgsql(connectionString));
         services.AddScoped<IWorkflowStore, EfWorkflowStore>();
+        services.AddScoped<IComplianceReviewRepository, ComplianceReviewRepository>();
+        services.AddScoped<IGrievanceIntakeRepository, GrievanceIntakeRepository>();
         services.Configure<PasswordHasherOptions>(options => options.IterationCount = 210_000);
         services.AddSingleton<IPasswordHasher<User>, PasswordHasher<User>>();
         services.AddSingleton<IPasswordHashService, PasswordHashService>();
