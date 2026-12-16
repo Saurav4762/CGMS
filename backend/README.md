@@ -210,3 +210,24 @@ at startup.
 ```powershell
 dotnet ef migrations add AddGrievanceOutcomeReviews --project src/CGMS.Infrastructure --startup-project src/CGMS.API --output-dir Persistence/Migrations -- --environment Development
 ```
+
+## Grievance closure
+
+Grievance Reviewers can share a filer-facing message for an approved outcome
+within their access scope. The message appears in My grievances. Once the
+message is shared, the reviewer can close the case. The filer can still read
+the shared message and see the closure date.
+
+| Request | Behavior |
+| --- | --- |
+| `GET /api/grievance-closures` | Lists resolved grievances with an approved outcome awaiting closure. |
+| `GET /api/grievance-closures/{reference}` | Returns the approved proposal and any message already shared. |
+| `POST /api/grievance-closures/{reference}/share` | Publishes the supplied `message` for the specified `reviewId`. |
+| `POST /api/grievance-closures/{reference}/close` | Closes a grievance after the outcome for the specified `reviewId` has been shared. |
+
+Send the authenticated CSRF token with writes. If the closure migration is
+missing, generate it from the existing review migration snapshot.
+
+```powershell
+dotnet ef migrations add AddGrievanceClosure --project src/CGMS.Infrastructure --startup-project src/CGMS.API --output-dir Persistence/Migrations -- --environment Development
+```

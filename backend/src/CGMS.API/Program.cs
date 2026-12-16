@@ -95,5 +95,6 @@ app.MapFilerGrievances();
 app.MapGrievanceIntake();
 app.MapCaseOfficerWorkspace();
 app.MapGrievanceReviews();
+app.MapGrievanceClosures();
 
 app.Run();

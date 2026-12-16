@@ -10,6 +10,7 @@ import { MyTasksPage } from '../pages/MyTasksPage'
 import { MyGrievancesPage } from '../pages/MyGrievancesPage'
 import { GrievanceIntakePage } from '../pages/GrievanceIntakePage'
 import { GrievanceReviewPage } from '../pages/GrievanceReviewPage'
+import { GrievanceClosurePage } from '../pages/GrievanceClosurePage'
 import { SignInPage } from '../pages/SignInPage'
 import { AccessLayout } from '../widgets/AccessLayout'
 import { WorkspaceNavigationContext } from '../widgets/WorkspaceNavigationContext'
@@ -20,7 +21,7 @@ type Session = { status: 'loading' | 'unavailable' | 'signed-out' }
 export function SessionRoutes() {
   const [session, setSession] = useState<Session>({ status: 'loading' })
   const [attempt, setAttempt] = useState(0)
-  const [workspace, setWorkspace] = useState<'admin' | 'compliance' | 'review' | 'tasks' | 'grievances' | 'intake' | 'cases' | 'grievance-review'>('admin')
+  const [workspace, setWorkspace] = useState<'admin' | 'compliance' | 'review' | 'tasks' | 'grievances' | 'intake' | 'cases' | 'grievance-review' | 'grievance-closure'>('admin')
 
   useEffect(() => {
     const controller = new AbortController()
@@ -71,12 +72,20 @@ export function SessionRoutes() {
       ? <button className="admin-nav-link" type="button" onClick={() => setWorkspace('cases')}>Assigned cases</button> : null
     const grievanceReviewLink = reviewsGrievances
       ? <button className="admin-nav-link" type="button" onClick={() => setWorkspace('grievance-review')}>Grievance review queue</button> : null
+    const grievanceClosureLink = reviewsGrievances
+      ? <button className="admin-nav-link" type="button" onClick={() => setWorkspace('grievance-closure')}>Grievance closure</button> : null
     const hasOtherWorkspace = isAdmin || managesCompliance || ownsTasks || canFile || canTriage
+    if (reviewsGrievances && workspace === 'grievance-closure') {
+      return <GrievanceClosurePage account={account} onSignedOut={onSignedOut}
+        navigation={<>{staffNavigation}{assignedCasesLink}{grievanceReviewLink}</>} />
+    }
     if (reviewsGrievances && (workspace === 'grievance-review' || (!hasOtherWorkspace && !investigatesCases))) {
-      return <GrievanceReviewPage account={account} onSignedOut={onSignedOut} navigation={<>{staffNavigation}{assignedCasesLink}</>} />
+      return <GrievanceReviewPage account={account} onSignedOut={onSignedOut}
+        navigation={<>{staffNavigation}{assignedCasesLink}{grievanceClosureLink}</>} />
     }
     if (investigatesCases && (workspace === 'cases' || !hasOtherWorkspace)) {
-      return <CaseOfficerPage account={account} onSignedOut={onSignedOut} navigation={<>{staffNavigation}{grievanceReviewLink}</>} />
+      return <CaseOfficerPage account={account} onSignedOut={onSignedOut}
+        navigation={<>{staffNavigation}{grievanceReviewLink}{grievanceClosureLink}</>} />
     }
 
     function renderWorkspace() {
@@ -112,7 +121,7 @@ export function SessionRoutes() {
       return <AccessLayout><AccountPage account={account} onSignedOut={onSignedOut} /></AccessLayout>
     }
 
-    return <WorkspaceNavigationContext.Provider value={<>{assignedCasesLink}{grievanceReviewLink}</>}>
+    return <WorkspaceNavigationContext.Provider value={<>{assignedCasesLink}{grievanceReviewLink}{grievanceClosureLink}</>}>
       {renderWorkspace()}
     </WorkspaceNavigationContext.Provider>
   }

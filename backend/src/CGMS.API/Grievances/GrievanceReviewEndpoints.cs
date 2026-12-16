@@ -20,7 +20,7 @@ internal static class GrievanceReviewEndpoints
             .WithMetadata(new RequestSizeLimitAttribute(32_768)).AddEndpointFilter<CsrfValidationFilter>();
     }
 
-    private static IQueryable<Grievance> InScope(CgmsDbContext database, RoleScope scope) =>
+    internal static IQueryable<Grievance> InScope(CgmsDbContext database, RoleScope scope) =>
         database.Grievances.Where(item => scope.OrganizationWide ||
             (item.DepartmentId.HasValue && scope.DepartmentIds.Contains(item.DepartmentId.Value)));
 

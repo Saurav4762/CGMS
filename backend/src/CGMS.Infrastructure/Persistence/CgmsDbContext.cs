@@ -18,6 +18,7 @@ public class CgmsDbContext(DbContextOptions<CgmsDbContext> options) : DbContext(
     public DbSet<GrievanceInvestigationNote> GrievanceInvestigationNotes => Set<GrievanceInvestigationNote>();
     public DbSet<GrievanceOutcomeProposal> GrievanceOutcomeProposals => Set<GrievanceOutcomeProposal>();
     public DbSet<GrievanceOutcomeReview> GrievanceOutcomeReviews => Set<GrievanceOutcomeReview>();
+    public DbSet<GrievanceOutcomePublication> GrievanceOutcomePublications => Set<GrievanceOutcomePublication>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -155,6 +156,20 @@ public class CgmsDbContext(DbContextOptions<CgmsDbContext> options) : DbContext(
             entity.HasOne<GrievanceOutcomeProposal>().WithMany().HasForeignKey(review => review.ProposalId)
                 .OnDelete(DeleteBehavior.Restrict);
             entity.HasOne<User>().WithMany().HasForeignKey(review => review.ReviewerId).OnDelete(DeleteBehavior.Restrict);
+        });
+
+        modelBuilder.Entity<GrievanceOutcomePublication>(entity =>
+        {
+            entity.HasKey(publication => publication.GrievanceId);
+            entity.Property(publication => publication.Message).HasMaxLength(4000);
+            entity.HasOne<Grievance>().WithMany().HasForeignKey(publication => publication.GrievanceId)
+                .OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne<GrievanceOutcomeReview>().WithMany().HasForeignKey(publication => publication.ReviewId)
+                .OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne<User>().WithMany().HasForeignKey(publication => publication.SharedById)
+                .OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne<User>().WithMany().HasForeignKey(publication => publication.ClosedById)
+                .OnDelete(DeleteBehavior.Restrict);
         });
 
         modelBuilder.Entity<GrievanceAssignment>(entity =>

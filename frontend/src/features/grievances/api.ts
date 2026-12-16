@@ -2,7 +2,13 @@ import { readJsonResponse, writeWithCsrf } from '../../shared/api'
 
 export type CaseStatus = 'Submitted' | 'Acknowledged' | 'Under review' | 'Resolved' | 'Closed'
 export type CaseSummary = { reference: string; subject: string; status: CaseStatus; submittedAt: string }
-export type CaseDetails = CaseSummary & { description: string; category: string | null; closedAt: string | null }
+export type SharedGrievanceOutcome = { message: string; sharedAt: string }
+export type CaseDetails = CaseSummary & {
+  description: string
+  category: string | null
+  closedAt: string | null
+  outcome: SharedGrievanceOutcome | null
+}
 export type FilerWorkspace = {
   cases: CaseSummary[]
   departments: { id: string; name: string }[]

@@ -43,7 +43,7 @@ internal static class FilerGrievanceEndpoints
     {
         var filerId = context.Features.Get<RoleScope>()!.UserId;
         var normalized = reference.Trim().ToUpperInvariant();
-        var item = await ReadDetailsAsync(OwnCases(database, filerId).Where(grievance => grievance.Reference == normalized),
+        var item = await ReadDetailsAsync(database, OwnCases(database, filerId).Where(grievance => grievance.Reference == normalized),
             cancellationToken);
         return item is null ? TypedResults.NotFound(new { Error = "Case reference not found." }) : Results.Ok(item);
     }
@@ -59,7 +59,7 @@ internal static class FilerGrievanceEndpoints
         var scope = context.Features.Get<RoleScope>()!;
         var caseId = SubmissionCaseId(scope.UserId, request.SubmissionId);
         var priorSubmission = OwnCases(database, scope.UserId).Where(item => item.Id == caseId);
-        var existing = await ReadDetailsAsync(priorSubmission, cancellationToken);
+        var existing = await ReadDetailsAsync(database, priorSubmission, cancellationToken);
         if (existing is not null)
         {
             return TypedResults.Ok(existing);
@@ -117,7 +117,7 @@ internal static class FilerGrievanceEndpoints
             {
                 await database.SaveChangesAsync(cancellationToken);
                 var receipt = new CaseDetails(grievance.Reference, grievance.Subject, grievance.Description,
-                    grievance.Category, PublicStatus(grievance.Status), grievance.SubmittedAt, grievance.ClosedAt);
+                    grievance.Category, PublicStatus(grievance.Status), grievance.SubmittedAt, grievance.ClosedAt, null);
                 return TypedResults.Created($"/api/grievances/{grievance.Reference}", receipt);
             }
             catch (DbUpdateException exception) when (exception.InnerException is PostgresException
@@ -128,7 +128,7 @@ internal static class FilerGrievanceEndpoints
             catch (DbUpdateException exception) when (exception.InnerException is PostgresException
                 { SqlState: PostgresErrorCodes.UniqueViolation, ConstraintName: "PK_Grievances" })
             {
-                existing = await ReadDetailsAsync(priorSubmission, cancellationToken);
+                existing = await ReadDetailsAsync(database, priorSubmission, cancellationToken);
                 return existing is null
                     ? TypedResults.Conflict(new { Error = "Couldn’t save this grievance. Start a new submission and try again." })
                     : Results.Ok(existing);
@@ -145,9 +145,13 @@ internal static class FilerGrievanceEndpoints
             statusCode: StatusCodes.Status503ServiceUnavailable);
     }
 
-    private static Task<CaseDetails?> ReadDetailsAsync(IQueryable<Grievance> query, CancellationToken cancellationToken) =>
+    private static Task<CaseDetails?> ReadDetailsAsync(CgmsDbContext database, IQueryable<Grievance> query,
+        CancellationToken cancellationToken) =>
         query.Select(item => new CaseDetails(item.Reference, item.Subject, item.Description,
-            item.Category, PublicStatus(item.Status), item.SubmittedAt, item.ClosedAt)).SingleOrDefaultAsync(cancellationToken);
+            item.Category, PublicStatus(item.Status), item.SubmittedAt, item.ClosedAt,
+            database.GrievanceOutcomePublications.Where(publication => publication.GrievanceId == item.Id)
+                .Select(publication => new SharedOutcome(publication.Message, publication.SharedAt)).FirstOrDefault()))
+            .SingleOrDefaultAsync(cancellationToken);
 
     private static string NewReference()
     {
@@ -178,5 +182,5 @@ internal static class FilerGrievanceEndpoints
         Guid? DepartmentId);
     private sealed record CaseSummary(string Reference, string Subject, string Status, DateTimeOffset SubmittedAt);
     private sealed record CaseDetails(string Reference, string Subject, string Description, string? Category, string Status,
-        DateTimeOffset SubmittedAt, DateTimeOffset? ClosedAt);
+        DateTimeOffset SubmittedAt, DateTimeOffset? ClosedAt, SharedOutcome? Outcome);
 }

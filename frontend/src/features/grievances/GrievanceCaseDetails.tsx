@@ -63,6 +63,11 @@ export function GrievanceCaseDetails({ reference }: { reference: string }) {
             <h3>Description</h3>
             <p className="case-description">{details.description}</p>
           </div>
+          {details.outcome && <div className="grievance-detail-section">
+            <h3>Outcome</h3>
+            <p className="case-description">{details.outcome.message}</p>
+            <p className="field-hint">Shared <time dateTime={details.outcome.sharedAt}>{timeFormat.format(new Date(details.outcome.sharedAt))}</time></p>
+          </div>}
         </>
       )}
     </section>
