@@ -19,14 +19,14 @@ function localDate() {
   return [today.getFullYear(), String(today.getMonth() + 1).padStart(2, '0'), String(today.getDate()).padStart(2, '0')].join('-')
 }
 
-function StatusBreakdown({ id, title, rows, labels }: {
-  id: string; title: string; rows: StatusCount[]; labels: Record<string, string>
+function StatusBreakdown({ title, rows, labels }: {
+  title: string; rows: StatusCount[]; labels: Record<string, string>
 }) {
   const total = rows.reduce((sum, row) => sum + row.count, 0)
   return (
-    <section className="directory-card report-breakdown" aria-labelledby={id}>
-      <header><h2 id={id}>{title}</h2><span>{total} total</span></header>
-      <ul className="report-status-list">
+    <details className="report-breakdown">
+      <summary>{title}</summary>
+      <ul className="report-status-list" role="list">
         {rows.map(({ status, count }) => (
           <li key={status}>
             <span>{labels[status] ?? status}</span>
@@ -37,7 +37,68 @@ function StatusBreakdown({ id, title, rows, labels }: {
           </li>
         ))}
       </ul>
-    </section>
+    </details>
+  )
+}
+
+function ReportOverview({ report }: { report: AdminReport }) {
+  const taskCount = (status: string) => report.taskStatuses.find((row) => row.status === status)?.count ?? 0
+  const totalTasks = report.taskStatuses.reduce((sum, row) => sum + row.count, 0)
+  const grievanceCount = (status: string) => report.grievanceStatuses.find((row) => row.status === status)?.count ?? 0
+  const resolved = grievanceCount('Resolved')
+  const closed = grievanceCount('Closed')
+  const open = report.grievanceStatuses.reduce((sum, row) => sum + row.count, 0) - resolved - closed
+
+  return (
+    <div className="report-overview">
+      <section className="directory-card report-summary-card" aria-labelledby="report-deadline-summary">
+        <h2 id="report-deadline-summary">Compliance deadlines</h2>
+        <dl className="report-metrics">
+          <div className={report.deadlineSummary.overdue ? 'report-metric-alert' : undefined}>
+            <dt>Overdue</dt><dd>{report.deadlineSummary.overdue}</dd>
+          </div>
+          <div><dt>Due within 7 days</dt><dd>{report.deadlineSummary.dueNext7}</dd></div>
+        </dl>
+        <a className="report-deadline-link" href="#report-deadlines-heading">View deadline list</a>
+      </section>
+      <section className="directory-card report-summary-card" aria-labelledby="report-tasks-heading">
+        <h2 id="report-tasks-heading">Task progress</h2>
+        <dl className="report-metrics">
+          <div><dt>Completed</dt><dd>{taskCount('Completed')} <small>of {totalTasks}</small></dd></div>
+          <div><dt>Awaiting review</dt><dd>{taskCount('AwaitingReview')}</dd></div>
+        </dl>
+        <StatusBreakdown title="All task statuses" rows={report.taskStatuses} labels={taskStatusLabels} />
+      </section>
+      <section className="directory-card report-summary-card" aria-labelledby="report-grievances-heading">
+        <h2 id="report-grievances-heading">Grievance resolution</h2>
+        <dl className="report-metrics">
+          <div><dt>Open</dt><dd>{open}</dd></div>
+          <div><dt>Resolved</dt><dd>{resolved}</dd></div>
+          <div><dt>Closed</dt><dd>{closed}</dd></div>
+        </dl>
+        <StatusBreakdown title="All grievance statuses" rows={report.grievanceStatuses} labels={grievanceLabels} />
+      </section>
+    </div>
+  )
+}
+
+function DeadlineList({ report }: { report: AdminReport }) {
+  return (
+    <ul className="report-deadline-list" role="list">
+      {report.deadlines.rows.map((row) => (
+        <li className="report-deadline" key={row.id}>
+          <div className="report-deadline-title">
+            <h3>{row.title}</h3>
+            <p>{row.department}</p>
+          </div>
+          <div className="report-deadline-due">
+            <span>Due <time dateTime={row.dueDate}>{formatDueDate(row.dueDate)}</time></span>
+            {row.dueDate < report.asOf && <span className="report-overdue">Overdue</span>}
+          </div>
+          <div><span className="sr-only">Task status: </span><span className="user-status">{taskStatusLabels[row.status] ?? row.status}</span></div>
+        </li>
+      ))}
+    </ul>
   )
 }
 
@@ -73,18 +134,10 @@ export function ReportingDashboard() {
     return () => controller.abort()
   }, [asOf, department, filter, page, key])
 
-  const finalized = report?.grievanceStatuses.filter((item) => item.status === 'Resolved' || item.status === 'Closed')
-    .reduce((sum, item) => sum + item.count, 0) ?? 0
-  const openGrievances = (report?.grievanceStatuses.reduce((sum, item) => sum + item.count, 0) ?? 0) - finalized
-  const awaitingReview = report?.taskStatuses.find((item) => item.status === 'AwaitingReview')?.count ?? 0
-
   return (
     <div className="reporting-dashboard">
       <header className="directory-heading">
-        <div>
-          <h1 ref={heading} tabIndex={-1}>Reporting dashboard</h1>
-          <p>Compliance deadlines, task progress, and grievance resolution.</p>
-        </div>
+        <h1 ref={heading} tabIndex={-1}>Reporting dashboard</h1>
         <div className="report-controls">
           <div className="report-field">
             <label htmlFor="report-department">Department</label>
@@ -101,68 +154,38 @@ export function ReportingDashboard() {
         </div>
       </header>
       {error ? <p className="notice" role="alert">{error}</p> : !report ? <p className="directory-state" role="status">Loading report…</p> : (
-        <>
-          <dl className="report-metrics" aria-label="Reporting summary">
-            <div className={report.deadlineSummary.overdue ? 'report-metric report-metric-alert' : 'report-metric'}>
-              <dt>Overdue tasks</dt><dd>{report.deadlineSummary.overdue}</dd>
-            </div>
-            <div className="report-metric"><dt>Due within 7 days</dt><dd>{report.deadlineSummary.dueNext7}</dd></div>
-            <div className="report-metric"><dt>Tasks awaiting review</dt><dd>{awaitingReview}</dd></div>
-            <div className="report-metric"><dt>Open grievances</dt><dd>{openGrievances}</dd></div>
-          </dl>
-          <div className="report-breakdowns">
-            <StatusBreakdown id="report-tasks-heading" title="Compliance task status" rows={report.taskStatuses} labels={taskStatusLabels} />
-            <StatusBreakdown id="report-grievances-heading" title="Grievance resolution" rows={report.grievanceStatuses} labels={grievanceLabels} />
-          </div>
-          <section className="directory-card report-deadlines" aria-labelledby="report-deadlines-heading">
-            <div className="directory-tools">
-              <div>
-                <h2 id="report-deadlines-heading">Compliance deadlines</h2>
-                <p>Based on <time dateTime={report.asOf}>{formatDueDate(report.asOf)}</time>. Shows tasks awaiting owner action.</p>
-              </div>
-              <div className="report-field">
-                <label htmlFor="report-deadline-filter">Deadline filter</label>
-                <select id="report-deadline-filter" value={filter} onChange={(event) => { setFilter(event.target.value as DeadlineFilter); setPage(1) }}>
-                  <option value="all">All deadlines</option>
-                  <option value="overdue">Overdue</option>
-                  <option value="next7">Due within 7 days</option>
-                </select>
-              </div>
-            </div>
-            {report.deadlines.rows.length === 0 ? <p className="directory-state">No deadlines match this selection.</p> : (
-              <>
-                <div className="directory-table-wrap" role="region" aria-label="Deadline table" tabIndex={0}>
-                  <table className="directory-table report-deadline-table">
-                    <thead><tr><th scope="col">Obligation</th><th scope="col">Department</th><th scope="col">Due date</th><th scope="col">Task status</th></tr></thead>
-                    <tbody>
-                      {report.deadlines.rows.map((row) => (
-                        <tr key={row.id}>
-                          <th scope="row">{row.title}</th>
-                          <td>{row.department}</td>
-                          <td>
-                            <time dateTime={row.dueDate}>{formatDueDate(row.dueDate)}</time>
-                            {row.dueDate < report.asOf && <span className="report-overdue">Overdue</span>}
-                          </td>
-                          <td>{taskStatusLabels[row.status] ?? row.status}</td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-                <div className="report-pagination">
-                  <span>{(report.deadlines.page - 1) * report.deadlines.pageSize + 1}–{(report.deadlines.page - 1) * report.deadlines.pageSize + report.deadlines.rows.length} of {report.deadlines.total} deadlines</span>
-                  {report.deadlines.lastPage > 1 && <div className="directory-actions">
-                    <button className="secondary-button" type="button" disabled={report.deadlines.page === 1}
-                      onClick={() => setPage(report.deadlines.page - 1)}>Previous</button>
-                    <button className="secondary-button" type="button" disabled={report.deadlines.page === report.deadlines.lastPage}
-                      onClick={() => setPage(report.deadlines.page + 1)}>Next</button>
-                  </div>}
-                </div>
-              </>
-            )}
-          </section>
-        </>
+        <ReportOverview report={report} />
       )}
+      <section className="directory-card report-deadlines" aria-labelledby="report-deadlines-heading" aria-busy={!report && !error}>
+        <div className="directory-tools">
+          <div>
+            <h2 id="report-deadlines-heading" tabIndex={-1}>Deadline list</h2>
+            {report && <p>Tasks awaiting owner action as of <time dateTime={report.asOf}>{formatDueDate(report.asOf)}</time>.</p>}
+          </div>
+          <div className="report-field">
+            <label htmlFor="report-deadline-filter">Deadline filter</label>
+            <select id="report-deadline-filter" value={filter} onChange={(event) => { setFilter(event.target.value as DeadlineFilter); setPage(1) }}>
+              <option value="all">All deadlines</option>
+              <option value="overdue">Overdue</option>
+              <option value="next7">Due within 7 days</option>
+            </select>
+          </div>
+        </div>
+        {report && (report.deadlines.rows.length === 0 ? <p className="directory-state">No deadlines match this selection.</p> : (
+          <>
+            <DeadlineList report={report} />
+            <div className="report-pagination">
+              <span>{(report.deadlines.page - 1) * report.deadlines.pageSize + 1}–{(report.deadlines.page - 1) * report.deadlines.pageSize + report.deadlines.rows.length} of {report.deadlines.total} deadlines</span>
+              {report.deadlines.lastPage > 1 && <div className="directory-actions">
+                <button className="secondary-button" type="button" disabled={report.deadlines.page === 1}
+                  onClick={() => setPage(report.deadlines.page - 1)}>Previous</button>
+                <button className="secondary-button" type="button" disabled={report.deadlines.page === report.deadlines.lastPage}
+                  onClick={() => setPage(report.deadlines.page + 1)}>Next</button>
+              </div>}
+            </div>
+          </>
+        ))}
+      </section>
     </div>
   )
 }
