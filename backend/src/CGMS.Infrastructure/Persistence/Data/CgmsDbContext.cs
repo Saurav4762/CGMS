@@ -21,6 +21,8 @@ public class CgmsDbContext(DbContextOptions<CgmsDbContext> options) : DbContext(
     public DbSet<GrievanceOutcomeReview> GrievanceOutcomeReviews => Set<GrievanceOutcomeReview>();
     public DbSet<GrievanceOutcomePublication> GrievanceOutcomePublications => Set<GrievanceOutcomePublication>();
     public DbSet<WorkflowAuditEvent> WorkflowAuditEvents => Set<WorkflowAuditEvent>();
+    public DbSet<WorkflowDeadlinePolicy> WorkflowDeadlinePolicies => Set<WorkflowDeadlinePolicy>();
+    public DbSet<DeadlineDelivery> DeadlineDeliveries => Set<DeadlineDelivery>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder) =>
         modelBuilder.ApplyConfigurationsFromAssembly(typeof(CgmsDbContext).Assembly);

@@ -18,5 +18,5 @@ public interface IGrievanceReviewRepository
 public sealed record GrievanceReviewItem(string Reference, string Subject, string? Category, string? Department,
     Guid ProposalId, string Officer, DateTimeOffset SubmittedAt);
 public sealed record GrievanceReviewDetail(GrievanceReviewItem Case, string Description, string Proposal,
-    GrievanceReviewNote[] Notes);
+    GrievanceReviewNote[] Notes, DateTimeOffset CaseSubmittedAt);
 public sealed record GrievanceReviewNote(Guid Id, string Text, DateTimeOffset CreatedAt, string Author);

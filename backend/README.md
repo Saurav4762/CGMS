@@ -267,6 +267,43 @@ missing, generate it from the existing review migration snapshot.
 dotnet ef migrations add AddGrievanceClosure --project src/CGMS.Infrastructure --startup-project src/CGMS.API --output-dir Persistence/Migrations -- --environment Development
 ```
 
+## Workflow deadlines and email delivery
+
+Open **Administration → Workflow deadlines** to set the compliance reminder
+window, calendar time zone, and grievance acknowledgment and resolution targets.
+The initial settings are 7 calendar days, UTC, 24 elapsed hours, and 168 elapsed
+hours. The current grievance settings are measured from submission. Acknowledging
+stops the acknowledgment alert, and approving an outcome resolves the grievance.
+
+Task owners receive an upcoming reminder for open tasks. Once the due date
+passes in the configured time zone, the obligation department's escalation
+contact receives the overdue notice. Grievances that still miss an acknowledgment
+or resolution target go to the case department's contact. Assign a department
+with a contact to route its alerts. Email includes a task ID and due date or a
+case reference, with the case content kept in CGMS.
+
+Email is opt-in. Set `DeadlineEmail:Enabled`, `DeadlineEmail:Host`,
+`DeadlineEmail:Port`, and `DeadlineEmail:Sender` using deployment configuration
+or Development user secrets. Set `DeadlineEmail:Username` and
+`DeadlineEmail:Password` together if the relay requires credentials. The worker
+checks every 60 seconds by default. `DeadlineEmail:PollSeconds` changes the
+interval. STARTTLS defaults on. `DeadlineEmail:StartTls=false` is available
+for a loopback mail receiver during testing.
+
+The admin page shows recent attempts and when the relay accepted a message.
+Repeated checks skip successful deliveries for the same task due date or
+grievance target. A failed attempt is eligible for retry after 15 minutes if
+the item is still due. A process interruption after relay acceptance and before
+the delivery record is updated can result in a repeated email with the same
+message ID.
+
+Generate the settings and delivery migration from the existing local intake
+settings migration snapshot. The Development API applies it at startup.
+
+```powershell
+dotnet ef migrations add AddWorkflowDeadlineNotifications --project src/CGMS.Infrastructure --startup-project src/CGMS.API --output-dir Persistence/Migrations -- --environment Development
+```
+
 ## Admin reporting
 
 System Administrators can open Reporting from the admin sidebar. The dashboard

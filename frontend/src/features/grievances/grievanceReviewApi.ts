@@ -1,4 +1,5 @@
 import { readJsonResponse, writeWithCsrf } from '../../shared/api'
+import type { GrievanceTargets } from './GrievanceTargetDate'
 
 export type GrievanceReviewItem = {
   reference: string
@@ -15,6 +16,7 @@ export type GrievanceReviewDetails = {
   description: string
   proposal: string
   notes: { id: string; text: string; author: string; createdAt: string }[]
+  targets: GrievanceTargets
 }
 
 const root = '/api/grievance-reviews'

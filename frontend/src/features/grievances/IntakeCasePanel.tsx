@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { FormDialog } from '../../shared/FormDialog'
 import { acknowledgeCase, assignCase, categorizeCase, getIntakeCase } from './intakeApi'
 import type { IntakeDetails, IntakeQueue } from './intakeApi'
+import { GrievanceTargetDate } from './GrievanceTargetDate'
 
 type IntakeCasePanelProps = Pick<IntakeQueue, 'departments' | 'categories' | 'allowsUnassigned'> & {
   reference: string
@@ -64,6 +65,8 @@ export function IntakeCasePanel({ reference, departments, categories, allowsUnas
           <div><dt>Category</dt><dd>{item.category ?? 'Uncategorized'}</dd></div>
           <div><dt>Department</dt><dd>{department?.name ?? 'Unassigned'}</dd></div>
           <div><dt>Submitted</dt><dd><time dateTime={item.submittedAt}>{submittedDate.format(new Date(item.submittedAt))}</time></dd></div>
+          <GrievanceTargetDate label="Acknowledgment target" dueAt={details.targets.acknowledgmentDueAt} />
+          <GrievanceTargetDate label="Resolution target" dueAt={details.targets.resolutionDueAt} />
         </dl>
       </div>
       <div className="grievance-detail-section">
