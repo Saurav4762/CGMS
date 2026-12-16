@@ -5,6 +5,7 @@ import { getIntakeQueue } from '../features/grievances/intakeApi'
 import type { IntakeQueue, IntakeStatus } from '../features/grievances/intakeApi'
 import { WorkspaceLayout } from '../widgets/WorkspaceLayout'
 import './grievances.css'
+import { GrievanceCaseJump, GrievanceStatusBadge } from '../features/grievances/GrievanceCaseHeader'
 
 type IntakePageProps = {
   account: Account
@@ -73,7 +74,6 @@ export function GrievanceIntakePage({
       <header className="directory-heading">
         <div>
           <h1 ref={heading} tabIndex={-1}>Grievance intake queue</h1>
-          <p>Acknowledge new grievances, set a category, and assign cases to officers.</p>
         </div>
         <button className="secondary-button" type="button" onClick={() => refresh()} disabled={!queue && !loadError}>
           Refresh queue
@@ -107,6 +107,7 @@ export function GrievanceIntakePage({
                   </>
                 )}
               </div>
+              {selected && <GrievanceCaseJump />}
               {cases.length === 0 ? (
                 <p className="directory-state">{query || status ? 'No cases match your filters.' : 'No cases are waiting for intake.'}</p>
               ) : (
@@ -119,7 +120,7 @@ export function GrievanceIntakePage({
                         <span className="case-list-meta">{item.reference} · <time dateTime={item.submittedAt}>
                           {submittedDate.format(new Date(item.submittedAt))}
                         </time></span>
-                        <span className="user-status active">{item.status}</span>
+                        <GrievanceStatusBadge status={item.status} />
                         <span className="case-list-department">
                           {(item.departmentId && departmentNames.get(item.departmentId)) || 'Unassigned'}
                         </span>

@@ -6,6 +6,7 @@ import { getAssignedCases, investigationStatus } from '../features/grievances/ca
 import type { AssignedCase } from '../features/grievances/caseOfficerApi'
 import { WorkspaceLayout } from '../widgets/WorkspaceLayout'
 import './grievances.css'
+import { GrievanceCaseJump, GrievanceStatusBadge } from '../features/grievances/GrievanceCaseHeader'
 
 type CaseOfficerPageProps = { account: Account; onSignedOut: () => void; navigation: ReactNode }
 
@@ -67,6 +68,7 @@ export function CaseOfficerPage({ account, onSignedOut, navigation }: CaseOffice
                     onChange={(event) => setSearch(event.target.value)} />
                 </label>}
               </div>
+              {selected && <GrievanceCaseJump />}
               {shown.length === 0 ? <p className="directory-state">{query ? 'No cases match your search.' : 'You have no assigned cases.'}</p> : (
                 <ul className="case-list">
                   {shown.map((item) => <li key={item.reference}>
@@ -74,7 +76,7 @@ export function CaseOfficerPage({ account, onSignedOut, navigation }: CaseOffice
                       onClick={() => { setReference(item.reference); setNotice('') }}>
                       <span className="case-list-title">{item.subject}</span>
                       <span className="case-list-meta">{item.reference}</span>
-                      <span className="user-status active">{investigationStatus[item.status]}</span>
+                      <GrievanceStatusBadge status={investigationStatus[item.status]} />
                       <span className="case-list-department">{item.department ?? 'Unassigned'}</span>
                     </button>
                   </li>)}

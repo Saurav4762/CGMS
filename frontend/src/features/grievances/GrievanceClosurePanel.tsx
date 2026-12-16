@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { FormDialog } from '../../shared/FormDialog'
 import { closeGrievance, getClosureCase, shareOutcome } from './grievanceClosureApi'
 import type { ClosureDetails } from './grievanceClosureApi'
+import { GrievanceCaseHeader, GrievanceNextAction } from './GrievanceCaseHeader'
 
 const dateFormat = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' })
 
@@ -22,7 +23,7 @@ export function GrievanceClosurePanel({ reference, onSaved }: { reference: strin
   }, [reference])
 
   if (!item) {
-    return <section className="directory-card grievance-detail-section" aria-labelledby="closure-case-title">
+    return <section id="selected-grievance" tabIndex={-1} className="directory-card grievance-detail-section" aria-labelledby="closure-case-title">
       <h2 id="closure-case-title">Case details</h2>
       {error ? <p className="notice" role="alert">{error}</p> : <p role="status">Loading case details…</p>}
     </section>
@@ -30,10 +31,12 @@ export function GrievanceClosurePanel({ reference, onSaved }: { reference: strin
 
   const action = item.publication ? 'Close case' : 'Share outcome'
   return (
-    <section className="directory-card grievance-detail" aria-labelledby="closure-case-title">
+    <section id="selected-grievance" tabIndex={-1} className="directory-card grievance-detail" aria-labelledby="closure-case-title">
+      <GrievanceCaseHeader headingId="closure-case-title" subject={item.subject} reference={reference} status="Resolved" />
+      <GrievanceNextAction hint={item.publication ? 'The filer can see the outcome. Close the case to finish.' : 'Share the approved outcome with the filer.'}>
+        <button className="primary-button" type="button" onClick={() => setShowDialog(true)}>{action}</button>
+      </GrievanceNextAction>
       <div className="grievance-detail-section">
-        <div className="case-reference-line"><span className="case-reference">{reference}</span></div>
-        <h2 id="closure-case-title">{item.subject}</h2>
         <dl className="case-metadata">
           <div><dt>Department</dt><dd>{item.department ?? 'Unassigned'}</dd></div>
           <div><dt>Category</dt><dd>{item.category ?? 'Uncategorized'}</dd></div>
@@ -51,9 +54,6 @@ export function GrievanceClosurePanel({ reference, onSaved }: { reference: strin
           <p className="field-hint">Shared <time dateTime={item.publication.sharedAt}>{dateFormat.format(new Date(item.publication.sharedAt))}</time></p>
         </div>
       )}
-      <div className="grievance-detail-section directory-actions">
-        <button className="primary-button" type="button" onClick={() => setShowDialog(true)}>{action}</button>
-      </div>
       {showDialog && <FormDialog title={action} submitLabel={action} description={reference} onClose={() => setShowDialog(false)}
         onSubmit={async (fields) => {
           if (item.publication) {

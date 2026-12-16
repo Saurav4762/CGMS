@@ -6,6 +6,7 @@ import { getClosureQueue } from '../features/grievances/grievanceClosureApi'
 import type { ClosureItem } from '../features/grievances/grievanceClosureApi'
 import { WorkspaceLayout } from '../widgets/WorkspaceLayout'
 import './grievances.css'
+import { GrievanceCaseJump, GrievanceStatusBadge } from '../features/grievances/GrievanceCaseHeader'
 
 export function GrievanceClosurePage({ account, navigation, onSignedOut }: {
   account: Account; navigation: ReactNode; onSignedOut: () => void
@@ -57,6 +58,7 @@ export function GrievanceClosurePage({ account, navigation, onSignedOut }: {
                 <h2 id="grievance-closure-list-title">Resolved cases</h2>
                 <p>{queue.length} {queue.length === 1 ? 'case' : 'cases'}</p>
               </div></div>
+              {selected && <GrievanceCaseJump />}
               {queue.length === 0 ? <p className="directory-state">No grievances are waiting for closure.</p> : (
                 <ul className="case-list">
                   {queue.map((item) => <li key={item.reference}>
@@ -64,7 +66,7 @@ export function GrievanceClosurePage({ account, navigation, onSignedOut }: {
                       onClick={() => { setReference(item.reference); setNotice('') }}>
                       <span className="case-list-title">{item.subject}</span>
                       <span className="case-list-meta">{item.reference}</span>
-                      <span className="user-status active">{item.shared ? 'Shared' : 'Ready to share'}</span>
+                      <GrievanceStatusBadge status={item.shared ? 'Ready to close' : 'Ready to share'} />
                       <span className="case-list-department">{item.department ?? 'Unassigned'}</span>
                     </button>
                   </li>)}

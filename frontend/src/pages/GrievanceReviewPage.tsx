@@ -6,6 +6,7 @@ import { getGrievanceReviews } from '../features/grievances/grievanceReviewApi'
 import type { GrievanceReviewItem } from '../features/grievances/grievanceReviewApi'
 import { WorkspaceLayout } from '../widgets/WorkspaceLayout'
 import './grievances.css'
+import { GrievanceCaseJump } from '../features/grievances/GrievanceCaseHeader'
 
 export function GrievanceReviewPage({ account, navigation, onSignedOut }: {
   account: Account; navigation: ReactNode; onSignedOut: () => void
@@ -60,6 +61,7 @@ export function GrievanceReviewPage({ account, navigation, onSignedOut }: {
                   <p>{queue.length} {queue.length === 1 ? 'proposal' : 'proposals'}</p>
                 </div>
               </div>
+              {selected && <GrievanceCaseJump />}
               {queue.length === 0 ? <p className="directory-state">No grievance outcomes are waiting for review.</p> : (
                 <ul className="case-list">
                   {queue.map((item) => <li key={item.reference}>

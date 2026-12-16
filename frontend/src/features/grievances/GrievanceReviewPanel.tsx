@@ -3,6 +3,7 @@ import { FormDialog } from '../../shared/FormDialog'
 import { getGrievanceReview, reviewGrievance } from './grievanceReviewApi'
 import type { GrievanceReviewDetails } from './grievanceReviewApi'
 import { GrievanceTargetDate } from './GrievanceTargetDate'
+import { GrievanceCaseHeader, GrievanceNextAction } from './GrievanceCaseHeader'
 
 const dateFormat = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' })
 
@@ -24,7 +25,7 @@ export function GrievanceReviewPanel({ reference, onDecided }: { reference: stri
 
   if (!details) {
     return (
-      <section className="directory-card grievance-detail-section" aria-labelledby="review-case-heading">
+      <section id="selected-grievance" tabIndex={-1} className="directory-card grievance-detail-section" aria-labelledby="review-case-heading">
         <h2 id="review-case-heading">Case details</h2>
         {error ? <p className="notice" role="alert">{error}</p> : <p role="status">Loading proposal…</p>}
       </section>
@@ -35,10 +36,17 @@ export function GrievanceReviewPanel({ reference, onDecided }: { reference: stri
   const approving = decision === 'approve'
   const action = approving ? 'Approve outcome' : 'Request changes'
   return (
-    <section className="directory-card grievance-detail" aria-labelledby="review-case-heading">
+    <section id="selected-grievance" tabIndex={-1} className="directory-card grievance-detail" aria-labelledby="review-case-heading">
+      <GrievanceCaseHeader headingId="review-case-heading" subject={item.subject} reference={item.reference} status="Awaiting review" />
+      <GrievanceNextAction hint="Read the proposed outcome below, then approve it or request changes.">
+        <button className="secondary-button" type="button" onClick={() => setDecision('changes')}>Request changes</button>
+        <button className="primary-button" type="button" onClick={() => setDecision('approve')}>Approve outcome</button>
+      </GrievanceNextAction>
       <div className="grievance-detail-section">
-        <div className="case-reference-line"><span className="case-reference">{item.reference}</span></div>
-        <h2 id="review-case-heading">{item.subject}</h2>
+        <h3>Proposed outcome</h3>
+        <p className="case-description">{details.proposal}</p>
+      </div>
+      <div className="grievance-detail-section">
         <dl className="case-metadata">
           <div><dt>Department</dt><dd>{item.department ?? 'Unassigned'}</dd></div>
           <div><dt>Category</dt><dd>{item.category ?? 'Uncategorized'}</dd></div>
@@ -46,10 +54,6 @@ export function GrievanceReviewPanel({ reference, onDecided }: { reference: stri
           <div><dt>Proposal submitted</dt><dd><time dateTime={item.submittedAt}>{dateFormat.format(new Date(item.submittedAt))}</time></dd></div>
           <GrievanceTargetDate label="Resolution target" dueAt={details.targets.resolutionDueAt} />
         </dl>
-      </div>
-      <div className="grievance-detail-section">
-        <h3>Proposed outcome</h3>
-        <p className="case-description">{details.proposal}</p>
       </div>
       <div className="grievance-detail-section">
         <h3>Grievance description</h3>
@@ -66,10 +70,6 @@ export function GrievanceReviewPanel({ reference, onDecided }: { reference: stri
           </ul>
         </div>
       )}
-      <div className="grievance-detail-section directory-actions">
-        <button className="secondary-button" type="button" onClick={() => setDecision('changes')}>Request changes</button>
-        <button className="primary-button" type="button" onClick={() => setDecision('approve')}>Approve outcome</button>
-      </div>
       {decision && <FormDialog title={action} submitLabel={action} description={reference} onClose={() => setDecision(null)}
         onSubmit={async (fields) => {
           await reviewGrievance(item, approving, String(fields.get('feedback') ?? ''))

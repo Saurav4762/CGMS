@@ -6,6 +6,7 @@ import { GrievanceCaseDetails } from '../features/grievances/GrievanceCaseDetail
 import { WorkspaceLayout } from '../widgets/WorkspaceLayout'
 import { GrievanceSubmissionPage } from './GrievanceSubmissionPage'
 import './grievances.css'
+import { GrievanceCaseJump, GrievanceStatusBadge } from '../features/grievances/GrievanceCaseHeader'
 
 type MyGrievancesProps = {
   account: Account
@@ -90,7 +91,6 @@ export function MyGrievancesPage({
           <header className="directory-heading">
             <div>
               <h1 ref={heading} tabIndex={-1}>My grievances</h1>
-              <p>Find your cases by reference or subject and check their status.</p>
             </div>
             <div className="directory-actions">
               <button className="secondary-button" type="button" onClick={refresh} disabled={!workspace && !loadError}>Refresh status</button>
@@ -119,6 +119,7 @@ export function MyGrievancesPage({
                         </label>
                       )}
                     </div>
+                    {selected && <GrievanceCaseJump />}
                     {cases.length > 0 ? (
                       <ul className="case-list">
                         {cases.map((item) => (
@@ -129,7 +130,7 @@ export function MyGrievancesPage({
                               <span className="case-list-meta">{item.reference} · <time dateTime={item.submittedAt}>
                                 {submittedDate.format(new Date(item.submittedAt))}
                               </time></span>
-                              <span className="user-status active">{item.status}</span>
+                              <GrievanceStatusBadge status={item.status} />
                             </button>
                           </li>
                         ))}

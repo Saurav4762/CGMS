@@ -47,10 +47,9 @@ export function GrievanceSubmissionPage({ departments, allowsUnassigned, onSubmi
           <p>After you submit, use your case reference to track its status in My grievances.</p>
         </div>
       </header>
-      <section className="directory-card grievance-form-card" aria-labelledby="grievance-form-title">
-        <h2 id="grievance-form-title">Grievance details</h2>
+      <div className="directory-card grievance-form-card">
         {!canSubmit && <p className="notice" role="alert">Ask an administrator to assign a department to your Filer role.</p>}
-        <form onSubmit={handleSubmit}>
+        <form aria-label="Grievance details" onSubmit={handleSubmit}>
           <fieldset className="dialog-fields" disabled={saving || !canSubmit}>
             <div className="field">
               <label htmlFor="grievance-subject">Subject</label>
@@ -85,7 +84,7 @@ export function GrievanceSubmissionPage({ departments, allowsUnassigned, onSubmi
             </button>
           </div>
         </form>
-      </section>
+      </div>
     </>
   )
 }
