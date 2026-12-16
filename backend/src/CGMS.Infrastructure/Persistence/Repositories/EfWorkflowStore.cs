@@ -6,7 +6,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Storage;
 using Npgsql;
 
-namespace CGMS.Infrastructure.Persistence;
+namespace CGMS.Infrastructure.Persistence.Repositories;
 
 internal sealed class EfWorkflowStore(CgmsDbContext database) : IWorkflowStore
 {
