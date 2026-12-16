@@ -78,6 +78,7 @@ internal sealed class EfWorkflowStore(CgmsDbContext database) : IWorkflowStore
             "IX_Departments_Name" => PersistenceConstraint.DepartmentName,
             "FK_Users_Departments_DepartmentId" => PersistenceConstraint.UserDepartment,
             "IX_Users_Email" or "IX_Users_NormalizedEmail" => PersistenceConstraint.UserEmail,
+            "IX_Users_UniversityIssuer_UniversitySubject" => PersistenceConstraint.UniversityIdentity,
             "IX_UserRoles_UserId_RoleId" or "IX_UserRoles_UserId_RoleId_DepartmentId" => PersistenceConstraint.UserRole,
             "FK_ComplianceObligations_Departments_DepartmentId" => PersistenceConstraint.ObligationDepartment,
             "IX_ComplianceReviews_EvidenceId" => PersistenceConstraint.EvidenceReview,

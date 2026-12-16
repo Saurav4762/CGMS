@@ -41,6 +41,9 @@ builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationSc
         options.SlidingExpiration = false;
         options.EventsType = typeof(AccountSession);
     });
+if (universitySignIn.Enabled)
+    authentication.AddOpenIdConnect(UniversitySignIn.Scheme, universitySignIn.Configure);
+
 builder.Services.AddAuthorizationBuilder()
     .SetFallbackPolicy(new AuthorizationPolicyBuilder().RequireAuthenticatedUser().Build());
 builder.Services.AddAntiforgery(options =>

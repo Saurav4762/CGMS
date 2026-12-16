@@ -12,12 +12,15 @@ public sealed class AccountAuthenticationService(IWorkflowStore database, Accoun
         return user is null ? null : await GetCurrentAccountAsync(user.Id, user.DisplayName, user.Email, cancellationToken);
     }
 
-    public async Task<CurrentAccount?> GetActiveAccountAsync(Guid id, CancellationToken cancellationToken)
+    public async Task<CurrentAccount?> GetActiveAccountAsync(Guid id, string? universityIssuer, CancellationToken cancellationToken)
     {
         var user = await database.Query<User>().AsNoTracking()
-            .Where(account => account.Id == id && account.IsActive && account.PasswordHash != null)
+            .Where(account => account.Id == id && account.IsActive && (universityIssuer == null
+                ? account.PasswordHash != null : account.UniversityIssuer == universityIssuer && account.UniversitySubject != null))
             .Select(account => new { account.DisplayName, account.Email }).SingleOrDefaultAsync(cancellationToken);
-        return user is null ? null : await GetCurrentAccountAsync(id, user.DisplayName, user.Email, cancellationToken);
+        if (user is null) return null;
+        var account = await GetCurrentAccountAsync(id, user.DisplayName, user.Email, cancellationToken);
+        return universityIssuer is null || account.Roles.Any(grant => grant.Role == RoleNames.Filer) ? account : null;
     }
 
     public async Task<CurrentAccount> GetCurrentAccountAsync(Guid id, string displayName, string? email,

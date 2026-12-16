@@ -86,6 +86,46 @@ when a signed-in account lacks the required role. Department-scoped grants
 appear in the account response and never satisfy a global role check. The
 compliance register uses those grants to check access to individual obligations.
 
+## University single sign-on
+
+CGMS supports one trusted university OpenID Connect provider per deployment.
+Register a confidential web application with the university and allow the exact
+HTTPS redirect URI `https://<cgms-host>/api/auth/university/callback`. Route
+that path through the same frontend host and proxy as the other `/api` routes.
+Use the authorization code flow with PKCE. The identity provider must issue
+a stable `sub` and a student eligibility claim in the ID token. A new account
+also requires an `email` claim. When `email_verified` is present, it must be true.
+
+Set these configuration keys through the deployment environment and secret store.
+Leave `Enabled` unset to keep the university sign-in option hidden.
+
+| Environment variable | Value |
+| --- | --- |
+| `UniversitySso__Enabled` | `true` |
+| `UniversitySso__Authority` | The university provider's HTTPS discovery authority |
+| `UniversitySso__Issuer` | The exact `issuer` from the provider's discovery document |
+| `UniversitySso__ClientId` | The CGMS web application's client ID |
+| `UniversitySso__ClientSecret` | The CGMS web application's client secret, supplied by the secret store |
+| `UniversitySso__EligibilityClaim` | The ID-token claim controlled by the university, for example `roles` |
+| `UniversitySso__EligibilityValue` | The exact configured claim value for eligible students, for example `CGMS.Student` |
+
+On first sign-in, an eligible student receives a CGMS account and the existing
+organization-wide `Filer` role. CGMS links the account by issuer and subject.
+If the email is already in use, resolve the conflict through your account
+administration process. Removing all Filer grants or deactivating the CGMS
+account blocks university access. The eligibility claim is checked on every
+university sign-in. Local password sign-in stays available for existing staff.
+CGMS sign-out clears its own session cookie. The university session follows
+the provider's sign-out policy.
+
+Generate the migration from the existing local migration snapshot if missing.
+Development applies it at startup. Apply it as part of deployment in other
+environments.
+
+```powershell
+dotnet ef migrations add AddUniversitySignIn --project src/CGMS.Infrastructure --startup-project src/CGMS.API --output-dir Persistence/Migrations -- --environment Development
+```
+
 ## Compliance obligation register
 
 A global Compliance Manager can use the register across all departments.

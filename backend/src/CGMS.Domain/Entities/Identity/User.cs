@@ -8,5 +8,7 @@ public class User
     public string? NormalizedEmail { get; set; }
     public required string DisplayName { get; set; }
     public string? PasswordHash { get; set; }
+    public string? UniversityIssuer { get; set; }
+    public string? UniversitySubject { get; set; }
     public bool IsActive { get; set; } = true;
 }

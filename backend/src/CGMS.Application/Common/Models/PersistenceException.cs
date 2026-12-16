@@ -14,6 +14,7 @@ public enum PersistenceConstraint
     DepartmentName,
     UserDepartment,
     UserEmail,
+    UniversityIdentity,
     UserRole,
     ObligationDepartment,
     EvidenceReview,
