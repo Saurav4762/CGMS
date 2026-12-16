@@ -1,3 +1,4 @@
+import { WorkspaceNavButton } from '../widgets/WorkspaceNavButton'
 import { useEffect, useRef, useState } from 'react'
 import type { Account } from '../features/auth/api'
 import type { TaskStatus } from '../features/compliance/api'
@@ -69,11 +70,11 @@ export function MyTasksPage({
     <WorkspaceLayout name={account.displayName} role="Compliance Owner" onSignedOut={onSignedOut}
       navigation={(
         <>
-          {onOpenAdmin && <button className="admin-nav-link" type="button" onClick={onOpenAdmin}>Administration</button>}
-          {onOpenRegister && <button className="admin-nav-link" type="button" onClick={onOpenRegister}>Obligation register</button>}
-          <button className="admin-nav-link" type="button" aria-current="page" onClick={() => heading.current?.focus()}>My Tasks</button>
-          {onOpenGrievances && <button className="admin-nav-link" type="button" onClick={onOpenGrievances}>My grievances</button>}
-          {onOpenIntake && <button className="admin-nav-link" type="button" onClick={onOpenIntake}>Intake queue</button>}
+          {onOpenAdmin && <WorkspaceNavButton onClick={onOpenAdmin}>Administration</WorkspaceNavButton>}
+          {onOpenRegister && <WorkspaceNavButton onClick={onOpenRegister}>Obligation register</WorkspaceNavButton>}
+          <WorkspaceNavButton aria-current="page" onClick={() => heading.current?.focus()}>My Tasks</WorkspaceNavButton>
+          {onOpenGrievances && <WorkspaceNavButton onClick={onOpenGrievances}>My grievances</WorkspaceNavButton>}
+          {onOpenIntake && <WorkspaceNavButton onClick={onOpenIntake}>Intake queue</WorkspaceNavButton>}
         </>
       )}>
       <header className="directory-heading">

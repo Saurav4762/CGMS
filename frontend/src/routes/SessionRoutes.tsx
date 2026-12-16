@@ -1,3 +1,4 @@
+import { WorkspaceNavButton } from '../widgets/WorkspaceNavButton'
 import { useEffect, useState } from 'react'
 import { getAccount } from '../features/auth/api'
 import type { Account } from '../features/auth/api'
@@ -62,18 +63,18 @@ export function SessionRoutes() {
     const openGrievances = canFile ? () => setWorkspace('grievances') : undefined
     const openIntake = canTriage ? () => setWorkspace('intake') : undefined
     const staffNavigation = <>
-        {openAdmin && <button className="admin-nav-link" type="button" onClick={openAdmin}>Administration</button>}
-        {managesCompliance && <button className="admin-nav-link" type="button" onClick={openRegister}>Obligation register</button>}
-        {openTasks && <button className="admin-nav-link" type="button" onClick={openTasks}>My Tasks</button>}
-        {openGrievances && <button className="admin-nav-link" type="button" onClick={openGrievances}>My grievances</button>}
-        {openIntake && <button className="admin-nav-link" type="button" onClick={openIntake}>Intake queue</button>}
+        {openAdmin && <WorkspaceNavButton onClick={openAdmin}>Administration</WorkspaceNavButton>}
+        {managesCompliance && <WorkspaceNavButton onClick={openRegister}>Obligation register</WorkspaceNavButton>}
+        {openTasks && <WorkspaceNavButton onClick={openTasks}>My Tasks</WorkspaceNavButton>}
+        {openGrievances && <WorkspaceNavButton onClick={openGrievances}>My grievances</WorkspaceNavButton>}
+        {openIntake && <WorkspaceNavButton onClick={openIntake}>Intake queue</WorkspaceNavButton>}
     </>
     const assignedCasesLink = investigatesCases
-      ? <button className="admin-nav-link" type="button" onClick={() => setWorkspace('cases')}>Assigned cases</button> : null
+      ? <WorkspaceNavButton onClick={() => setWorkspace('cases')}>Assigned cases</WorkspaceNavButton> : null
     const grievanceReviewLink = reviewsGrievances
-      ? <button className="admin-nav-link" type="button" onClick={() => setWorkspace('grievance-review')}>Grievance review queue</button> : null
+      ? <WorkspaceNavButton onClick={() => setWorkspace('grievance-review')}>Grievance review queue</WorkspaceNavButton> : null
     const grievanceClosureLink = reviewsGrievances
-      ? <button className="admin-nav-link" type="button" onClick={() => setWorkspace('grievance-closure')}>Grievance closure</button> : null
+      ? <WorkspaceNavButton onClick={() => setWorkspace('grievance-closure')}>Grievance closure</WorkspaceNavButton> : null
     const hasOtherWorkspace = isAdmin || managesCompliance || ownsTasks || canFile || canTriage
     if (reviewsGrievances && workspace === 'grievance-closure') {
       return <GrievanceClosurePage account={account} onSignedOut={onSignedOut}

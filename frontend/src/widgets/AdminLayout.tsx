@@ -1,3 +1,4 @@
+import { WorkspaceNavButton } from './WorkspaceNavButton'
 import type { ReactNode } from 'react'
 import { WorkspaceLayout } from './WorkspaceLayout'
 
@@ -23,23 +24,23 @@ export function AdminLayout({
       navigation={(
         <>
           <div className="admin-priority-nav" role="group" aria-label="Users and departments">
-            <button className="admin-nav-link" type="button" aria-current={section === 'users' ? 'page' : undefined}
-              onClick={() => onSectionChange('users')}>User management</button>
-            <button className="admin-nav-link" type="button" aria-current={section === 'departments' ? 'page' : undefined}
-              onClick={() => onSectionChange('departments')}>Departments</button>
+            <WorkspaceNavButton aria-current={section === 'users' ? 'page' : undefined}
+              onClick={() => onSectionChange('users')}>User management</WorkspaceNavButton>
+            <WorkspaceNavButton aria-current={section === 'departments' ? 'page' : undefined}
+              onClick={() => onSectionChange('departments')}>Departments</WorkspaceNavButton>
           </div>
-          <button className="admin-nav-link" type="button" aria-current={section === 'grievance-categories' ? 'page' : undefined}
-            onClick={() => onSectionChange('grievance-categories')}>Grievance categories</button>
-          <button className="admin-nav-link" type="button" aria-current={section === 'workflow-deadlines' ? 'page' : undefined}
-            onClick={() => onSectionChange('workflow-deadlines')}>Workflow deadlines</button>
-          <button className="admin-nav-link" type="button" aria-current={section === 'reporting' ? 'page' : undefined}
-            onClick={() => onSectionChange('reporting')}>Reporting</button>
-          <button className="admin-nav-link" type="button" aria-current={section === 'audit' ? 'page' : undefined}
-            onClick={() => onSectionChange('audit')}>Audit log</button>
-          {onOpenCompliance && <button className="admin-nav-link" type="button" onClick={onOpenCompliance}>Obligation register</button>}
-          {onOpenTasks && <button className="admin-nav-link" type="button" onClick={onOpenTasks}>My Tasks</button>}
-          {onOpenGrievances && <button className="admin-nav-link" type="button" onClick={onOpenGrievances}>My grievances</button>}
-          {onOpenIntake && <button className="admin-nav-link" type="button" onClick={onOpenIntake}>Intake queue</button>}
+          <WorkspaceNavButton aria-current={section === 'grievance-categories' ? 'page' : undefined}
+            onClick={() => onSectionChange('grievance-categories')}>Grievance categories</WorkspaceNavButton>
+          <WorkspaceNavButton aria-current={section === 'workflow-deadlines' ? 'page' : undefined}
+            onClick={() => onSectionChange('workflow-deadlines')}>Workflow deadlines</WorkspaceNavButton>
+          <WorkspaceNavButton aria-current={section === 'reporting' ? 'page' : undefined}
+            onClick={() => onSectionChange('reporting')}>Reporting</WorkspaceNavButton>
+          <WorkspaceNavButton aria-current={section === 'audit' ? 'page' : undefined}
+            onClick={() => onSectionChange('audit')}>Audit log</WorkspaceNavButton>
+          {onOpenCompliance && <WorkspaceNavButton onClick={onOpenCompliance}>Obligation register</WorkspaceNavButton>}
+          {onOpenTasks && <WorkspaceNavButton onClick={onOpenTasks}>My Tasks</WorkspaceNavButton>}
+          {onOpenGrievances && <WorkspaceNavButton onClick={onOpenGrievances}>My grievances</WorkspaceNavButton>}
+          {onOpenIntake && <WorkspaceNavButton onClick={onOpenIntake}>Intake queue</WorkspaceNavButton>}
         </>
       )}>
       {children}

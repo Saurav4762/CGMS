@@ -1,3 +1,4 @@
+import { WorkspaceNavButton } from '../widgets/WorkspaceNavButton'
 import { useEffect, useRef, useState } from 'react'
 import type { Account } from '../features/auth/api'
 import { IntakeCasePanel } from '../features/grievances/IntakeCasePanel'
@@ -62,13 +63,13 @@ export function GrievanceIntakePage({
     <WorkspaceLayout name={account.displayName} role="Grievance Intake Officer" onSignedOut={onSignedOut}
       navigation={(
         <>
-          {onOpenAdmin && <button className="admin-nav-link" type="button" onClick={onOpenAdmin}>Administration</button>}
-          {onOpenRegister && <button className="admin-nav-link" type="button" onClick={onOpenRegister}>Obligation register</button>}
-          {onOpenTasks && <button className="admin-nav-link" type="button" onClick={onOpenTasks}>My Tasks</button>}
-          {onOpenGrievances && <button className="admin-nav-link" type="button" onClick={onOpenGrievances}>My grievances</button>}
-          <button className="admin-nav-link" type="button" aria-current="page" onClick={() => heading.current?.focus()}>
+          {onOpenAdmin && <WorkspaceNavButton onClick={onOpenAdmin}>Administration</WorkspaceNavButton>}
+          {onOpenRegister && <WorkspaceNavButton onClick={onOpenRegister}>Obligation register</WorkspaceNavButton>}
+          {onOpenTasks && <WorkspaceNavButton onClick={onOpenTasks}>My Tasks</WorkspaceNavButton>}
+          {onOpenGrievances && <WorkspaceNavButton onClick={onOpenGrievances}>My grievances</WorkspaceNavButton>}
+          <WorkspaceNavButton aria-current="page" onClick={() => heading.current?.focus()}>
             Intake queue
-          </button>
+          </WorkspaceNavButton>
         </>
       )}>
       <header className="directory-heading">
