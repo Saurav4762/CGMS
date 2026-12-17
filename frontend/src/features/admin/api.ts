@@ -46,10 +46,23 @@ export async function getDirectory(signal: AbortSignal): Promise<AdminDirectory>
   return { users, roles, departments }
 }
 
-export async function createUser(form: {
-  displayName: string; email: string; password: string; departmentId: string | null
-}) {
-  return readResponse<ManagedUser>(await writeWithCsrf(`${adminPath}/users`, form))
+export type StaffInvitation = {
+  id: string
+  email: string
+  expiresAt: string
+  status: 'Pending' | 'Accepted' | 'Expired' | 'Cancelled'
+}
+
+export function getStaffInvitations(signal: AbortSignal) {
+  return get<StaffInvitation[]>('staff-invitations', signal)
+}
+
+export async function inviteStaff(email: string) {
+  return readResponse<{ email: string }>(await writeWithCsrf(`${adminPath}/staff-invitations`, { email }))
+}
+
+export async function cancelStaffInvitation(id: string) {
+  return readResponse<{ id: string }>(await writeWithCsrf(`${adminPath}/staff-invitations/${id}/cancel`))
 }
 
 export async function createDepartment(name: string) {

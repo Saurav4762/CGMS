@@ -76,7 +76,10 @@ and API on the same origin or use a development reverse proxy.
 | `GET /api/admin/departments` | Lists the departments available as assignment scopes. |
 | `POST /api/admin/departments` | Creates a department from its `name`. Send the CSRF header. |
 | `GET /api/admin/users` | Lists users and their role grants. |
-| `POST /api/admin/users` | Creates an account from `displayName`, `email`, `password`, and an optional `departmentId`. Send the CSRF header. |
+| `GET /api/admin/staff-invitations` | Lists the staff invitations and their status. |
+| `POST /api/admin/staff-invitations` | Sends or replaces an email invitation using `email`. Send the CSRF header. |
+| `POST /api/admin/staff-invitations/{id}/cancel` | Cancels an unused invitation. Send the CSRF header. |
+| `POST /api/auth/staff-invitations/accept` | Accepts a one-time `token` with the recipient’s `displayName` and `password`. Send the CSRF header. |
 | `PUT /api/admin/users/{userId}/department` | Sets the user's department. Supply a `departmentId` or send `departmentId: null` to unassign the user. Send the CSRF header. |
 | `POST /api/admin/users/{userId}/roles` | Assigns the supplied `roleId`. Use a department ID to scope the grant or send `departmentId: null` for organization-wide access. Send the CSRF header with this request. |
 | `POST /api/auth/sign-out` | Fetch a new CSRF token while signed in and send it in the header. A successful response clears the session cookie and returns 204. |
@@ -379,3 +382,30 @@ chain. The Development API applies it on startup.
 ```powershell
 dotnet ef migrations add AddWorkflowAuditLog --project src/CGMS.Infrastructure --startup-project src/CGMS.API --output-dir Persistence/Migrations -- --environment Development
 ```
+
+## Staff invitations
+
+System Administrators create staff accounts through **User management → Invite staff**.
+The email link lets the recipient set their own name and password. The administrator
+can refresh the directory after acceptance, then set the department and grant roles.
+Resending replaces the old link. Links expire after 24 hours.
+
+Configure delivery with the following settings in environment configuration or local
+Development user secrets. Keep relay credentials out of source control.
+
+| Setting | Purpose |
+| --- | --- |
+| StaffInvitations:Enabled | Set to true to enable invitation delivery |
+| StaffInvitations:PublicOrigin | Frontend origin used in links, such as https://cgms.example.org or http://localhost:5174 for a local demo |
+| StaffInvitations:Host | SMTP relay hostname |
+| StaffInvitations:Port | SMTP port, defaults to 587 |
+| StaffInvitations:Sender | Address shown as the sender |
+| StaffInvitations:Username and StaffInvitations:Password | Optional relay credentials, configured together |
+| StaffInvitations:StartTls | Defaults to true. A local loopback SMTP catcher can use false |
+
+Invitation email has its own settings and does not enable the deadline reminder worker.
+
+If the invitation migration is missing from the ignored local migration chain, generate
+it from the latest local snapshot. The Development API applies it on startup.
+
+    dotnet ef migrations add AddStaffInvitations --project src/CGMS.Infrastructure --startup-project src/CGMS.API --output-dir Persistence/Migrations -- --environment Development

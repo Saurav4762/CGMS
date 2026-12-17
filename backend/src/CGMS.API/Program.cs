@@ -27,6 +27,7 @@ if (string.IsNullOrWhiteSpace(connectionString))
 builder.Services.AddApplication();
 builder.Services.AddInfrastructure(connectionString);
 builder.Services.AddDeadlineEmail(builder.Configuration.GetSection("DeadlineEmail"));
+builder.Services.AddStaffInvitationEmail(builder.Configuration.GetSection("StaffInvitations"));
 builder.Services.AddHostedService<DeadlineNotificationWorker>();
 var universitySignIn = UniversitySignIn.Read(builder.Configuration);
 builder.Services.AddSingleton(universitySignIn);
@@ -58,6 +59,12 @@ builder.Services.AddAntiforgery(options =>
 builder.Services.AddRateLimiter(options =>
 {
     options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+    options.AddPolicy(StaffInvitationsController.AcceptanceRateLimit, context => RateLimitPartition.GetFixedWindowLimiter(
+        context.Connection.RemoteIpAddress?.ToString() ?? "unknown", _ => new FixedWindowRateLimiterOptions
+        {
+            PermitLimit = 10,
+            Window = TimeSpan.FromMinutes(1)
+        }));
     options.AddPolicy(AuthController.SignInRateLimit, context => RateLimitPartition.GetFixedWindowLimiter(
         context.Connection.RemoteIpAddress?.ToString() ?? "unknown",
         _ => new FixedWindowRateLimiterOptions { PermitLimit = 10, Window = TimeSpan.FromMinutes(1) }));

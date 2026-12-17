@@ -94,13 +94,6 @@ public sealed class AdminController(AdministrationService service, GrievanceCate
         CancellationToken cancellationToken) =>
         Respond(await service.SetDepartmentAsync(userId, request, cancellationToken));
 
-    [HttpPost("users")]
-    [RequestSizeLimit(8_192)]
-    [ValidateCsrf]
-    public async Task<IActionResult> CreateUserAsync(CreateUserRequest request,
-        CancellationToken cancellationToken) =>
-        Respond(await service.CreateUserAsync(request, cancellationToken), "/api/admin/users");
-
     [HttpPost("users/{userId:guid}/roles")]
     [RequestSizeLimit(8_192)]
     [ValidateCsrf]

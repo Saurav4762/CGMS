@@ -9,7 +9,7 @@ using static CGMS.Application.Common.Models.WorkflowResult;
 
 namespace CGMS.Application.Features.Administration;
 
-public sealed class AdministrationService(IWorkflowStore database, IPasswordHashService passwords)
+public sealed class AdministrationService(IWorkflowStore database)
 {
     public async Task<WorkflowResult> GetRoles(CancellationToken cancellationToken) =>
         Success(await database.Query<Role>().AsNoTracking().OrderBy(role => role.Name)
@@ -113,57 +113,6 @@ public sealed class AdministrationService(IWorkflowStore database, IPasswordHash
         return Success(new { UserId = user.Id, user.DepartmentId });
     }
 
-    public async Task<WorkflowResult> CreateUserAsync(CreateUserRequest request,
-        CancellationToken cancellationToken)
-    {
-        var email = request.Email?.Trim();
-        var normalizedEmail = AccountLogin.NormalizeEmail(email);
-        var name = request.DisplayName?.Trim();
-        if (normalizedEmail is null || string.IsNullOrEmpty(name) || name.Length > 200)
-        {
-            return Invalid("Enter a valid email and a name of 1 to 200 characters.");
-        }
-
-        if (!AccountLogin.IsValidPassword(request.Password))
-        {
-            return Invalid(AccountLogin.PasswordLengthError);
-        }
-
-        if (!await IsValidDepartmentAsync(database, request.DepartmentId, cancellationToken))
-        {
-            return Invalid("Choose a valid department.");
-        }
-
-        if (await database.Query<User>().AnyAsync(user =>
-            user.NormalizedEmail == normalizedEmail || user.Email.ToUpper() == normalizedEmail, cancellationToken))
-        {
-            return Conflict("An account with that email already exists.");
-        }
-
-        var user = new User
-        {
-            Email = email!, NormalizedEmail = normalizedEmail, DisplayName = name, DepartmentId = request.DepartmentId
-        };
-        user.PasswordHash = passwords.Hash(user, request.Password);
-        database.Add(user);
-        try
-        {
-            await database.SaveChangesAsync(cancellationToken);
-        }
-        catch (PersistenceException exception) when (exception is
-            { Error: PersistenceError.Duplicate, Constraint: PersistenceConstraint.UserEmail })
-        {
-            return Conflict("An account with that email already exists.");
-        }
-        catch (PersistenceException exception) when (exception is
-            { Error: PersistenceError.MissingReference, Constraint: PersistenceConstraint.UserDepartment })
-        {
-            return Conflict("The selected department changed. Refresh and try again.");
-        }
-
-        return Created(new AdminUser(user.Id, user.DisplayName, user.Email, user.IsActive, user.DepartmentId, []), user.Id.ToString());
-    }
-
     public async Task<WorkflowResult> AssignRoleAsync(Guid userId, AssignRoleRequest request,
         CancellationToken cancellationToken)
     {
@@ -247,7 +196,6 @@ public sealed class AdministrationService(IWorkflowStore database, IPasswordHash
     public sealed record CreateDepartmentRequest(string? Name);
     public sealed record EscalationContactRequest([property: JsonRequired] string? Name, [property: JsonRequired] string? Email);
     public sealed record SetDepartmentRequest([property: JsonRequired] Guid? DepartmentId);
-    public sealed record CreateUserRequest(string? DisplayName, string? Email, string? Password, Guid? DepartmentId);
     public sealed record AssignRoleRequest(Guid RoleId, Guid? DepartmentId);
     private sealed record AdminDepartment(Guid Id, string Name, string? EscalationContactName, string? EscalationContactEmail);
     private sealed record AdminUser(Guid Id, string DisplayName, string Email, bool IsActive, Guid? DepartmentId, List<AdminGrant> Roles);

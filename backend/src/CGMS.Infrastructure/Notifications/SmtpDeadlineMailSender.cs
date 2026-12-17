@@ -1,5 +1,4 @@
 using System.Globalization;
-using System.Net;
 using System.Net.Mail;
 using CGMS.Application.Features.Deadlines;
 using CGMS.Domain.Entities;
@@ -30,10 +29,6 @@ internal sealed class SmtpDeadlineMailSender(IOptions<DeadlineEmailOptions> opti
         using var message = new MailMessage(config.Sender, notice.Recipient, subject,
             $"{record}\n\nOpen CGMS to review the item using your authorized account.");
         message.Headers.Add("Message-ID", $"<cgms-{notice.Kind}-{notice.RecordId:N}-{notice.Occurrence.DayNumber}@{message.From!.Host}>");
-        using var client = new SmtpClient(config.Host, config.Port) { EnableSsl = config.StartTls, UseDefaultCredentials = false };
-        if (!string.IsNullOrWhiteSpace(config.Username)) client.Credentials = new NetworkCredential(config.Username, config.Password);
-        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-        timeout.CancelAfter(TimeSpan.FromSeconds(20));
-        await client.SendMailAsync(message, timeout.Token);
+        await SmtpEmail.SendAsync(config, message, cancellationToken);
     }
 }

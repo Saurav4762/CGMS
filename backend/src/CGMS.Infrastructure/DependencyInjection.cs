@@ -39,4 +39,13 @@ public static class DependencyInjection
         services.AddSingleton<IDeadlineMailSender, SmtpDeadlineMailSender>();
         return services;
     }
+
+    public static IServiceCollection AddStaffInvitationEmail(this IServiceCollection services, IConfiguration section)
+    {
+        services.AddOptions<StaffInvitationEmailOptions>().Bind(section)
+            .Validate(options => options.IsValid(), "Configure a valid staff invitation relay, sender, and public origin.")
+            .ValidateOnStart();
+        services.AddSingleton<IStaffInvitationMailer, SmtpStaffInvitationMailer>();
+        return services;
+    }
 }
