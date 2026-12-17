@@ -16,6 +16,12 @@ public sealed class StudentRosterController(StudentRosterService roster) : Workf
     public async Task<IActionResult> List(CancellationToken cancellationToken) =>
         Respond(await roster.ListAsync(cancellationToken));
 
+    [HttpPost("import")]
+    [ValidateCsrf]
+    [RequestSizeLimit(16_777_216)]
+    public async Task<IActionResult> Import(StudentRosterService.CreateRequest[] rows, CancellationToken cancellationToken) =>
+        Respond(await roster.ImportAsync(rows, cancellationToken));
+
     [HttpPost]
     [ValidateCsrf]
     [RequestSizeLimit(8_192)]

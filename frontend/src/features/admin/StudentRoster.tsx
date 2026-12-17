@@ -13,6 +13,7 @@ export function StudentRoster() {
   const [query, setQuery] = useState('')
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
+  const [importing, setImporting] = useState(false)
   const [editing, setEditing] = useState(false)
   const [revision, setRevision] = useState(0)
 
@@ -42,7 +43,12 @@ export function StudentRoster() {
     <>
       <header className="directory-heading">
         <div><h1 ref={heading} tabIndex={-1}>Student roster</h1><p>Create student IDs for grievance submission and tracking.</p></div>
-        <button className="primary-button" type="button" disabled={departments.length === 0} onClick={() => setEditing(true)}>Add student</button>
+        <div className="directory-actions">
+          <button className="secondary-button" type="button" disabled={!departments.length}
+            onClick={() => setImporting(true)}>Import Excel</button>
+          <button className="primary-button" type="button" disabled={!departments.length}
+            onClick={() => setEditing(true)}>Add student</button>
+        </div>
       </header>
       {notice && <p className="directory-success" role="status">{notice}</p>}
       {error && <div><p className="notice" role="alert">{error}</p>
@@ -70,6 +76,29 @@ export function StudentRoster() {
           )}
         </section>
       )}
+      {importing && <FormDialog title="Import Excel" submitLabel="Import students" busyLabel="Importing…"
+        description="Use Name, Email and Department in row 1 of the first sheet. Each student gets a four-digit ID."
+        onClose={() => setImporting(false)} onSubmit={async (fields) => {
+          const file = fields.get('workbook')
+          if (!(file instanceof File)) throw new Error('Select an Excel workbook.')
+          const { readRoster } = await import('./rosterExcel')
+          const rows = await readRoster(file, departments)
+          const result = await readJsonResponse<{ count: number }>(
+            await writeWithCsrf('/api/admin/student-roster/import', rows), denied)
+          setQuery('')
+          setNotice('Students imported: ' + result.count)
+          setRevision((value) => value + 1)
+        }}>
+        <div className="field">
+          <button type="button" className="secondary-button" onClick={async () => {
+            const { downloadTemplate } = await import('./rosterExcel')
+            await downloadTemplate(departments)
+          }}>Download Excel template</button>
+          <p className="field-hint">The Departments sheet lists valid names. Duplicate emails stop the entire import.</p>
+          <label htmlFor="roster-file">Excel workbook (.xlsx, up to 5 MB)</label>
+          <input type="file" id="roster-file" name="workbook" accept=".xlsx" required />
+        </div>
+      </FormDialog>}
       {editing && <FormDialog title="Add student" submitLabel="Generate student ID" onClose={() => setEditing(false)}
         onSubmit={async (fields) => {
           const saved = await readJsonResponse<Entry>(await writeWithCsrf('/api/admin/student-roster', {
