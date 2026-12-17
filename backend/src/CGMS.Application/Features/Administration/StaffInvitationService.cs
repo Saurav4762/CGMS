@@ -15,19 +15,30 @@ public sealed class StaffInvitationService(IWorkflowStore database, IPasswordHas
 
     public async Task<WorkflowResult> ListAsync(CancellationToken cancellationToken)
     {
-        var invites = await database.Query<StaffInvitation>().AsNoTracking().OrderByDescending(item => item.ExpiresAt)
+        var invites = await (from invite in database.Query<StaffInvitation>().AsNoTracking()
+            join department in database.Query<Department>() on invite.DepartmentId equals department.Id into departments
+            from department in departments.DefaultIfEmpty()
+            orderby invite.ExpiresAt descending
+            select new { Invitation = invite, DepartmentName = department == null ? null : department.Name })
             .ToArrayAsync(cancellationToken);
         var now = DateTimeOffset.UtcNow;
-        return Success(invites.Select(item => new { item.Id, item.Email, item.ExpiresAt,
-            Status = item.AcceptedAt.HasValue ? "Accepted" : item.TokenHash is null ? "Cancelled" :
-                item.ExpiresAt <= now ? "Expired" : "Pending" }));
+        return Success(invites.Select(result =>
+        {
+            var item = result.Invitation;
+            return new { item.Id, item.Email, item.DepartmentId, result.DepartmentName, item.ExpiresAt,
+                Status = item.AcceptedAt.HasValue ? "Accepted" : item.TokenHash is null ? "Cancelled" :
+                    item.ExpiresAt <= now ? "Expired" : "Pending" };
+        }));
     }
 
-    public async Task<WorkflowResult> InviteAsync(string? email, CancellationToken cancellationToken)
+    public async Task<WorkflowResult> InviteAsync(string? email, Guid? departmentId, CancellationToken cancellationToken)
     {
         var normalized = AccountLogin.NormalizeEmail(email);
         if (normalized is null) return Invalid("Enter a valid staff email address.");
         if (!mail.IsEnabled) return Retry("Staff invitation email is not configured.");
+
+        if (departmentId.HasValue && !await database.Query<Department>().AnyAsync(department => department.Id == departmentId, cancellationToken))
+            return Invalid("Choose a valid department.");
 
         if (await AccountExistsAsync(normalized, cancellationToken))
             return Conflict("This email already has a CGMS account. Assign its department and roles from User management.");
@@ -41,6 +52,7 @@ public sealed class StaffInvitationService(IWorkflowStore database, IPasswordHas
         }
 
         var token = Convert.ToHexString(RandomNumberGenerator.GetBytes(32));
+        item.DepartmentId = departmentId;
         item.TokenHash = Hash(token);
         item.ExpiresAt = DateTimeOffset.UtcNow.AddHours(24);
         try
@@ -90,7 +102,10 @@ public sealed class StaffInvitationService(IWorkflowStore database, IPasswordHas
             await AccountExistsAsync(item.NormalizedEmail, cancellationToken))
             return Invalid(Unavailable);
 
-        var user = new User { Email = item.Email, NormalizedEmail = item.NormalizedEmail, DisplayName = name };
+        var user = new User
+        {
+            Email = item.Email, NormalizedEmail = item.NormalizedEmail, DisplayName = name, DepartmentId = item.DepartmentId
+        };
         user.PasswordHash = passwords.Hash(user, password);
         item.AcceptedAt = DateTimeOffset.UtcNow;
         item.TokenHash = null;

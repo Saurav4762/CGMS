@@ -24,7 +24,7 @@ export function StaffInvitations({ revision, refresh }: { revision: number; refr
     setError('')
     setNotice('')
     try {
-      if (action === 'resend') await inviteStaff(item.email)
+      if (action === 'resend') await inviteStaff(item.email, item.departmentId)
       else await cancelStaffInvitation(item.id)
       setNotice(action === 'resend' ? 'Invitation sent.' : 'Invitation cancelled.')
     } catch (failure) {
@@ -39,7 +39,7 @@ export function StaffInvitations({ revision, refresh }: { revision: number; refr
     <section className="directory-card staff-invitations" aria-labelledby="staff-invitations-heading">
       <div className="directory-tools"><div>
         <h2 id="staff-invitations-heading">Staff invitations</h2>
-        <p>Assign departments and roles in the user directory after staff accept.</p>
+        <p>The department selected in the invitation is assigned when staff accept. Assign roles in the user directory.</p>
       </div></div>
       {error && <p className="notice staff-invitation-message" role="alert">{error}</p>}
       {notice && <p className="directory-success staff-invitation-message" role="status">{notice}</p>}
@@ -50,6 +50,7 @@ export function StaffInvitations({ revision, refresh }: { revision: number; refr
               <li key={item.id}>
                 <div>
                   <strong>{item.email}</strong>
+                  <div className="directory-email">Invited department: {item.departmentName ?? 'Unassigned'}</div>
                   {item.status === 'Pending' && (
                     <div className="directory-email">Link expires <time dateTime={item.expiresAt}>{date.format(new Date(item.expiresAt))}</time></div>
                   )}

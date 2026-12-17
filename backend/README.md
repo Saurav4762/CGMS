@@ -77,7 +77,7 @@ and API on the same origin or use a development reverse proxy.
 | `POST /api/admin/departments` | Creates a department from its `name`. Send the CSRF header. |
 | `GET /api/admin/users` | Lists users and their role grants. |
 | `GET /api/admin/staff-invitations` | Lists the staff invitations and their status. |
-| `POST /api/admin/staff-invitations` | Sends or replaces an email invitation using `email`. Send the CSRF header. |
+| `POST /api/admin/staff-invitations` | Sends or replaces an email invitation using `email` and an optional `departmentId`. Send the CSRF header. |
 | `POST /api/admin/staff-invitations/{id}/cancel` | Cancels an unused invitation. Send the CSRF header. |
 | `POST /api/auth/staff-invitations/accept` | Accepts a one-time `token` with the recipient’s `displayName` and `password`. Send the CSRF header. |
 | `PUT /api/admin/users/{userId}/department` | Sets the user's department. Supply a `departmentId` or send `departmentId: null` to unassign the user. Send the CSRF header. |
@@ -386,8 +386,9 @@ dotnet ef migrations add AddWorkflowAuditLog --project src/CGMS.Infrastructure -
 ## Staff invitations
 
 System Administrators create staff accounts through **User management → Invite staff**.
-The email link lets the recipient set their own name and password. The administrator
-can refresh the directory after acceptance, then set the department and grant roles.
+The email link lets the recipient set their own name and password. An optional department
+on the invitation becomes the staff member's department when they accept. Administrators
+can refresh the directory after acceptance, change the department or grant roles.
 Resending replaces the old link. Links expire after 24 hours.
 
 Configure delivery with the following settings in environment configuration or local
@@ -409,3 +410,7 @@ If the invitation migration is missing from the ignored local migration chain, g
 it from the latest local snapshot. The Development API applies it on startup.
 
     dotnet ef migrations add AddStaffInvitations --project src/CGMS.Infrastructure --startup-project src/CGMS.API --output-dir Persistence/Migrations -- --environment Development
+
+If the invitations table already exists, generate the pending department change instead:
+
+    dotnet ef migrations add AddStaffInvitationDepartment --project src/CGMS.Infrastructure --startup-project src/CGMS.API --output-dir Persistence/Migrations -- --environment Development

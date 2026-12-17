@@ -22,7 +22,7 @@ public sealed class StaffInvitationsController(StaffInvitationService invitation
     [RequestSizeLimit(8_192)]
     [ValidateCsrf]
     public async Task<IActionResult> Invite(InviteRequest request, CancellationToken cancellationToken) =>
-        Respond(await invitations.InviteAsync(request.Email, cancellationToken));
+        Respond(await invitations.InviteAsync(request.Email, request.DepartmentId, cancellationToken));
 
     [HttpPost("api/admin/staff-invitations/{id:guid}/cancel")]
     [ValidateCsrf]
@@ -37,6 +37,6 @@ public sealed class StaffInvitationsController(StaffInvitationService invitation
     public async Task<IActionResult> Accept(AcceptRequest request, CancellationToken cancellationToken) =>
         Respond(await invitations.AcceptAsync(request.Token, request.DisplayName, request.Password, cancellationToken));
 
-    public sealed record InviteRequest(string? Email);
+    public sealed record InviteRequest(string? Email, Guid? DepartmentId);
     public sealed record AcceptRequest(string? Token, string? DisplayName, string? Password);
 }

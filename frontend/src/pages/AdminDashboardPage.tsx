@@ -170,14 +170,22 @@ export function AdminDashboardPage({
       {editor?.mode === 'invite-staff' && (
         <FormDialog title="Invite staff" submitLabel="Send invitation" onClose={() => setEditor(null)}
           onSubmit={async (fields) => {
-            const sent = await inviteStaff(String(fields.get('email') ?? ''))
+            const sent = await inviteStaff(String(fields.get('email') ?? ''), String(fields.get('department') ?? '') || null)
             setNotice({ message: "Invitation sent to " + sent.email + "." })
             refreshDirectory()
           }}>
           <div className="field">
             <label htmlFor="staff-invite-email">Email address</label>
             <input id="staff-invite-email" name="email" type="email" maxLength={254} required />
-            <p className="field-hint">Staff set their own name and password. Assign access after they accept.</p>
+          </div>
+          <div className="field">
+            <label htmlFor="staff-invite-department">Department</label>
+            <select id="staff-invite-department" name="department" aria-describedby="staff-invite-department-hint">
+              <option value="">Unassigned</option>
+              {directory?.departments.map((department) =>
+                <option key={department.id} value={department.id}>{department.name}</option>)}
+            </select>
+            <p className="field-hint" id="staff-invite-department-hint">Optional. Staff join this department after accepting. Assign roles in User management.</p>
           </div>
         </FormDialog>
       )}

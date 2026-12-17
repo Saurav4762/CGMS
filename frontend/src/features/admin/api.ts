@@ -49,6 +49,8 @@ export async function getDirectory(signal: AbortSignal): Promise<AdminDirectory>
 export type StaffInvitation = {
   id: string
   email: string
+  departmentId: string | null
+  departmentName: string | null
   expiresAt: string
   status: 'Pending' | 'Accepted' | 'Expired' | 'Cancelled'
 }
@@ -57,8 +59,8 @@ export function getStaffInvitations(signal: AbortSignal) {
   return get<StaffInvitation[]>('staff-invitations', signal)
 }
 
-export async function inviteStaff(email: string) {
-  return readResponse<{ email: string }>(await writeWithCsrf(`${adminPath}/staff-invitations`, { email }))
+export async function inviteStaff(email: string, departmentId: string | null) {
+  return readResponse<{ email: string }>(await writeWithCsrf(`${adminPath}/staff-invitations`, { email, departmentId }))
 }
 
 export async function cancelStaffInvitation(id: string) {
