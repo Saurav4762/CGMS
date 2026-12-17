@@ -38,7 +38,7 @@ public sealed class WorkflowAuditService(IWorkflowStore database)
         params Change[] changes) => Record(scope, "compliance", action, "Task", taskId.ToString(), changes);
 
     public async Task<WorkflowResult> ReadAsync(string? workflow, string? reference, long? before,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken, bool latest = false)
     {
         if (workflow is not (null or "" or "compliance" or "grievance") || before is <= 0 || reference?.Length > 50)
             return Invalid("Choose a valid workflow, reference, and page.");
@@ -50,15 +50,40 @@ public sealed class WorkflowAuditService(IWorkflowStore database)
             var lookup = Guid.TryParse(reference, out var id) ? id.ToString() : reference.Trim().ToUpperInvariant();
             query = query.Where(item => item.Reference == lookup);
         }
+        if (latest)
+        {
+            // Group before applying the cursor so earlier events cannot reappear on later pages.
+            var newest = query.GroupBy(item => new { item.Workflow, item.TargetType, item.Reference })
+                .Select(group => group.Max(item => item.Id));
+            query = query.Where(item => newest.Contains(item.Id));
+        }
         if (before.HasValue) query = query.Where(item => item.Id < before.Value);
 
         var items = await query.OrderByDescending(item => item.Id).Take(PageSize + 1).ToArrayAsync(cancellationToken);
+        var references = items.Select(item => item.Reference).ToArray();
+        var stages = new Dictionary<string, string>();
+        if (latest && items.Any(item => item.TargetType == "Case"))
+            stages = await database.Query<Grievance>().AsNoTracking()
+                .Where(item => references.Contains(item.Reference))
+                .ToDictionaryAsync(item => item.Reference, item => item.Status.ToString(), cancellationToken);
+
+        if (latest && items.Any(item => item.TargetType == "Task"))
+        {
+            var ids = items.Where(item => item.TargetType == "Task" && Guid.TryParse(item.Reference, out _))
+                .Select(item => Guid.Parse(item.Reference)).ToArray();
+            var tasks = await database.Query<ComplianceTask>().AsNoTracking()
+                .Where(task => ids.Contains(task.Id)).Select(task => new { task.Id, task.Status })
+                .ToArrayAsync(cancellationToken);
+            foreach (var task in tasks) stages[task.Id.ToString()] = task.Status.ToString();
+        }
+
         return Success(new
         {
             Events = items.Take(PageSize).Select(item => new
             {
                 item.Id, item.ActorId, item.ActorName, item.OccurredAt, item.Workflow, item.Action, item.TargetType,
-                item.Reference, Changes = JsonSerializer.Deserialize<Change[]>(item.Changes, JsonOptions)
+                item.Reference, Stage = stages.GetValueOrDefault(item.Reference),
+                Changes = JsonSerializer.Deserialize<Change[]>(item.Changes, JsonOptions)
             }),
             NextBefore = items.Length > PageSize ? items[PageSize - 1].Id : (long?)null
         });

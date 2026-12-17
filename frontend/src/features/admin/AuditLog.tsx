@@ -13,14 +13,16 @@ function displayValue(field: string, value: string | null) {
     : value
 }
 
-function AuditEventEntry({ item }: { item: AuditPage['events'][number] }) {
+type AuditItem = AuditPage['events'][number]
+
+function AuditEventEntry({ item, onHistory }: { item: AuditItem; onHistory?: () => void }) {
   const titleId = `audit-event-${item.id}`
 
   return (
     <article className="audit-event" aria-labelledby={titleId}>
       <div>
         <header className="audit-event-heading">
-          <h2 id={titleId}>{item.action}</h2>
+          <h2 id={titleId}>{onHistory && item.stage ? displayValue('Status', item.stage) : item.action}</h2>
           <span className="user-status audit-workflow">{item.workflow}</span>
         </header>
         <dl className="audit-event-meta">
@@ -43,7 +45,12 @@ function AuditEventEntry({ item }: { item: AuditPage['events'][number] }) {
           </div>
         </dl>
       </div>
-      {item.changes.length === 0 ? <p className="audit-changes">No field changes recorded.</p> : (
+      {onHistory ? <div className="audit-changes">
+        {item.stage && <p>{item.action}</p>}
+        <button className="secondary-button" type="button" onClick={onHistory}>
+          View history<span className="sr-only"> for {item.reference}</span>
+        </button>
+      </div> : item.changes.length === 0 ? <p className="audit-changes">No field changes recorded.</p> : (
         <dl className="audit-changes" aria-label="Recorded changes">
           {item.changes.map(({ field, previousValue, newValue }) => (
             <div key={field}>
@@ -63,10 +70,11 @@ function AuditEventEntry({ item }: { item: AuditPage['events'][number] }) {
   )
 }
 
-export function AuditLog({ caseReference }: { caseReference?: string }) {
-  const initial: AuditFilter = caseReference ? { workflow: 'grievance', reference: caseReference } : emptyFilter
+export function AuditLog({ caseReference, historyWorkflow = 'grievance' }: { caseReference?: string; historyWorkflow?: AuditFilter['workflow'] }) {
+  const initial: AuditFilter = caseReference ? { workflow: historyWorkflow, reference: caseReference } : emptyFilter
   const heading = useRef<HTMLHeadingElement>(null)
-  const [draft, setDraft] = useState<AuditFilter>(initial)
+  const [selected, setSelected] = useState<AuditItem>()
+  const [typing, setTyping] = useState(false)
   const [filter, setFilter] = useState<AuditFilter>(initial)
   const [cursors, setCursors] = useState<number[]>([])
   const [revision, setRevision] = useState(0)
@@ -79,22 +87,36 @@ export function AuditLog({ caseReference }: { caseReference?: string }) {
   useEffect(() => { heading.current?.focus() }, [])
   useEffect(() => {
     const controller = new AbortController()
-    getAuditLog(filter, before, controller.signal).then(
-      (data) => { if (!controller.signal.aborted) setResult({ key, page: data }) },
-      (failure: unknown) => {
-        if (!controller.signal.aborted) {
-          setResult({ key, error: failure instanceof Error ? failure.message : 'Couldn’t load the audit log.' })
-        }
-      },
-    )
-    return () => controller.abort()
-  }, [filter, before, key])
+    function loadEvents() {
+      getAuditLog({ ...filter, reference: filter.reference.trim() }, before, controller.signal, !caseReference).then(
+        (data) => { if (!controller.signal.aborted) setResult({ key, page: data }) },
+        (failure: unknown) => {
+          if (!controller.signal.aborted) {
+            setResult({ key, error: failure instanceof Error ? failure.message : 'Couldn’t load the audit log.' })
+          }
+        },
+      )
+    }
+    const timer = window.setTimeout(loadEvents, typing ? 300 : 0)
+    return () => {
+      window.clearTimeout(timer)
+      controller.abort()
+    }
+  }, [filter, before, key, typing, caseReference])
 
-  function apply(next: AuditFilter) {
-    setFilter({ ...next, reference: next.reference.trim() })
+  function apply(next: AuditFilter, editingReference = false) {
+    setTyping(editingReference)
+    setFilter(next)
     setCursors([])
     setRevision((value) => value + 1)
   }
+
+  if (selected) return (
+    <>
+      <button type="button" className="secondary-button" onClick={() => setSelected(undefined)}>Back to results</button>
+      <AuditLog key={selected.reference} caseReference={selected.reference} historyWorkflow={selected.workflow} />
+    </>
+  )
 
   return (
     <>
@@ -103,11 +125,11 @@ export function AuditLog({ caseReference }: { caseReference?: string }) {
         <button className="secondary-button" type="button" onClick={() => apply(filter)}>Refresh log</button>
       </header>
       <section className="directory-card" aria-label="Workflow audit events">
-        {!caseReference && <form className="directory-tools audit-filters" aria-label="Audit filters" onSubmit={(event) => { event.preventDefault(); apply(draft) }}>
+        {!caseReference && <form className="directory-tools audit-filters" aria-label="Audit filters" onSubmit={(event) => { event.preventDefault(); apply(filter) }}>
           <div className="directory-department-filter">
             <label htmlFor="audit-workflow">Workflow</label>
-            <select id="audit-workflow" value={draft.workflow}
-              onChange={(event) => setDraft({ ...draft, workflow: event.target.value as AuditFilter['workflow'] })}>
+            <select id="audit-workflow" value={filter.workflow}
+              onChange={(event) => apply({ ...filter, workflow: event.target.value as AuditFilter['workflow'] })}>
               <option value="">All workflows</option>
               <option value="compliance">Compliance</option>
               <option value="grievance">Grievance</option>
@@ -115,19 +137,23 @@ export function AuditLog({ caseReference }: { caseReference?: string }) {
           </div>
           <div className="directory-search">
             <label htmlFor="audit-reference">Exact reference</label>
-            <input id="audit-reference" maxLength={50} value={draft.reference} placeholder="Case reference or record ID"
-              onChange={(event) => setDraft({ ...draft, reference: event.target.value })} />
+            <input id="audit-reference" maxLength={50} value={filter.reference} placeholder="Case reference or record ID"
+              onChange={(event) => apply({ ...filter, reference: event.target.value }, Boolean(event.target.value))} />
           </div>
-          <button type="submit" className="primary-button">Apply filters</button>
+          <div className="directory-actions">
+            <button type="submit" className="primary-button">Apply filters</button>
+            <button type="button" className="secondary-button" onClick={() => apply(emptyFilter)}>Clear filters</button>
+          </div>
         </form>}
         <div role="status" className="audit-result-status">
           {!error && (!page ? 'Loading audit events…' : page.events.length === 0 ? 'No audit events match these filters.'
+            : !caseReference ? `Current stage · ${page.events.length} ${page.events.length === 1 ? 'record' : 'records'} on this page`
             : `${page.events.length} ${page.events.length === 1 ? 'event' : 'events'} on this page`)}
         </div>
         {error ? <p className="directory-state" role="alert">{error}</p>
           : page && page.events.length > 0 && (
             <ol className="audit-events" role="list">
-              {page.events.map((item) => <li key={item.id}><AuditEventEntry item={item} /></li>)}
+              {page.events.map((item) => <li key={item.id}><AuditEventEntry item={item} onHistory={caseReference ? undefined : () => setSelected(item)} /></li>)}
             </ol>
           )}
         {(cursors.length > 0 || page?.nextBefore != null) && <nav className="directory-actions audit-pagination" aria-label="Audit log pages">
