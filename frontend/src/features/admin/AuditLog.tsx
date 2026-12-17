@@ -63,10 +63,11 @@ function AuditEventEntry({ item }: { item: AuditPage['events'][number] }) {
   )
 }
 
-export function AuditLog() {
+export function AuditLog({ caseReference }: { caseReference?: string }) {
+  const initial: AuditFilter = caseReference ? { workflow: 'grievance', reference: caseReference } : emptyFilter
   const heading = useRef<HTMLHeadingElement>(null)
-  const [draft, setDraft] = useState<AuditFilter>(emptyFilter)
-  const [filter, setFilter] = useState<AuditFilter>(emptyFilter)
+  const [draft, setDraft] = useState<AuditFilter>(initial)
+  const [filter, setFilter] = useState<AuditFilter>(initial)
   const [cursors, setCursors] = useState<number[]>([])
   const [revision, setRevision] = useState(0)
   const [result, setResult] = useState<{ key: string; page?: AuditPage; error?: string }>()
@@ -98,11 +99,11 @@ export function AuditLog() {
   return (
     <>
       <header className="directory-heading">
-        <h1 ref={heading} tabIndex={-1}>Audit log</h1>
+        <h1 ref={heading} tabIndex={-1}>{caseReference ? 'Audit history · ' + caseReference : 'Audit log'}</h1>
         <button className="secondary-button" type="button" onClick={() => apply(filter)}>Refresh log</button>
       </header>
       <section className="directory-card" aria-label="Workflow audit events">
-        <form className="directory-tools audit-filters" aria-label="Audit filters" onSubmit={(event) => { event.preventDefault(); apply(draft) }}>
+        {!caseReference && <form className="directory-tools audit-filters" aria-label="Audit filters" onSubmit={(event) => { event.preventDefault(); apply(draft) }}>
           <div className="directory-department-filter">
             <label htmlFor="audit-workflow">Workflow</label>
             <select id="audit-workflow" value={draft.workflow}
@@ -118,7 +119,7 @@ export function AuditLog() {
               onChange={(event) => setDraft({ ...draft, reference: event.target.value })} />
           </div>
           <button type="submit" className="primary-button">Apply filters</button>
-        </form>
+        </form>}
         <div role="status" className="audit-result-status">
           {!error && (!page ? 'Loading audit events…' : page.events.length === 0 ? 'No audit events match these filters.'
             : `${page.events.length} ${page.events.length === 1 ? 'event' : 'events'} on this page`)}

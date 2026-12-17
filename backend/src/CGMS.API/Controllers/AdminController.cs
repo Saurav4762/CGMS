@@ -27,6 +27,11 @@ public sealed class AdminController(AdministrationService service, GrievanceCate
     public async Task<IActionResult> SetWorkflowDeadlines(WorkflowDeadlineService.Settings request,
         CancellationToken cancellationToken) => Respond(await deadlines.UpdateAsync(request, cancellationToken));
 
+    [HttpGet("reporting/grievances")]
+    public async Task<IActionResult> GetReportedGrievances([FromQuery] string status, [FromQuery] string? department,
+        [FromQuery] int? page, CancellationToken cancellationToken) =>
+        Respond(await reporting.GetGrievancesAsync(status, department, page, cancellationToken));
+
     [HttpGet("reporting")]
     public async Task<IActionResult> GetReporting([FromQuery] DateOnly asOf, [FromQuery] string? department,
         [FromQuery] string? deadlines, [FromQuery] int? page, CancellationToken cancellationToken) =>
