@@ -39,8 +39,8 @@ public sealed class AdminController(AdministrationService service, GrievanceCate
 
     [HttpGet("audit-log")]
     public async Task<IActionResult> GetAuditLog([FromQuery] string? workflow, [FromQuery] string? reference, [FromQuery] long? before,
-        [FromQuery] bool latest, CancellationToken cancellationToken) =>
-        Respond(await audit.ReadAsync(workflow, reference, before, cancellationToken, latest));
+        [FromQuery] bool latest, [FromQuery] string? status, CancellationToken cancellationToken) =>
+        Respond(await audit.ReadAsync(workflow, reference, before, cancellationToken, latest, status));
 
     [HttpGet("roles")]
     public async Task<IActionResult> GetRoles(CancellationToken cancellationToken) =>

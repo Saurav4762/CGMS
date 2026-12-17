@@ -38,7 +38,7 @@ public sealed class WorkflowAuditService(IWorkflowStore database)
         params Change[] changes) => Record(scope, "compliance", action, "Task", taskId.ToString(), changes);
 
     public async Task<WorkflowResult> ReadAsync(string? workflow, string? reference, long? before,
-        CancellationToken cancellationToken, bool latest = false)
+        CancellationToken cancellationToken, bool latest = false, string? status = null)
     {
         if (workflow is not (null or "" or "compliance" or "grievance") || before is <= 0 || reference?.Length > 50)
             return Invalid("Choose a valid workflow, reference, and page.");
@@ -50,6 +50,28 @@ public sealed class WorkflowAuditService(IWorkflowStore database)
             var lookup = Guid.TryParse(reference, out var id) ? id.ToString() : reference.Trim().ToUpperInvariant();
             query = query.Where(item => item.Reference == lookup);
         }
+        if (!string.IsNullOrEmpty(status))
+        {
+            if (!latest) return Invalid("Choose a status in the current stage view.");
+            if (workflow == "grievance" && Enum.TryParse<GrievanceStatus>(status, out var stage) && Enum.GetName(stage) == status)
+            {
+                var cases = database.Query<Grievance>().Where(item => item.Status == stage).Select(item => item.Reference);
+                query = query.Where(item => item.TargetType == "Case" && cases.Contains(item.Reference));
+            }
+            else if (workflow == "compliance" && status == "ObligationCreated")
+            {
+                query = query.Where(item => item.TargetType == "Obligation" && item.Action == "Obligation created");
+            }
+            else if (workflow == "compliance" && Enum.TryParse<ComplianceTaskStatus>(status, out var taskStage)
+                && Enum.GetName(taskStage) == status)
+            {
+                var matchingTasks = database.Query<ComplianceTask>().Where(task => task.Status == taskStage)
+                    .Select(task => task.Id.ToString());
+                query = query.Where(item => item.TargetType == "Task" && matchingTasks.Contains(item.Reference));
+            }
+            else return Invalid("Choose a status that belongs to the selected workflow.");
+        }
+
         if (latest)
         {
             // Group before applying the cursor so earlier events cannot reappear on later pages.

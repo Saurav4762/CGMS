@@ -1,9 +1,16 @@
 import { useEffect, useRef, useState } from 'react'
 import { getAuditLog } from './auditApi'
 import type { AuditFilter, AuditPage } from './auditApi'
+import { taskStatusLabels } from '../compliance/taskPresentation'
+import { grievanceLabels } from './reportingApi'
 import './audit.css'
 
-const emptyFilter: AuditFilter = { workflow: '', reference: '' }
+const statuses = {
+  grievance: Object.entries(grievanceLabels).filter(([value]) => value !== 'Open'),
+  compliance: Object.entries({ ObligationCreated: 'Obligation created', ...taskStatusLabels }),
+}
+
+const emptyFilter: AuditFilter = { workflow: '', reference: '', status: '' }
 const dateTime = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'medium' })
 
 function displayValue(field: string, value: string | null) {
@@ -71,7 +78,7 @@ function AuditEventEntry({ item, onHistory }: { item: AuditItem; onHistory?: () 
 }
 
 export function AuditLog({ caseReference, historyWorkflow = 'grievance' }: { caseReference?: string; historyWorkflow?: AuditFilter['workflow'] }) {
-  const initial: AuditFilter = caseReference ? { workflow: historyWorkflow, reference: caseReference } : emptyFilter
+  const initial: AuditFilter = caseReference ? { ...emptyFilter, workflow: historyWorkflow, reference: caseReference } : emptyFilter
   const heading = useRef<HTMLHeadingElement>(null)
   const [selected, setSelected] = useState<AuditItem>()
   const [typing, setTyping] = useState(false)
@@ -129,10 +136,20 @@ export function AuditLog({ caseReference, historyWorkflow = 'grievance' }: { cas
           <div className="directory-department-filter">
             <label htmlFor="audit-workflow">Workflow</label>
             <select id="audit-workflow" value={filter.workflow}
-              onChange={(event) => apply({ ...filter, workflow: event.target.value as AuditFilter['workflow'] })}>
+              onChange={(event) => apply({ ...filter, status: '', workflow: event.target.value as AuditFilter['workflow'] })}>
               <option value="">All workflows</option>
               <option value="compliance">Compliance</option>
               <option value="grievance">Grievance</option>
+            </select>
+          </div>
+          <div className="directory-department-filter">
+            <label htmlFor="audit-status">Status</label>
+            <select id="audit-status" value={filter.status} disabled={!filter.workflow}
+              onChange={(event) => apply({ ...filter, status: event.target.value })}>
+              <option value="">{filter.workflow ? 'All statuses' : 'Select workflow first'}</option>
+              {filter.workflow && statuses[filter.workflow].map(([value, label]) => (
+                <option key={value} value={value}>{label}</option>
+              ))}
             </select>
           </div>
           <div className="directory-search">
