@@ -4,11 +4,12 @@ import { submitGrievance } from '../features/grievances/api'
 import type { CaseDetails, FilerWorkspace } from '../features/grievances/api'
 
 type GrievanceSubmissionProps = Pick<FilerWorkspace, 'departments' | 'allowsUnassigned'> & {
+  endpoint?: string
   onSubmitted: (receipt: CaseDetails) => void
   onCancel: () => void
 }
 
-export function GrievanceSubmissionPage({ departments, allowsUnassigned, onSubmitted, onCancel }: GrievanceSubmissionProps) {
+export function GrievanceSubmissionPage({ departments, allowsUnassigned, endpoint, onSubmitted, onCancel }: GrievanceSubmissionProps) {
   const heading = useRef<HTMLHeadingElement>(null)
   const [submissionId] = useState(() => crypto.randomUUID())
   const [saving, setSaving] = useState(false)
@@ -30,7 +31,7 @@ export function GrievanceSubmissionPage({ departments, allowsUnassigned, onSubmi
         description: String(fields.get('description') ?? ''),
         category: String(fields.get('category') ?? '') || null,
         departmentId: String(fields.get('departmentId') ?? '') || null,
-      })
+      }, endpoint)
       onSubmitted(receipt)
     } catch (failure) {
       setError(failure instanceof Error ? failure.message : 'Couldn’t submit your grievance. Try again.')

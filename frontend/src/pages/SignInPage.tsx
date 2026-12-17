@@ -71,6 +71,7 @@ export function SignInPage({ onSignedIn }: SignInPageProps) {
         </button>
       </form>
       {universitySso && <p className="access-assistance"><a href="/api/auth/university/sign-in">Sign in with your university account</a></p>}
+      <p className="access-assistance"><a href="#student-grievances">Submit or track a student grievance</a></p>
       <p className="access-help">Need access? Contact your system administrator.</p>
     </>
   )

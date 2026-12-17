@@ -414,3 +414,25 @@ it from the latest local snapshot. The Development API applies it on startup.
 If the invitations table already exists, generate the pending department change instead:
 
     dotnet ef migrations add AddStaffInvitationDepartment --project src/CGMS.Infrastructure --startup-project src/CGMS.API --output-dir Persistence/Migrations -- --environment Development
+
+## Student roster and grievance access
+
+System Administrators can add a student from **Student roster** by entering a name,
+registered email, and department. CGMS chooses a unique random ID from 1000–9999.
+No staff user, password, or role is created for the student.
+
+Open **Submit or track a student grievance** on the sign-in page. Enter the ID and
+the six-digit code delivered to the address recorded by the administrator. The code
+expires after 10 minutes, is single-use, and is limited to five failed attempts.
+A successful verification opens a 30-minute, browser-only student session.
+Students see their own grievances and shared outcomes. The roster department is
+the initial routing department. Existing sign-in-based filing still works.
+
+Student mail reuses the SMTP relay configured in **StaffInvitations** above. For a
+local demo, point that configuration at Mailpit. Student access defaults to enabled
+only in Development. **StudentGrievances:Enabled** controls availability elsewhere.
+
+Generate the pending roster migration if it is absent from the ignored local EF
+migration chain. Development applies it at startup.
+
+    dotnet ef migrations add AddStudentRosterGrievances --project src/CGMS.Infrastructure --startup-project src/CGMS.API --output-dir Persistence/Migrations -- --environment Development

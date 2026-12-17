@@ -23,19 +23,20 @@ export type GrievanceSubmission = {
 }
 
 const path = '/api/grievances'
+export const studentGrievancesPath = '/api/student-grievances'
 const accessDenied = 'You need the Filer role for this operation.'
 
-export async function getFilerWorkspace(signal: AbortSignal) {
-  return readJsonResponse<FilerWorkspace>(await fetch(path, { cache: 'no-store', signal }), accessDenied)
+export async function getFilerWorkspace(signal: AbortSignal, endpoint = path) {
+  return readJsonResponse<FilerWorkspace>(await fetch(endpoint, { cache: 'no-store', signal }), accessDenied)
 }
 
-export async function getCase(reference: string, signal: AbortSignal) {
+export async function getCase(reference: string, signal: AbortSignal, endpoint = path) {
   return readJsonResponse<CaseDetails>(
-    await fetch(`${path}/${encodeURIComponent(reference)}`, { cache: 'no-store', signal }),
+    await fetch(`${endpoint}/${encodeURIComponent(reference)}`, { cache: 'no-store', signal }),
     accessDenied,
   )
 }
 
-export async function submitGrievance(submission: GrievanceSubmission) {
-  return readJsonResponse<CaseDetails>(await writeWithCsrf(path, submission), accessDenied)
+export async function submitGrievance(submission: GrievanceSubmission, endpoint = path) {
+  return readJsonResponse<CaseDetails>(await writeWithCsrf(endpoint, submission), accessDenied)
 }

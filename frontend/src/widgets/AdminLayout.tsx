@@ -2,7 +2,7 @@ import { WorkspaceNavButton } from './WorkspaceNavButton'
 import type { ReactNode } from 'react'
 import { WorkspaceLayout } from './WorkspaceLayout'
 
-export type AdminSection = 'users' | 'departments' | 'grievance-categories' | 'workflow-deadlines' | 'reporting' | 'audit'
+export type AdminSection = 'users' | 'departments' | 'grievance-categories' | 'workflow-deadlines' | 'reporting' | 'audit' | 'student-roster'
 
 type AdminLayoutProps = {
   children: ReactNode
@@ -27,6 +27,8 @@ export function AdminLayout({
             onClick={() => onSectionChange('users')}>User management</WorkspaceNavButton>
           <WorkspaceNavButton aria-current={section === 'departments' ? 'page' : undefined}
             onClick={() => onSectionChange('departments')}>Departments</WorkspaceNavButton>
+          <WorkspaceNavButton aria-current={section === 'student-roster' ? 'page' : undefined}
+            onClick={() => onSectionChange('student-roster')}>Student roster</WorkspaceNavButton>
           <WorkspaceNavButton aria-current={section === 'grievance-categories' ? 'page' : undefined}
             onClick={() => onSectionChange('grievance-categories')}>Grievance categories</WorkspaceNavButton>
           <WorkspaceNavButton aria-current={section === 'workflow-deadlines' ? 'page' : undefined}

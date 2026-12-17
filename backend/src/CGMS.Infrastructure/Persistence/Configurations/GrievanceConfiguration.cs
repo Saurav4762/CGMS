@@ -8,6 +8,10 @@ internal sealed class GrievanceConfiguration : IEntityTypeConfiguration<Grievanc
 {
     public void Configure(EntityTypeBuilder<Grievance> entity)
     {
+        entity.ToTable("Grievances", table => table.HasCheckConstraint("CK_Grievances_OneFiler",
+            "num_nonnulls(\"FilerId\", \"StudentRosterEntryId\") = 1"));
+        entity.HasOne<StudentRosterEntry>().WithMany().HasForeignKey(grievance => grievance.StudentRosterEntryId)
+            .OnDelete(DeleteBehavior.Restrict);
         entity.Property(grievance => grievance.Reference).HasMaxLength(50);
         entity.Property(grievance => grievance.Subject).HasMaxLength(250);
         entity.Property(grievance => grievance.Category).HasMaxLength(100);

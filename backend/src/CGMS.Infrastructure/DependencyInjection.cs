@@ -46,6 +46,7 @@ public static class DependencyInjection
             .Validate(options => options.IsValid(), "Configure a valid staff invitation relay, sender, and public origin.")
             .ValidateOnStart();
         services.AddSingleton<IStaffInvitationMailer, SmtpStaffInvitationMailer>();
+        services.AddSingleton<IStudentVerificationMailer, SmtpStudentVerificationMailer>();
         return services;
     }
 }

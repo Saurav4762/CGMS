@@ -3,7 +3,8 @@ namespace CGMS.Domain.Entities;
 public class Grievance
 {
     public Guid Id { get; set; }
-    public Guid FilerId { get; set; }
+    public Guid? FilerId { get; set; }
+    public Guid? StudentRosterEntryId { get; set; }
     public Guid? DepartmentId { get; set; }
     public required string Reference { get; set; }
     public required string Subject { get; set; }

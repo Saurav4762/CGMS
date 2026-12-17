@@ -10,12 +10,13 @@ namespace CGMS.Application.Features.Grievances;
 
 public sealed class GrievanceSubmissionService(IWorkflowStore database, WorkflowAuditService audit)
 {
-    private static IQueryable<Grievance> OwnCases(IWorkflowStore database, Guid filerId) =>
-        database.Query<Grievance>().AsNoTracking().Where(grievance => grievance.FilerId == filerId);
+    private static IQueryable<Grievance> OwnCases(IWorkflowStore database, Guid filerId, bool isRosterStudent) =>
+        database.Query<Grievance>().AsNoTracking().Where(grievance => isRosterStudent
+            ? grievance.StudentRosterEntryId == filerId : grievance.FilerId == filerId);
 
-    public async Task<WorkflowResult> GetCasesAsync(RoleScope scope, CancellationToken cancellationToken)
+    public async Task<WorkflowResult> GetCasesAsync(RoleScope scope, CancellationToken cancellationToken, bool isRosterStudent = false)
     {
-        var cases = await OwnCases(database, scope.UserId).OrderByDescending(item => item.SubmittedAt).ThenBy(item => item.Reference)
+        var cases = await OwnCases(database, scope.UserId, isRosterStudent).OrderByDescending(item => item.SubmittedAt).ThenBy(item => item.Reference)
             .Select(item => new CaseSummary(item.Reference, item.Subject, PublicStatus(item.Status), item.SubmittedAt))
             .ToArrayAsync(cancellationToken);
         var departments = await database.Query<Department>().AsNoTracking()
@@ -26,17 +27,17 @@ public sealed class GrievanceSubmissionService(IWorkflowStore database, Workflow
     }
 
     public async Task<WorkflowResult> GetCaseAsync(RoleScope scope, string reference,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken, bool isRosterStudent = false)
     {
         var filerId = scope.UserId;
         var normalized = reference.Trim().ToUpperInvariant();
-        var item = await ReadDetailsAsync(database, OwnCases(database, filerId).Where(grievance => grievance.Reference == normalized),
+        var item = await ReadDetailsAsync(database, OwnCases(database, filerId, isRosterStudent).Where(grievance => grievance.Reference == normalized),
             cancellationToken);
         return item is null ? Missing("Case reference not found.") : Success(item);
     }
 
     public async Task<WorkflowResult> SubmitAsync(RoleScope scope, SubmitRequest request,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken, bool isRosterStudent = false)
     {
         if (request.SubmissionId == Guid.Empty)
         {
@@ -44,7 +45,7 @@ public sealed class GrievanceSubmissionService(IWorkflowStore database, Workflow
         }
 
         var caseId = SubmissionCaseId(scope.UserId, request.SubmissionId);
-        var priorSubmission = OwnCases(database, scope.UserId).Where(item => item.Id == caseId);
+        var priorSubmission = OwnCases(database, scope.UserId, isRosterStudent).Where(item => item.Id == caseId);
         var existing = await ReadDetailsAsync(database, priorSubmission, cancellationToken);
         if (existing is not null)
         {
@@ -89,7 +90,8 @@ public sealed class GrievanceSubmissionService(IWorkflowStore database, Workflow
         var grievance = new Grievance
         {
             Id = caseId,
-            FilerId = scope.UserId,
+            FilerId = isRosterStudent ? null : scope.UserId,
+            StudentRosterEntryId = isRosterStudent ? scope.UserId : null,
             DepartmentId = request.DepartmentId,
             Reference = NewReference(),
             Subject = subject,
