@@ -1,7 +1,44 @@
 :root {
-  font-family: 'Segoe UI', system-ui, sans-serif;
-  color: #172b25;
-  background: #f5f7f6;
+  --color-primary: #1d4ed8;
+  --color-primary-hover: #1e40af;
+  --color-primary-contrast: #ffffff;
+  --color-sidebar-bg: #0f2347;
+  --color-sidebar-text: #ffffff;
+  --color-sidebar-text-muted: rgba(255, 255, 255, 0.7);
+  --color-sidebar-hover: rgba(255, 255, 255, 0.08);
+  --color-sidebar-active: rgba(255, 255, 255, 0.16);
+  --color-sidebar-divider: rgba(255, 255, 255, 0.12);
+  --color-bg: #f5f7fa;
+  --color-surface: #ffffff;
+  --color-border: #e2e8f0;
+  --color-table-header: #f1f5f9;
+  --color-text: #0f172a;
+  --color-text-muted: #596779;
+  --color-chip-bg: #e8effc;
+  --color-chip-text: #1e3a8a;
+  --color-success-bg: #dcf5e7;
+  --color-success-text: #166534;
+  --color-neutral-bg: #eceff4;
+  --color-neutral-text: #475569;
+  --color-danger: #b42318;
+  --color-danger-bg: #fdecea;
+  --color-warning: #754515;
+  --color-warning-bg: #fff0dc;
+  --color-focus-ring: #3b82f6;
+  --color-focus-ring-sidebar: #93c5fd;
+  --color-focus-halo: color-mix(in srgb, var(--color-focus-ring) 20%, transparent);
+  --color-backdrop: rgba(16, 24, 20, 0.48);
+  --radius-sm: 6px;
+  --radius-md: 10px;
+  --radius-full: 999px;
+  --shadow-card: 0 1px 2px rgba(16, 24, 20, 0.06);
+  --shadow-popover: 0 8px 24px rgba(16, 24, 20, 0.16);
+  --transition-ui: 120ms ease;
+  font-family: Inter, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  font-size: 14px;
+  line-height: 1.5;
+  color: var(--color-text);
+  background: var(--color-bg);
   font-synthesis: none;
   text-rendering: optimizeLegibility;
   -webkit-font-smoothing: antialiased;
@@ -9,27 +46,37 @@
 
 * { box-sizing: border-box; }
 body { min-width: 280px; margin: 0; }
-button, input { font: inherit; }
+button, input, select, textarea { font: inherit; }
 
-button:focus-visible, input:focus-visible {
-  outline: 2px solid #2f6e55;
-  outline-offset: 3px;
+button, input, select, textarea, a {
+  transition: background-color var(--transition-ui), color var(--transition-ui), border-color var(--transition-ui);
+}
+
+:is(button, a, summary, input, select, textarea, [tabindex="0"]):focus-visible {
+  outline: 2px solid var(--color-focus-ring);
+  outline-offset: 2px;
+}
+
+:is(input, select, textarea):focus-visible {
+  border-color: var(--color-primary);
+  box-shadow: 0 0 0 3px var(--color-focus-halo);
 }
 
 .portal {
   display: grid;
   place-items: center;
   min-height: 100svh;
-  padding: 28px 16px;
+  padding: 32px 16px;
 }
 
 .access-content {
   width: min(100%, 440px);
   min-width: 0;
-  padding: clamp(22px, 6vw, 32px);
-  border: 1px solid #d8e1dc;
-  border-radius: 12px;
-  background: #fff;
+  padding: 24px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-card);
+  background: var(--color-surface);
 }
 
 .access-brand {
@@ -38,12 +85,12 @@ button:focus-visible, input:focus-visible {
   gap: 11px;
   padding-bottom: 18px;
   margin-bottom: 22px;
-  border-bottom: 1px solid #e2e9e5;
+  border-bottom: 1px solid var(--color-border);
 }
 
 .access-brand p {
   margin: 2px 0 0;
-  color: #4c6258;
+  color: var(--color-text-muted);
   font-size: .8rem;
   line-height: 1.45;
 }
@@ -54,27 +101,27 @@ button:focus-visible, input:focus-visible {
   place-items: center;
   width: 34px;
   height: 34px;
-  border-radius: 8px;
-  background: #1d503c;
-  color: #fff;
+  border-radius: var(--radius-md);
+  background: var(--color-primary);
+  color: var(--color-surface);
   font-size: 1rem;
   font-weight: 700;
   letter-spacing: normal;
 }
 
-.access-content h1 {
+:is(.access-content, .workspace-profile, .directory-heading) h1 {
   margin: 0;
-  font-size: 1.7rem;
-  font-weight: 650;
+  font-size: 28px;
+  font-weight: 600;
   line-height: 1.2;
-  letter-spacing: -.025em;
+  letter-spacing: -.01em;
 }
 
 .access-content h1:focus { outline: none; }
 
 .intro {
   margin: 14px 0 0;
-  color: #4c6258;
+  color: var(--color-text-muted);
   line-height: 1.55;
 }
 
@@ -85,21 +132,19 @@ button:focus-visible, input:focus-visible {
 }
 
 .field { display: grid; gap: 9px; }
-.field label { font-size: 0.9rem; font-weight: 650; }
+.field label { font-size: 0.9rem; font-weight: 600; }
 
-.field input {
+.field :is(input, select, textarea) {
   width: 100%;
-  height: 52px;
-  padding: 0 14px;
-  border: 1px solid #aebeb5;
-  border-radius: 8px;
-  background: #fff;
-  color: #172b25;
+  min-height: 40px;
+  padding: 8px 12px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface);
+  color: var(--color-text);
 }
 
-.field input::placeholder { color: #65796d; }
-.access-content .field input { height: 44px; }
-.access-content .primary-button { min-height: 44px; }
+.field input::placeholder { color: var(--color-text-muted); }
 .password-field { position: relative; }
 .password-field input { padding-right: 76px; }
 
@@ -110,47 +155,52 @@ button:focus-visible, input:focus-visible {
   border: 0;
   border-radius: 5px;
   background: transparent;
-  color: #2d644e;
+  color: var(--color-primary);
   font-size: 0.85rem;
   font-weight: 700;
   cursor: pointer;
 }
 
-.password-toggle:hover { background: #edf4ee; }
+.password-toggle:hover { background: var(--color-table-header); }
 
 .primary-button {
   position: relative;
-  min-height: 52px;
+  min-height: 40px;
   width: 100%;
-  padding: 10px 42px;
+  padding: 0 16px;
   border: 1px solid transparent;
-  border-radius: 8px;
-  background: #1d503c;
-  color: #fff;
-  font-weight: 650;
+  border-radius: var(--radius-md);
+  background: var(--color-primary);
+  color: var(--color-primary-contrast);
+  font-weight: 600;
   cursor: pointer;
 }
 
-.primary-button:hover:enabled { background: #143d2d; }
-.primary-button:disabled { opacity: 0.75; cursor: progress; }
+.primary-button:hover:enabled { background: var(--color-primary-hover); }
+:is(.primary-button, .secondary-button, .ghost-button, .danger-button):disabled { opacity: 0.5; cursor: not-allowed; }
+.primary-button:active:enabled { background: var(--color-primary-hover); }
+.ghost-button, .danger-button { min-height: 40px; padding: 0 16px; border: 1px solid transparent; border-radius: var(--radius-md); background: transparent; color: var(--color-text); font-weight: 600; cursor: pointer; }
+.ghost-button:hover:enabled, .ghost-button:active:enabled { background: var(--color-table-header); }
+.danger-button { background: var(--color-danger-bg); color: var(--color-danger); }
+.danger-button:hover:enabled, .danger-button:active:enabled { border-color: var(--color-danger); }
 
 .access-help {
   margin: 18px 0 0;
-  color: #4c6258;
+  color: var(--color-text-muted);
   font-size: 0.875rem;
   line-height: 1.6;
 }
 
 .access-assistance { margin: 16px 0 0; font-size: .875rem; }
-.access-assistance a { color: #1d503c; }
+.access-assistance a { color: var(--color-primary); }
 
 .notice {
   margin: 18px 0;
   padding: 12px 14px;
-  border: 1px solid #e7bdba;
-  border-radius: 8px;
-  background: #fff2f0;
-  color: #8b332d;
+  border: 1px solid var(--color-danger-bg);
+  border-radius: var(--radius-md);
+  background: var(--color-danger-bg);
+  color: var(--color-danger);
   font-size: 0.9rem;
   line-height: 1.5;
 }
@@ -162,11 +212,11 @@ button:focus-visible, input:focus-visible {
   gap: 16px;
   margin: 28px 0;
   padding: 20px 0;
-  border-block: 1px solid #d9e1da;
+  border-block: 1px solid var(--color-border);
   overflow-wrap: anywhere;
 }
 
-.account-details dt { color: #4c6258; font-size: 0.85rem; font-weight: 650; }
+.account-details dt { color: var(--color-text-muted); font-size: 0.85rem; font-weight: 600; }
 .account-details dd { margin: 4px 0 0; }
 
 .role-list {
@@ -180,12 +230,16 @@ button:focus-visible, input:focus-visible {
 
 .role-list li {
   padding: 4px 10px;
-  border: 1px solid #c8dfcf;
-  border-radius: 999px;
-  background: #e9f4eb;
-  color: #204f3b;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-full);
+  background: var(--color-success-bg);
+  color: var(--color-chip-text);
   font-size: 0.825rem;
-  font-weight: 650;
+  font-weight: 600;
+  white-space: nowrap;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 @media (max-width: 480px) {

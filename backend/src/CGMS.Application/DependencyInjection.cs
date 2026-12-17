@@ -17,6 +17,7 @@ public static class DependencyInjection
         .AddScoped<UniversityProvisioningService>()
         .AddScoped<AdminBootstrapService>()
         .AddScoped<AdministrationService>()
+        .AddScoped<StaffInvitationService>()
         .AddScoped<GrievanceCategoryService>()
         .AddScoped<ComplianceObligationService>()
         .AddScoped<ComplianceTaskService>()

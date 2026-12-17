@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { createDepartment, getDirectory, roleLabel } from '../features/admin/api'
+import { createDepartment, getDirectory, inviteStaff, roleLabel } from '../features/admin/api'
 import type { AdminDirectory, ManagedDepartment, ManagedUser, RoleGrant } from '../features/admin/api'
 import { FormDialog } from '../shared/FormDialog'
 import { DepartmentDirectory } from '../features/admin/DepartmentDirectory'
@@ -7,6 +7,7 @@ import { GrievanceCategories } from '../features/admin/GrievanceCategories'
 import { WorkflowDeadlines } from '../features/admin/WorkflowDeadlines'
 import { AuditLog } from '../features/admin/AuditLog'
 import { UserDialog } from '../features/admin/UserDialog'
+import { StaffInvitations } from '../features/admin/StaffInvitations'
 import { UserDirectory } from '../features/admin/UserDirectory'
 import type { Account } from '../features/auth/api'
 import { AdminLayout } from '../widgets/AdminLayout'
@@ -18,8 +19,8 @@ type AdminDashboardProps = {
   account: Account; onSignedOut: () => void; onOpenCompliance?: () => void;
   onOpenTasks?: () => void; onOpenGrievances?: () => void; onOpenIntake?: () => void
 }
-type Editor = { mode: 'create-user' | 'create-department' } | { mode: 'assign' | 'department'; user: ManagedUser }
-type DirectoryNotice = { message: string; createdUserId?: string }
+type Editor = { mode: 'invite-staff' | 'create-department' } | { mode: 'assign' | 'department'; user: ManagedUser }
+
 
 export function AdminDashboardPage({
   account, onSignedOut, onOpenCompliance, onOpenTasks, onOpenGrievances, onOpenIntake,
@@ -31,7 +32,7 @@ export function AdminDashboardPage({
   const [section, setSection] = useState<AdminSection>('users')
   const [departmentFilter, setDepartmentFilter] = useState('')
   const [editor, setEditor] = useState<Editor | null>(null)
-  const [notice, setNotice] = useState<DirectoryNotice | null>(null)
+  const [notice, setNotice] = useState<{ message: string } | null>(null)
   const heading = useRef<HTMLHeadingElement>(null)
 
   useEffect(() => {
@@ -51,11 +52,9 @@ export function AdminDashboardPage({
     return () => controller.abort()
   }, [attempt])
 
-  function addUser(user: ManagedUser) {
-    setDirectory((current) => current && { ...current, users: [...current.users, user] })
-    setSearch('')
-    setDepartmentFilter('')
-    setNotice({ message: `Created ${user.displayName}.`, createdUserId: user.id })
+  function refreshDirectory() {
+    setLoadError('')
+    setAttempt((current) => current + 1)
   }
 
   function openRoleEditor(user: ManagedUser) {
@@ -114,7 +113,6 @@ export function AdminDashboardPage({
     .filter((user) => membership === undefined || user.departmentId === membership)
     .filter((user) => user.displayName.toLowerCase().includes(query) || user.email.toLowerCase().includes(query))
     .sort((first, second) => first.displayName.localeCompare(second.displayName) || first.email.localeCompare(second.email))
-  const createdUser = directory?.users.find((user) => user.id === notice?.createdUserId)
   const showingDepartments = section === 'departments'
 
   return (
@@ -127,16 +125,18 @@ export function AdminDashboardPage({
       <header className="directory-heading">
         <div>
           <h1 ref={heading} tabIndex={-1}>{showingDepartments ? 'Departments' : 'User management'}</h1>
+          <p>{showingDepartments ? 'Manage department members and escalation contacts.' : 'Invite staff and manage their department and role assignments.'}</p>
         </div>
-        <button className="primary-button dashboard-create" type="button" disabled={!directory}
-          onClick={() => { setNotice(null); setEditor({ mode: showingDepartments ? 'create-department' : 'create-user' }) }}>
-          <span aria-hidden="true">+</span> {showingDepartments ? 'Create department' : 'Create user'}
-        </button>
+        <div className="directory-actions">
+          {!showingDepartments && <button className="secondary-button" type="button" onClick={refreshDirectory}>Refresh directory</button>}
+          <button className="primary-button dashboard-create" type="button" disabled={!directory}
+            onClick={() => { setNotice(null); setEditor({ mode: showingDepartments ? 'create-department' : 'invite-staff' }) }}>
+            <span aria-hidden="true">+</span> {showingDepartments ? 'Create department' : 'Invite staff'}
+          </button>
+        </div>
       </header>
       <div className={notice ? 'directory-success admin-directory-notice' : undefined}>
         <span role="status">{notice?.message}</span>
-        {createdUser && <button className="secondary-button" type="button"
-          onClick={() => openRoleEditor(createdUser)}>Assign role now</button>}
       </div>
       {loadError ? (
         <div className="directory-state">
@@ -150,10 +150,13 @@ export function AdminDashboardPage({
         <DepartmentDirectory departments={directory.departments} users={directory.users} onViewUsers={viewDepartmentUsers}
           onContactSaved={saveDepartmentContact} />
       ) : (
-        <UserDirectory users={users ?? []} total={directory.users.length} departments={directory.departments}
-          search={search} departmentFilter={departmentFilter} onSearch={setSearch} onDepartmentFilter={setDepartmentFilter}
-          onAssignRole={openRoleEditor}
-          onChangeDepartment={(user) => { setNotice(null); setEditor({ mode: 'department', user }) }} />
+        <>
+          <UserDirectory users={users ?? []} total={directory.users.length} departments={directory.departments}
+            search={search} departmentFilter={departmentFilter} onSearch={setSearch} onDepartmentFilter={setDepartmentFilter}
+            onAssignRole={openRoleEditor}
+            onChangeDepartment={(user) => { setNotice(null); setEditor({ mode: 'department', user }) }} />
+          <StaffInvitations revision={attempt} refresh={refreshDirectory} />
+        </>
       )}
       {editor?.mode === 'create-department' && (
         <FormDialog title="Create department" submitLabel="Create department" onClose={() => setEditor(null)}
@@ -164,8 +167,27 @@ export function AdminDashboardPage({
           </div>
         </FormDialog>
       )}
-      {editor?.mode === 'create-user' && directory && (
-        <UserDialog mode="create" departments={directory.departments} onCreated={addUser} onClose={() => setEditor(null)} />
+      {editor?.mode === 'invite-staff' && (
+        <FormDialog title="Invite staff" submitLabel="Send invitation" onClose={() => setEditor(null)}
+          onSubmit={async (fields) => {
+            const sent = await inviteStaff(String(fields.get('email') ?? ''), String(fields.get('department') ?? '') || null)
+            setNotice({ message: "Invitation sent to " + sent.email + "." })
+            refreshDirectory()
+          }}>
+          <div className="field">
+            <label htmlFor="staff-invite-email">Email address</label>
+            <input id="staff-invite-email" name="email" type="email" maxLength={254} required />
+          </div>
+          <div className="field">
+            <label htmlFor="staff-invite-department">Department</label>
+            <select id="staff-invite-department" name="department" aria-describedby="staff-invite-department-hint">
+              <option value="">Unassigned</option>
+              {directory?.departments.map((department) =>
+                <option key={department.id} value={department.id}>{department.name}</option>)}
+            </select>
+            <p className="field-hint" id="staff-invite-department-hint">Optional. Staff join this department after accepting. Assign roles in User management.</p>
+          </div>
+        </FormDialog>
       )}
       {editor?.mode === 'department' && directory && (
         <UserDialog mode="department" user={editor.user} departments={directory.departments}

@@ -22,11 +22,11 @@
 }
 
 .case-list li {
-  border-top: 1px solid #e2e9e2;
+  border-top: 1px solid var(--color-border);
 }
 
 .case-list li:last-child .case-list-item {
-  border-radius: 0 0 13px 13px;
+  border-radius: 0 0 var(--radius-md) var(--radius-md);
 }
 
 .case-list-item {
@@ -38,19 +38,19 @@
   padding: 12px 14px;
   border: 0;
   border-left: 3px solid transparent;
-  background: #fff;
-  color: #172b25;
+  background: var(--color-surface);
+  color: var(--color-text);
   text-align: left;
   cursor: pointer;
 }
 
 .case-list-item:hover,
 .case-list-item[aria-pressed='true'] {
-  background: #edf4ed;
+  background: var(--color-table-header);
 }
 
 .case-list-item[aria-pressed='true'] {
-  border-left-color: #2f6e55;
+  border-left-color: var(--color-focus-ring);
 }
 
 .case-list-item:focus-visible {
@@ -59,13 +59,13 @@
 
 .case-list-title {
   overflow-wrap: anywhere;
-  font-weight: 650;
+  font-weight: 600;
 }
 
 .case-list-meta {
   grid-row: 2;
   overflow-wrap: anywhere;
-  color: #4c6258;
+  color: var(--color-text-muted);
   font-size: .8rem;
 }
 
@@ -73,14 +73,13 @@
   grid-row: 3;
   grid-column: 1;
   overflow-wrap: anywhere;
-  color: #4c6258;
+  color: var(--color-text-muted);
   font-size: .8rem;
 }
 
 .case-list-item .grievance-status {
   grid-row: 1 / span 2;
   grid-column: 2;
-  max-width: 8rem;
 }
 
 .case-jump { display: none; }
@@ -89,15 +88,15 @@
   display: inline-block;
   padding: 4px 8px;
   border-radius: 6px;
-  background: #eef3fa;
-  color: #294969;
+  background: var(--color-neutral-bg);
+  color: var(--color-neutral-text);
   font-size: .8rem;
-  font-weight: 650;
+  font-weight: 600;
   overflow-wrap: anywhere;
 }
 
-.grievance-status-resolved { background: #e4f2e8; color: #22553b; }
-.grievance-status-closed { background: #edf0ee; color: #3c5348; }
+.grievance-status-resolved { background: var(--color-success-bg); color: var(--color-success-text); }
+.grievance-status-closed { background: var(--color-neutral-bg); color: var(--color-neutral-text); }
 
 #selected-grievance { scroll-margin-top: 16px; }
 
@@ -109,11 +108,11 @@
   gap: 8px 16px;
 }
 
-.grievance-next-action { background: #f0f6f1; }
+.grievance-next-action { background: var(--color-table-header); }
 .grievance-next-action h3 { font-size: 1rem; }
 .grievance-next-action p { margin: 6px 0 0; }
 .grievance-actions { margin-top: 12px; }
-.grievance-outcome { background: #fafcfb; }
+.grievance-outcome { background: var(--color-table-header); }
 .grievance-copy-notice { margin: 0 24px 12px; }
 .grievance-action-notice { margin: 12px 24px 0; }
 
@@ -123,7 +122,7 @@
 }
 
 .grievance-detail-section + .grievance-detail-section {
-  border-top: 1px solid #e2e9e2;
+  border-top: 1px solid var(--color-border);
 }
 
 .grievance-detail h2,
@@ -143,7 +142,7 @@
 .case-reference {
   font-family: Consolas, 'Courier New', monospace;
   font-size: .88rem;
-  color: #315647;
+  color: var(--color-text-muted);
 }
 
 .case-metadata {
@@ -154,9 +153,9 @@
 }
 
 .case-metadata dt {
-  color: #4c6258;
+  color: var(--color-text-muted);
   font-size: .85rem;
-  font-weight: 650;
+  font-weight: 600;
 }
 
 .case-metadata dd {
@@ -179,11 +178,11 @@
 
 .investigation-entries li {
   padding: 12px;
-  border: 1px solid #d9e4db;
-  border-radius: 8px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
 }
 
-.investigation-entries time { color: #4c6258; font-size: .85rem; }
+.investigation-entries time { color: var(--color-text-muted); font-size: .85rem; }
 
 .grievance-form-card {
   max-width: 760px;
@@ -205,17 +204,18 @@
 .grievance-form-card textarea {
   width: 100%;
   padding: 10px 14px;
-  border: 1px solid #aebeb5;
-  border-radius: 8px;
-  color: #172b25;
-  background: #fff;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  color: var(--color-text);
+  background: var(--color-surface);
   font: inherit;
 }
 
-.grievance-form-card select { min-height: 52px; }
+.grievance-detail h2 { font-size: 18px; font-weight: 600; }
+.grievance-form-card select { min-height: 40px; }
 .grievance-form-card textarea { resize: vertical; }
 .grievance-form-card select:focus-visible,
-.grievance-form-card textarea:focus-visible { outline: 2px solid #2f6e55; outline-offset: 3px; }
+.grievance-form-card textarea:focus-visible { outline: 2px solid var(--color-focus-ring); outline-offset: 3px; }
 .grievance-form-card .notice { margin: 0; }
 
 @media (max-width: 900px) {
@@ -224,8 +224,8 @@
   .case-jump {
     display: inline-block;
     margin: 0 18px 12px;
-    color: #22553b;
-    font-weight: 650;
+    color: var(--color-success-text);
+    font-weight: 600;
   }
 }
 

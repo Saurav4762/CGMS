@@ -30,7 +30,7 @@ public sealed class AdminBootstrapService(IWorkflowStore database, IPasswordHash
 
     public async Task<string?> CreateAsync(AdminAccount account, string password, CancellationToken cancellationToken = default)
     {
-        if (!IsValidPassword(password)) return "Use a password of 12 to 1024 characters.";
+        if (!AccountLogin.IsValidPassword(password)) return AccountLogin.PasswordLengthError;
 
         var user = new User { Email = account.Email, NormalizedEmail = account.NormalizedEmail, DisplayName = account.DisplayName };
         user.PasswordHash = passwords.Hash(user, password);
@@ -56,9 +56,6 @@ public sealed class AdminBootstrapService(IWorkflowStore database, IPasswordHash
             return "The account or role assignments changed during setup. Run the command again to check.";
         }
     }
-
-    public static bool IsValidPassword(string? password) =>
-        password?.Length is >= AccountLogin.MinPasswordLength and <= AccountLogin.MaxPasswordLength;
 
     private IQueryable<UserRole> AdministratorGrants(Guid roleId) =>
         database.Query<UserRole>().Where(grant => grant.RoleId == roleId && grant.DepartmentId == null);

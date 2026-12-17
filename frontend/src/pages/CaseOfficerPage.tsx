@@ -1,3 +1,4 @@
+import { WorkspaceNavButton } from '../widgets/WorkspaceNavButton'
 import { useEffect, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import type { Account } from '../features/auth/api'
@@ -46,7 +47,7 @@ export function CaseOfficerPage({ account, onSignedOut, navigation }: CaseOffice
   return (
     <WorkspaceLayout name={account.displayName} role="Case Officer" onSignedOut={onSignedOut} navigation={<>
       {navigation}
-      <button className="admin-nav-link" type="button" aria-current="page" onClick={() => heading.current?.focus()}>Assigned cases</button>
+      <WorkspaceNavButton aria-current="page" onClick={() => heading.current?.focus()}>Assigned cases</WorkspaceNavButton>
     </>}>
       <header className="directory-heading">
         <h1 ref={heading} tabIndex={-1}>Assigned cases</h1>

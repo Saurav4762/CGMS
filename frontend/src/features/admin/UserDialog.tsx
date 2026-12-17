@@ -1,10 +1,9 @@
 import { useState } from 'react'
 import { FormDialog } from '../../shared/FormDialog'
-import { assignRole, createUser, roleLabel, setUserDepartment } from './api'
+import { assignRole, roleLabel, setUserDepartment } from './api'
 import type { CatalogEntry, ManagedUser, RoleGrant } from './api'
 
 type UserDialogProps = { onClose: () => void; departments: CatalogEntry[] } & (
-  | { mode: 'create'; onCreated: (user: ManagedUser) => void }
   | { mode: 'assign'; user: ManagedUser; roles: CatalogEntry[];
       onAssigned: (user: ManagedUser, grant: RoleGrant) => void }
   | { mode: 'department'; user: ManagedUser; onDepartmentChanged: (userId: string, departmentId: string | null) => void }
@@ -44,58 +43,21 @@ export function UserDialog(props: UserDialogProps) {
     )
   }
 
-  if (props.mode === 'department') {
-    return (
-      <FormDialog title="Change department" submitLabel="Save department" description={`${props.user.displayName} · ${props.user.email}`} onClose={props.onClose}
-        onSubmit={async (fields) => {
-          const { userId, departmentId } = await setUserDepartment(
-            props.user.id, String(fields.get('department') ?? '') || null,
-          )
-          props.onDepartmentChanged(userId, departmentId)
-        }}>
-        <div className="field">
-          <label htmlFor="user-department">Department</label>
-          <select id="user-department" name="department" defaultValue={props.user.departmentId ?? ''}>
-            <option value="">Unassigned</option>
-            {departmentOptions}
-          </select>
-          <p className="field-hint">Use Assign role to grant access within a department.</p>
-        </div>
-      </FormDialog>
-    )
-  }
-
   return (
-    <FormDialog title="Create user" submitLabel="Create user" onClose={props.onClose}
+    <FormDialog title="Change department" submitLabel="Save department" description={`${props.user.displayName} · ${props.user.email}`} onClose={props.onClose}
       onSubmit={async (fields) => {
-        const user = await createUser({
-          displayName: String(fields.get('displayName') ?? ''),
-          email: String(fields.get('email') ?? ''),
-          password: String(fields.get('password') ?? ''),
-          departmentId: String(fields.get('department') ?? '') || null,
-        })
-        props.onCreated(user)
+        const { userId, departmentId } = await setUserDepartment(
+          props.user.id, String(fields.get('department') ?? '') || null,
+        )
+        props.onDepartmentChanged(userId, departmentId)
       }}>
       <div className="field">
-        <label htmlFor="new-user-name">Full name</label>
-        <input id="new-user-name" name="displayName" autoComplete="off" maxLength={200} required />
-      </div>
-      <div className="field">
-        <label htmlFor="new-user-email">Email address</label>
-        <input id="new-user-email" name="email" type="email" autoComplete="off" maxLength={254} required />
-      </div>
-      <div className="field">
-        <label htmlFor="new-user-department">Department</label>
-        <select id="new-user-department" name="department">
+        <label htmlFor="user-department">Department</label>
+        <select id="user-department" name="department" defaultValue={props.user.departmentId ?? ''}>
           <option value="">Unassigned</option>
           {departmentOptions}
         </select>
-      </div>
-      <div className="field">
-        <label htmlFor="new-user-password">Initial password</label>
-        <input id="new-user-password" name="password" type="password" autoComplete="new-password"
-          minLength={12} maxLength={1024} required aria-describedby="password-guide" />
-        <p id="password-guide" className="field-hint">Use at least 12 characters.</p>
+        <p className="field-hint">Use Assign role to grant access within a department.</p>
       </div>
     </FormDialog>
   )

@@ -1,6 +1,6 @@
 .audit-filters { justify-content: flex-start; align-items: end; gap: 12px; }
-.audit-filters label { display: block; margin-bottom: 6px; color: #385548; font-size: .85rem; font-weight: 650; }
-.audit-result-status { padding: 0 24px 12px; color: #4c6258; font-size: .85rem; }
+.audit-filters label { display: block; margin-bottom: 6px; color: var(--color-text-muted); font-size: .85rem; font-weight: 600; }
+.audit-result-status { padding: 0 24px 12px; color: var(--color-text-muted); font-size: .85rem; }
 .audit-result-status:empty { padding: 0; }
 
 .audit-events { margin: 0; padding: 0; list-style: none; }
@@ -11,7 +11,7 @@
   align-items: start;
   gap: 12px 24px;
   padding: 14px 24px;
-  border-top: 1px solid #e2e9e2;
+  border-top: 1px solid var(--color-border);
   overflow-wrap: anywhere;
 }
 
@@ -36,12 +36,12 @@
 .audit-event-reference { flex-basis: 100%; }
 
 .audit-event-meta dt,
-.audit-changes dt { color: #4c6258; font-size: .8rem; font-weight: 650; }
+.audit-changes dt { color: var(--color-text-muted); font-size: .8rem; font-weight: 600; }
 .audit-event-meta dd,
 .audit-changes dd { margin: 2px 0 0; font-size: .875rem; }
-.audit-event-meta code { color: #385548; font-size: .8rem; }
+.audit-event-meta code { color: var(--color-text-muted); font-size: .8rem; }
 
-.audit-actor-id { margin-top: 4px; color: #385548; font-size: .78rem; }
+.audit-actor-id { margin-top: 4px; color: var(--color-text-muted); font-size: .78rem; }
 .audit-actor-id summary { cursor: pointer; }
 
 .audit-changes {
@@ -49,12 +49,12 @@
   gap: 8px;
   margin: 0;
   padding: 10px 12px;
-  border-radius: 8px;
-  background: #f0f5f1;
+  border-radius: var(--radius-md);
+  background: var(--color-table-header);
 }
 
-.audit-previous, .audit-change-arrow { color: #4c6258; }
-.audit-pagination { padding: 12px 24px; border-top: 1px solid #e2e9e2; }
+.audit-previous, .audit-change-arrow { color: var(--color-text-muted); }
+.audit-pagination { padding: 12px 24px; border-top: 1px solid var(--color-border); }
 
 @media (max-width: 900px) {
   .audit-event { grid-template-columns: minmax(0, 1fr); }

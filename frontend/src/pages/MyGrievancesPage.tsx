@@ -1,3 +1,4 @@
+import { WorkspaceNavButton } from '../widgets/WorkspaceNavButton'
 import { useEffect, useRef, useState } from 'react'
 import type { Account } from '../features/auth/api'
 import { getFilerWorkspace } from '../features/grievances/api'
@@ -73,14 +74,14 @@ export function MyGrievancesPage({
     <WorkspaceLayout name={account.displayName} role="Filer" onSignedOut={onSignedOut}
       navigation={(
         <>
-          {onOpenAdmin && <button className="admin-nav-link" type="button" onClick={onOpenAdmin}>Administration</button>}
-          {onOpenRegister && <button className="admin-nav-link" type="button" onClick={onOpenRegister}>Obligation register</button>}
-          {onOpenTasks && <button className="admin-nav-link" type="button" onClick={onOpenTasks}>My Tasks</button>}
-          {onOpenIntake && <button className="admin-nav-link" type="button" onClick={onOpenIntake}>Intake queue</button>}
-          <button className="admin-nav-link" type="button" aria-current={view === 'cases' ? 'page' : undefined}
-            onClick={() => setView('cases')}>My grievances</button>
-          <button className="admin-nav-link" type="button" aria-current={view === 'submit' ? 'page' : undefined}
-            disabled={!workspace} onClick={() => { setReceipt(''); setView('submit') }}>Submit grievance</button>
+          {onOpenAdmin && <WorkspaceNavButton onClick={onOpenAdmin}>Administration</WorkspaceNavButton>}
+          {onOpenRegister && <WorkspaceNavButton onClick={onOpenRegister}>Obligation register</WorkspaceNavButton>}
+          {onOpenTasks && <WorkspaceNavButton onClick={onOpenTasks}>My Tasks</WorkspaceNavButton>}
+          {onOpenIntake && <WorkspaceNavButton onClick={onOpenIntake}>Intake queue</WorkspaceNavButton>}
+          <WorkspaceNavButton aria-current={view === 'cases' ? 'page' : undefined}
+            onClick={() => setView('cases')}>My grievances</WorkspaceNavButton>
+          <WorkspaceNavButton aria-current={view === 'submit' ? 'page' : undefined}
+            disabled={!workspace} onClick={() => { setReceipt(''); setView('submit') }}>Submit grievance</WorkspaceNavButton>
         </>
       )}>
       {view === 'submit' && workspace ? (

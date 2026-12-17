@@ -16,7 +16,7 @@
   justify-content: space-between;
   gap: 8px 16px;
   padding: 10px 24px;
-  border-top: 1px solid #e2e9e2;
+  border-top: 1px solid var(--color-border);
 }
 
 .workflow-record h3 { margin: 0; font-size: .95rem; }
@@ -33,7 +33,7 @@
   padding: 12px 20px 18px;
 }
 
-.workflow-fieldset legend { padding: 0 6px; font-size: 1.15rem; font-weight: 700; }
+.workflow-fieldset legend { padding: 0 6px; font-size: 18px; font-weight: 600; }
 
 .workflow-save {
   display: flex;

@@ -9,11 +9,15 @@ export function SignOutControl({ onSignedOut }: { onSignedOut: () => void }) {
     <>
       <button className="secondary-button" type="button" aria-haspopup="dialog" aria-expanded={confirming}
         onClick={() => setConfirming(true)}>Sign out</button>
-      {confirming && <FormDialog compact title="Are you sure you want to exit?" submitLabel="Sign out"
-        busyLabel="Signing out…" onClose={() => setConfirming(false)} onSubmit={async () => {
-          await signOut()
-          onSignedOut()
-        }} />}
+      {confirming && <SignOutDialog onClose={() => setConfirming(false)} onSignedOut={onSignedOut} />}
     </>
   )
+}
+
+export function SignOutDialog({ onClose, onSignedOut }: { onClose: () => void; onSignedOut: () => void }) {
+  return <FormDialog compact title="Are you sure you want to exit?" submitLabel="Sign out"
+    busyLabel="Signing out…" onClose={onClose} onSubmit={async () => {
+      await signOut()
+      onSignedOut()
+    }} />
 }
