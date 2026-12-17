@@ -3,7 +3,7 @@ import { FormDialog } from '../../shared/FormDialog'
 import { readJsonResponse, writeWithCsrf } from '../../shared/api'
 import type { CatalogEntry } from './api'
 
-type Entry = { studentNumber: number; displayName: string; email: string; departmentId: string; departmentName: string }
+import type { Entry } from './rosterExcel'
 const denied = 'You need System Administrator access to manage the student roster.'
 
 export function StudentRoster() {
@@ -13,6 +13,8 @@ export function StudentRoster() {
   const [query, setQuery] = useState('')
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
+  const [exporting, setExporting] = useState(false)
+  const [exportError, setExportError] = useState('')
   const [importing, setImporting] = useState(false)
   const [editing, setEditing] = useState(false)
   const [revision, setRevision] = useState(0)
@@ -35,6 +37,20 @@ export function StudentRoster() {
     return () => controller.abort()
   }, [revision])
 
+  async function exportRoster() {
+    setExporting(true)
+    setExportError('')
+    try {
+      const { downloadRoster } = await import('./rosterExcel')
+      const response = await fetch('/api/admin/student-roster', { cache: 'no-store' })
+      await downloadRoster(await readJsonResponse<Entry[]>(response, denied))
+    } catch (failure) {
+      setExportError(failure instanceof Error ? failure.message : 'Could not export the student roster.')
+    } finally {
+      setExporting(false)
+    }
+  }
+
   const match = query.trim().toLowerCase()
   const visible = students?.filter((student) => [String(student.studentNumber), student.displayName, student.email, student.departmentName]
     .some((value) => value.toLowerCase().includes(match)))
@@ -44,12 +60,15 @@ export function StudentRoster() {
       <header className="directory-heading">
         <div><h1 ref={heading} tabIndex={-1}>Student roster</h1><p>Create student IDs for grievance submission and tracking.</p></div>
         <div className="directory-actions">
+          <button className="secondary-button" type="button" disabled={students === null || exporting}
+            onClick={exportRoster}>{exporting ? 'Exporting…' : 'Export to Excel'}</button>
           <button className="secondary-button" type="button" disabled={!departments.length}
             onClick={() => setImporting(true)}>Import Excel</button>
           <button className="primary-button" type="button" disabled={!departments.length}
             onClick={() => setEditing(true)}>Add student</button>
         </div>
       </header>
+      {exportError && <p className="notice" role="alert">{exportError}</p>}
       {notice && <p className="directory-success" role="status">{notice}</p>}
       {error && <div><p className="notice" role="alert">{error}</p>
         <button className="secondary-button" type="button" onClick={() => setRevision((value) => value + 1)}>Retry</button>

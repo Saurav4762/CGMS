@@ -1,6 +1,8 @@
 import { Workbook, ValueType } from 'exceljs'
 import type { CatalogEntry } from './api'
 
+export type Entry = { studentNumber: number; displayName: string; email: string; departmentId: string; departmentName: string }
+
 const headers = ['Name', 'Email', 'Department']
 
 export async function downloadTemplate(departments: CatalogEntry[]) {
@@ -10,15 +12,32 @@ export async function downloadTemplate(departments: CatalogEntry[]) {
   const units = workbook.addWorksheet('Departments')
   units.addRow(['Department'])
   departments.forEach((unit) => units.addRow([unit.name]))
-  for (const sheet of [roster, units]) {
-    sheet.columns.forEach((column) => { column.width = 42 })
+  await downloadWorkbook(workbook, 'CGMS-students.xlsx')
+}
+
+export async function downloadRoster(students: Entry[]) {
+  const workbook = new Workbook()
+  const sheet = workbook.addWorksheet('Students')
+  sheet.addRow(['Student ID', ...headers])
+  for (const student of students) {
+    sheet.addRow([String(student.studentNumber).padStart(4, '0'), student.displayName, student.email, student.departmentName])
+  }
+  sheet.autoFilter = 'A1:D1'
+  sheet.getColumn(1).width = 18
+  sheet.getColumn(1).numFmt = '@'
+  await downloadWorkbook(workbook, 'CGMS-student-roster.xlsx')
+}
+
+async function downloadWorkbook(workbook: Workbook, filename: string) {
+  for (const sheet of workbook.worksheets) {
+    sheet.columns.forEach((column) => { if (!column.width) column.width = 42 })
     sheet.getRow(1).font = { bold: true, color: { argb: 'FFFFFFFF' } }
     sheet.getRow(1).fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF174782' } }
     sheet.views = [{ state: 'frozen', ySplit: 1 }]
   }
   const url = URL.createObjectURL(new Blob([await workbook.xlsx.writeBuffer()]))
   const link = document.createElement('a')
-  link.download = 'CGMS-students.xlsx'
+  link.download = filename
   link.href = url
   link.click()
   setTimeout(() => URL.revokeObjectURL(url), 1000)
