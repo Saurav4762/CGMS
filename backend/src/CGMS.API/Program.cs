@@ -10,6 +10,8 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.EntityFrameworkCore;
 
 var builder = WebApplication.CreateBuilder(args);
+if (builder.Environment.IsDevelopment() && builder.Configuration.GetValue<bool>("CGMS_START_LOCAL_SERVICES"))
+    builder.Services.AddHostedService<LocalDevelopmentServices>();
 
 // Add services to the container.
 
