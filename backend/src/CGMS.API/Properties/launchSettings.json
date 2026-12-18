@@ -1,6 +1,22 @@
 ﻿{
   "$schema": "https://json.schemastore.org/launchsettings.json",
   "profiles": {
+    "CGMS Full Stack": {
+      "commandName": "Project",
+      "dotnetRunMessages": true,
+      "launchBrowser": false,
+      "applicationUrl": "http://localhost:5038",
+      "environmentVariables": {
+        "ASPNETCORE_ENVIRONMENT": "Development",
+        "CGMS_START_LOCAL_SERVICES": "true",
+        "StaffInvitations__Enabled": "true",
+        "StaffInvitations__Host": "127.0.0.1",
+        "StaffInvitations__Port": "1025",
+        "StaffInvitations__StartTls": "false",
+        "StaffInvitations__Sender": "cgms@example.test",
+        "StaffInvitations__PublicOrigin": "http://localhost:5174"
+      }
+    },
     "http": {
       "commandName": "Project",
       "dotnetRunMessages": true,
