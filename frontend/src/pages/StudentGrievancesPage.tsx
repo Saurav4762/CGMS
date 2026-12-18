@@ -117,7 +117,7 @@ export function StudentGrievancesPage({ onExit }: { onExit: () => void }) {
       </header>
       {error && <p className="notice" role="alert">{error}</p>}
       {notice && <p className="directory-success" role="status">{notice}</p>}
-      {submitting ? <GrievanceSubmissionPage endpoint={studentGrievancesPath} categories={workspace.categories} departments={workspace.departments} allowsUnassigned={false}
+      {submitting ? <GrievanceSubmissionPage endpoint={studentGrievancesPath} categoryRoutes={workspace.categoryRoutes} departments={workspace.departments} allowsUnassigned={false}
         onCancel={() => setSubmitting(false)} onSubmitted={(receipt) => {
           setSelected(receipt.reference)
           setNotice('Your case reference is ' + receipt.reference + '.')

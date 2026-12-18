@@ -85,7 +85,7 @@ export function MyGrievancesPage({
         </>
       )}>
       {view === 'submit' && workspace ? (
-        <GrievanceSubmissionPage categories={workspace.categories} departments={workspace.departments} allowsUnassigned={workspace.allowsUnassigned}
+        <GrievanceSubmissionPage categoryRoutes={workspace.categoryRoutes} departments={workspace.departments} allowsUnassigned={workspace.allowsUnassigned}
           onSubmitted={trackSubmission} onCancel={() => setView('cases')} />
       ) : (
         <>

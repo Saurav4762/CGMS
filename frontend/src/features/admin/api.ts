@@ -2,7 +2,7 @@ import { readJsonResponse, writeWithCsrf } from '../../shared/api'
 
 export type CatalogEntry = { id: string; name: string }
 export type ManagedDepartment = CatalogEntry & { escalationContactName: string | null; escalationContactEmail: string | null }
-export type ManagedGrievanceCategory = CatalogEntry & { isActive: boolean }
+export type ManagedGrievanceCategory = CatalogEntry & { isActive: boolean; departmentId: string | null }
 export type DeadlinePolicy = {
   complianceReminderDays: number; acknowledgmentHours: number; resolutionHours: number; timeZoneId: string
 }
@@ -80,13 +80,13 @@ export function getGrievanceCategories(signal: AbortSignal) {
   return get<ManagedGrievanceCategory[]>('grievance-categories', signal)
 }
 
-export async function createGrievanceCategory(name: string) {
-  return readResponse<ManagedGrievanceCategory>(await writeWithCsrf(`${adminPath}/grievance-categories`, { name }))
+export async function createGrievanceCategory(name: string, departmentId: string | null) {
+  return readResponse<ManagedGrievanceCategory>(await writeWithCsrf(`${adminPath}/grievance-categories`, { name, departmentId }))
 }
 
-export async function updateGrievanceCategory(id: string, name: string, isActive: boolean) {
+export async function updateGrievanceCategory(id: string, name: string, isActive: boolean, departmentId: string | null) {
   return readResponse<ManagedGrievanceCategory>(await writeWithCsrf(`${adminPath}/grievance-categories/${id}`,
-    { name, isActive }, 'PUT'))
+    { name, isActive, departmentId, clearDepartment: !departmentId }, 'PUT'))
 }
 
 export function getDeadlineSettings(signal: AbortSignal) {

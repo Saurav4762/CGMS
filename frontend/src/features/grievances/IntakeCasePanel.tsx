@@ -16,6 +16,7 @@ export function IntakeCasePanel({ reference, departments, categories, allowsUnas
   const [details, setDetails] = useState<IntakeDetails | null>(null)
   const [error, setError] = useState('')
   const [acknowledging, setAcknowledging] = useState(false)
+  const [destination, setDestination] = useState('')
   const [editor, setEditor] = useState<'category' | 'assign' | null>(null)
 
   useEffect(() => {
@@ -72,8 +73,11 @@ export function IntakeCasePanel({ reference, departments, categories, allowsUnas
           {acknowledging ? 'Acknowledging…' : 'Acknowledge'}
         </button>}
         <button className={categorizeNext ? 'primary-button' : 'secondary-button'} type="button"
-          onClick={() => setEditor('category')} disabled={acknowledging || categories.length === 0}>
-          {needsReview ? 'Review category' : item.category ? 'Change category' : 'Categorize'}
+          onClick={() => {
+            setDestination(item.departmentId ?? '')
+            setEditor('category')
+          }} disabled={acknowledging || categories.length === 0}>
+          {needsReview ? 'Review category' : item.category ? 'Change category or department' : 'Categorize'}
         </button>
         {!submitted && <button className={categorizeNext ? 'secondary-button' : 'primary-button'} type="button"
           onClick={() => setEditor('assign')} disabled={details.officers.length === 0}>Assign officer</button>}
@@ -94,7 +98,7 @@ export function IntakeCasePanel({ reference, departments, categories, allowsUnas
         <p className="case-description">{details.description}</p>
       </div>
       {editor === 'category' && (
-        <FormDialog title="Categorize case" submitLabel={needsReview ? "Confirm category" : "Save category"} description={item.reference}
+        <FormDialog title="Category and department" submitLabel={needsReview ? "Confirm category" : "Save category"} description={item.reference}
           onClose={() => setEditor(null)} onSubmit={async (fields) => {
             const category = String(fields.get('category') ?? '')
             const departmentId = String(fields.get('department') ?? '') || null
@@ -104,7 +108,11 @@ export function IntakeCasePanel({ reference, departments, categories, allowsUnas
           }}>
           <div className="field">
             <label htmlFor="intake-category">Category</label>
-            <select id="intake-category" name="category" defaultValue={activeCategory?.name ?? ''} required>
+            <select id="intake-category" name="category" defaultValue={activeCategory?.name ?? ''} required
+              onChange={(event) => {
+                const route = categories.find((entry) => entry.name === event.target.value)?.departmentId
+                setDestination(route && departments.some((unit) => unit.id === route) ? route : item.departmentId ?? '')
+              }}>
               <option value="">Choose an active category</option>
               {categories.map((entry) => <option key={entry.id} value={entry.name}>{entry.name}</option>)}
             </select>
@@ -112,7 +120,7 @@ export function IntakeCasePanel({ reference, departments, categories, allowsUnas
           </div>
           <div className="field">
             <label htmlFor="intake-department">Department</label>
-            <select id="intake-department" name="department" defaultValue={item.departmentId ?? ''} required={!allowsUnassigned}>
+            <select id="intake-department" name="department" value={destination} onChange={(event) => setDestination(event.target.value)} required={!allowsUnassigned}>
               {allowsUnassigned && <option value="">Unassigned</option>}
               {departments.map((entry) => <option key={entry.id} value={entry.id}>{entry.name}</option>)}
             </select>

@@ -11,6 +11,8 @@ internal sealed class GrievanceCategoryConfiguration : IEntityTypeConfiguration<
         entity.Property(item => item.Name).HasMaxLength(100).IsConcurrencyToken();
         entity.Property(item => item.NormalizedName).HasMaxLength(100);
         entity.Property(item => item.IsActive).IsConcurrencyToken();
+        entity.Property(item => item.DepartmentId).IsConcurrencyToken();
+        entity.HasOne<Department>().WithMany().HasForeignKey(item => item.DepartmentId).OnDelete(DeleteBehavior.Restrict);
         entity.HasIndex(item => item.NormalizedName).IsUnique();
     }
 }

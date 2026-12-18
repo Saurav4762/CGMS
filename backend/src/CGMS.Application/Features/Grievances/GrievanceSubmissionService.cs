@@ -25,8 +25,10 @@ public sealed class GrievanceSubmissionService(IWorkflowStore database, Workflow
             .ToArrayAsync(cancellationToken);
         var categories = await database.Query<GrievanceCategory>().AsNoTracking()
             .Where(item => item.IsActive).OrderBy(item => item.Name)
-            .Select(item => item.Name).ToArrayAsync(cancellationToken);
-        return Success(new { Cases = cases, Categories = categories, Departments = departments, AllowsUnassigned = scope.OrganizationWide });
+            .Select(item => new { item.Name, Department = database.Query<Department>()
+                .Where(unit => unit.Id == item.DepartmentId).Select(unit => unit.Name).FirstOrDefault() })
+            .ToArrayAsync(cancellationToken);
+        return Success(new { Cases = cases, Categories = categories.Select(item => item.Name), CategoryRoutes = categories, Departments = departments, AllowsUnassigned = scope.OrganizationWide });
     }
 
     public async Task<WorkflowResult> GetCaseAsync(RoleScope scope, string reference,
@@ -73,16 +75,19 @@ public sealed class GrievanceSubmissionService(IWorkflowStore database, Workflow
             return Invalid("Use 100 characters or fewer for the category.");
         }
 
+        Guid? destination = null;
         if (!string.IsNullOrEmpty(category))
         {
             var normalized = GrievanceCategory.NormalizeName(category);
-            category = await database.Query<GrievanceCategory>().AsNoTracking()
+            var route = await database.Query<GrievanceCategory>().AsNoTracking()
                 .Where(item => item.IsActive && item.NormalizedName == normalized)
-                .Select(item => item.Name).SingleOrDefaultAsync(cancellationToken);
-            if (category is null) return Invalid("Choose an active category or leave it for intake.");
+                .Select(item => new { item.Name, item.DepartmentId }).SingleOrDefaultAsync(cancellationToken);
+            if (route is null) return Invalid("Choose an active category or leave it for intake.");
+            category = route.Name;
+            destination = route.DepartmentId;
         }
 
-        if (request.DepartmentId is Guid departmentId)
+        if (destination is null && request.DepartmentId is Guid departmentId)
         {
             if (!scope.Includes(departmentId))
             {
@@ -94,7 +99,7 @@ public sealed class GrievanceSubmissionService(IWorkflowStore database, Workflow
                 return Invalid("Choose a valid department.");
             }
         }
-        else if (!scope.OrganizationWide)
+        else if (destination is null && !scope.OrganizationWide)
         {
             return Invalid("Choose a department from your filer role grants.");
         }
@@ -104,7 +109,7 @@ public sealed class GrievanceSubmissionService(IWorkflowStore database, Workflow
             Id = caseId,
             FilerId = isRosterStudent ? null : scope.UserId,
             StudentRosterEntryId = isRosterStudent ? scope.UserId : null,
-            DepartmentId = request.DepartmentId,
+            DepartmentId = destination ?? request.DepartmentId,
             Reference = NewReference(),
             Subject = subject,
             Description = description,

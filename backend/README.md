@@ -436,3 +436,16 @@ Generate the pending roster migration if it is absent from the ignored local EF
 migration chain. Development applies it at startup.
 
     dotnet ef migrations add AddStudentRosterGrievances --project src/CGMS.Infrastructure --startup-project src/CGMS.API --output-dir Persistence/Migrations -- --environment Development
+
+## Grievance category routing
+
+In Grievance categories, set a default department for each category. The API
+uses that department for new submissions. Unmapped categories and submissions
+left for intake use the ordinary submission department rules. Intake officers
+can override the destination within their department grants. Configure intake
+and case officer coverage for each destination before using it.
+
+EF migration files are locally maintained. From backend, with the previous
+model snapshot in place, generate the schema change before starting the API.
+
+    dotnet ef migrations add LinkGrievanceCategoryDepartment --project src/CGMS.Infrastructure --startup-project src/CGMS.API --output-dir Persistence/Migrations -- --environment Development

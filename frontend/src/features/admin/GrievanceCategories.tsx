@@ -1,11 +1,12 @@
 import { useEffect, useRef, useState } from 'react'
 import { FormDialog } from '../../shared/FormDialog'
 import { createGrievanceCategory, getGrievanceCategories, updateGrievanceCategory } from './api'
-import type { ManagedGrievanceCategory } from './api'
+import type { CatalogEntry, ManagedGrievanceCategory } from './api'
 import './workflow-settings.css'
 
-function CategoryList({ id, title, categories, emptyMessage, onEdit }: {
+function CategoryList({ id, title, categories, emptyMessage, departments, onEdit }: {
   id: string; title: string; categories: ManagedGrievanceCategory[]; emptyMessage: string;
+  departments: CatalogEntry[]
   onEdit: (category: ManagedGrievanceCategory) => void
 }) {
   return (
@@ -14,7 +15,10 @@ function CategoryList({ id, title, categories, emptyMessage, onEdit }: {
       {categories.length === 0 ? <p className="directory-state">{emptyMessage}</p> : (
         <ul className="workflow-records" role="list">
           {categories.map((category) => <li className="workflow-record" key={category.id}>
-            <h3>{category.name}</h3>
+            <div>
+              <h3>{category.name}</h3>
+              <span className="field-hint">{departments.find((unit) => unit.id === category.departmentId)?.name ?? 'Use submission department'}</span>
+            </div>
             <button type="button" className="secondary-button" aria-label={`Edit category ${category.name}`}
               onClick={() => onEdit(category)}>Edit</button>
           </li>)}
@@ -24,7 +28,7 @@ function CategoryList({ id, title, categories, emptyMessage, onEdit }: {
   )
 }
 
-export function GrievanceCategories() {
+export function GrievanceCategories({ departments }: { departments: CatalogEntry[] }) {
   const heading = useRef<HTMLHeadingElement>(null)
   const [categories, setCategories] = useState<ManagedGrievanceCategory[] | null>(null)
   const [editor, setEditor] = useState<ManagedGrievanceCategory | 'create' | null>(null)
@@ -56,7 +60,7 @@ export function GrievanceCategories() {
       <header className="directory-heading">
         <div>
           <h1 ref={heading} tabIndex={-1}>Grievance categories</h1>
-          <p>Active categories appear in the intake queue. Existing cases keep their saved labels.</p>
+          <p>Set the default department for new complaints. Intake can change it for each case.</p>
         </div>
         <div className="directory-actions">
           <button type="button" className="secondary-button" onClick={refresh} disabled={!categories && !error}>Refresh</button>
@@ -68,9 +72,9 @@ export function GrievanceCategories() {
         <p className="directory-state" role="status">Loading categories…</p>
       ) : (
         <div className="workflow-settings-grid">
-          <CategoryList id="active-categories" title="Active categories" categories={categories.filter((category) => category.isActive)}
+          <CategoryList departments={departments} id="active-categories" title="Active categories" categories={categories.filter((category) => category.isActive)}
             emptyMessage="Create a category to make it available to intake officers." onEdit={setEditor} />
-          <CategoryList id="archived-categories" title="Archived categories" categories={categories.filter((category) => !category.isActive)}
+          <CategoryList departments={departments} id="archived-categories" title="Archived categories" categories={categories.filter((category) => !category.isActive)}
             emptyMessage="No archived categories." onEdit={setEditor} />
         </div>
       )}
@@ -78,8 +82,9 @@ export function GrievanceCategories() {
         submitLabel={editor === 'create' ? 'Create category' : 'Save category'} onClose={() => setEditor(null)}
         onSubmit={async (fields) => {
           const name = String(fields.get('name') ?? '')
-          const saved = editor === 'create' ? await createGrievanceCategory(name)
-            : await updateGrievanceCategory(editor.id, name, fields.get('status') === 'active')
+          const departmentId = String(fields.get('department') ?? '') || null
+          const saved = editor === 'create' ? await createGrievanceCategory(name, departmentId)
+            : await updateGrievanceCategory(editor.id, name, fields.get('status') === 'active', departmentId)
           setCategories((current) => [...(current ?? []).filter((category) => category.id !== saved.id), saved]
             .sort((first, second) => first.name.localeCompare(second.name)))
           setNotice(editor === 'create' ? `Created ${saved.name}.` : `Saved ${saved.name}.`)
@@ -87,6 +92,13 @@ export function GrievanceCategories() {
         <div className="field">
           <label htmlFor="grievance-category-name">Category name</label>
           <input id="grievance-category-name" name="name" maxLength={100} required defaultValue={editor === 'create' ? '' : editor.name} />
+        </div>
+        <div className="field">
+          <label htmlFor="category-department">Default department</label>
+          <select id="category-department" name="department" defaultValue={editor === 'create' ? '' : editor.departmentId ?? ''}>
+            <option value="">Use submission department</option>
+            {departments.map((unit) => <option key={unit.id} value={unit.id}>{unit.name}</option>)}
+          </select>
         </div>
         {editor !== 'create' && <div className="field">
           <label htmlFor="grievance-category-status">Status</label>

@@ -121,7 +121,7 @@ export function AdminDashboardPage({
       onOpenTasks={onOpenTasks} onOpenGrievances={onOpenGrievances} onOpenIntake={onOpenIntake}
       section={section} onSectionChange={changeSection}>
       {section === 'student-roster' ? <StudentRoster /> : section === 'reporting' ? <ReportingDashboard /> : section === 'audit' ? <AuditLog />
-        : section === 'grievance-categories' ? <GrievanceCategories />
+        : section === 'grievance-categories' ? <GrievanceCategories departments={directory?.departments ?? []} />
           : section === 'workflow-deadlines' ? <WorkflowDeadlines /> : <>
       <header className="directory-heading">
         <div>

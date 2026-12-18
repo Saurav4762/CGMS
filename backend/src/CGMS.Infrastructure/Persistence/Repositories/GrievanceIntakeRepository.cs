@@ -19,7 +19,7 @@ internal sealed class GrievanceIntakeRepository(IWorkflowStore database) : IGrie
             .OrderBy(department => department.Name).Select(department => new IntakeDepartment(department.Id, department.Name))
             .ToArrayAsync(cancellationToken);
         var categories = await ActiveCategories().OrderBy(category => category.Name)
-            .Select(category => new GrievanceCategoryOption(category.Id, category.Name)).ToArrayAsync(cancellationToken);
+            .Select(category => new GrievanceCategoryOption(category.Id, category.Name, category.DepartmentId)).ToArrayAsync(cancellationToken);
         return new(cases, departments, scope.OrganizationWide, categories);
     }
 
@@ -59,12 +59,12 @@ internal sealed class GrievanceIntakeRepository(IWorkflowStore database) : IGrie
 
     public Task<GrievanceCategoryOption?> FindActiveCategoryAsync(string normalizedName, CancellationToken cancellationToken) =>
         ActiveCategories().Where(item => item.NormalizedName == normalizedName)
-            .Select(item => new GrievanceCategoryOption(item.Id, item.Name)).SingleOrDefaultAsync(cancellationToken);
+            .Select(item => new GrievanceCategoryOption(item.Id, item.Name, item.DepartmentId)).SingleOrDefaultAsync(cancellationToken);
 
     public Task<int> UpdatePendingCategoryAsync(RoleScope scope, string reference, GrievanceCategoryOption category, Guid? departmentId,
         string? previousCategory, Guid? previousDepartmentId, CancellationToken cancellationToken)
     {
-        var currentCategory = ActiveCategories().Where(item => item.Id == category.Id && item.Name == category.Name);
+        var currentCategory = ActiveCategories().Where(item => item.Id == category.Id && item.Name == category.Name && item.DepartmentId == category.DepartmentId);
         return database.CategorizeGrievancesAsync(Pending(FindCase(scope, reference)).Where(item =>
             item.DepartmentId == previousDepartmentId && item.Category == previousCategory && currentCategory.Any()),
             category.Name, departmentId, cancellationToken);
