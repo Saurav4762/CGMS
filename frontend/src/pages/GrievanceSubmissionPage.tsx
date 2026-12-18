@@ -3,16 +3,19 @@ import type { FormEvent } from 'react'
 import { submitGrievance } from '../features/grievances/api'
 import type { CaseDetails, FilerWorkspace } from '../features/grievances/api'
 
-type GrievanceSubmissionProps = Pick<FilerWorkspace, 'departments' | 'allowsUnassigned'> & {
+type GrievanceSubmissionProps = Pick<FilerWorkspace, 'categoryRoutes' | 'departments' | 'allowsUnassigned'> & {
+  endpoint?: string
   onSubmitted: (receipt: CaseDetails) => void
   onCancel: () => void
 }
 
-export function GrievanceSubmissionPage({ departments, allowsUnassigned, onSubmitted, onCancel }: GrievanceSubmissionProps) {
+export function GrievanceSubmissionPage({ categoryRoutes, departments, allowsUnassigned, endpoint, onSubmitted, onCancel }: GrievanceSubmissionProps) {
   const heading = useRef<HTMLHeadingElement>(null)
   const [submissionId] = useState(() => crypto.randomUUID())
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
+  const [category, setCategory] = useState('')
+  const destination = categoryRoutes.find((route) => route.name === category)?.department
   const canSubmit = allowsUnassigned || departments.length > 0
 
   useEffect(() => { heading.current?.focus() }, [])
@@ -30,7 +33,7 @@ export function GrievanceSubmissionPage({ departments, allowsUnassigned, onSubmi
         description: String(fields.get('description') ?? ''),
         category: String(fields.get('category') ?? '') || null,
         departmentId: String(fields.get('departmentId') ?? '') || null,
-      })
+      }, endpoint)
       onSubmitted(receipt)
     } catch (failure) {
       setError(failure instanceof Error ? failure.message : 'Couldn’t submit your grievance. Try again.')
@@ -60,15 +63,19 @@ export function GrievanceSubmissionPage({ departments, allowsUnassigned, onSubmi
                 <label htmlFor="grievance-department">
                   Department {allowsUnassigned && <span className="field-hint">(optional)</span>}
                 </label>
+                {destination ? <input id="grievance-department" value={destination} readOnly /> : (
                 <select id="grievance-department" name="departmentId" required={!allowsUnassigned}
                   defaultValue={!allowsUnassigned && departments.length === 1 ? departments[0].id : ''}>
                   <option value="">{allowsUnassigned ? 'Unassigned' : 'Choose a department'}</option>
                   {departments.map((department) => <option key={department.id} value={department.id}>{department.name}</option>)}
-                </select>
+                </select>)}
               </div>
               <div className="field">
                 <label htmlFor="grievance-category">Category <span className="field-hint">(optional)</span></label>
-                <input id="grievance-category" name="category" maxLength={100} />
+                <select id="grievance-category" name="category" value={category} onChange={(event) => setCategory(event.target.value)}>
+                  <option value="">Let intake choose</option>
+                  {categoryRoutes.map(({ name }) => <option key={name} value={name}>{name}</option>)}
+                </select>
               </div>
             </div>
             <div className="field">

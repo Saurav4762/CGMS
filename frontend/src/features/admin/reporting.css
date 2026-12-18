@@ -151,3 +151,29 @@
   .report-deadline-title { grid-column: 1 / -1; }
   .report-deadline, .report-pagination { padding-inline: 16px; }
 }
+
+.report-case-count {
+  padding: 0 4px;
+  border: 0;
+  background: transparent;
+  color: var(--color-primary);
+  font: inherit;
+  cursor: pointer;
+  text-decoration: underline;
+  text-underline-offset: .15em;
+}
+
+.report-case-count:hover { color: var(--color-text); }
+.report-cases, .report-history { margin-bottom: 20px; }
+.report-cases h2 { margin: 0; }
+.report-case {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  padding: 16px 20px;
+  border-bottom: 1px solid var(--color-border);
+}
+
+.report-case .report-deadline-title { flex: 1 1 280px; }
+.report-case, .report-history { overflow-wrap: anywhere; }

@@ -10,33 +10,39 @@ namespace CGMS.Application.Features.Grievances;
 
 public sealed class GrievanceSubmissionService(IWorkflowStore database, WorkflowAuditService audit)
 {
-    private static IQueryable<Grievance> OwnCases(IWorkflowStore database, Guid filerId) =>
-        database.Query<Grievance>().AsNoTracking().Where(grievance => grievance.FilerId == filerId);
+    private static IQueryable<Grievance> OwnCases(IWorkflowStore database, Guid filerId, bool isRosterStudent) =>
+        database.Query<Grievance>().AsNoTracking().Where(grievance => isRosterStudent
+            ? grievance.StudentRosterEntryId == filerId : grievance.FilerId == filerId);
 
-    public async Task<WorkflowResult> GetCasesAsync(RoleScope scope, CancellationToken cancellationToken)
+    public async Task<WorkflowResult> GetCasesAsync(RoleScope scope, CancellationToken cancellationToken, bool isRosterStudent = false)
     {
-        var cases = await OwnCases(database, scope.UserId).OrderByDescending(item => item.SubmittedAt).ThenBy(item => item.Reference)
+        var cases = await OwnCases(database, scope.UserId, isRosterStudent).OrderByDescending(item => item.SubmittedAt).ThenBy(item => item.Reference)
             .Select(item => new CaseSummary(item.Reference, item.Subject, PublicStatus(item.Status), item.SubmittedAt))
             .ToArrayAsync(cancellationToken);
         var departments = await database.Query<Department>().AsNoTracking()
             .Where(department => scope.OrganizationWide || scope.DepartmentIds.Contains(department.Id))
             .OrderBy(department => department.Name).Select(department => new { department.Id, department.Name })
             .ToArrayAsync(cancellationToken);
-        return Success(new { Cases = cases, Departments = departments, AllowsUnassigned = scope.OrganizationWide });
+        var categories = await database.Query<GrievanceCategory>().AsNoTracking()
+            .Where(item => item.IsActive).OrderBy(item => item.Name)
+            .Select(item => new { item.Name, Department = database.Query<Department>()
+                .Where(unit => unit.Id == item.DepartmentId).Select(unit => unit.Name).FirstOrDefault() })
+            .ToArrayAsync(cancellationToken);
+        return Success(new { Cases = cases, Categories = categories.Select(item => item.Name), CategoryRoutes = categories, Departments = departments, AllowsUnassigned = scope.OrganizationWide });
     }
 
     public async Task<WorkflowResult> GetCaseAsync(RoleScope scope, string reference,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken, bool isRosterStudent = false)
     {
         var filerId = scope.UserId;
         var normalized = reference.Trim().ToUpperInvariant();
-        var item = await ReadDetailsAsync(database, OwnCases(database, filerId).Where(grievance => grievance.Reference == normalized),
+        var item = await ReadDetailsAsync(database, OwnCases(database, filerId, isRosterStudent).Where(grievance => grievance.Reference == normalized),
             cancellationToken);
         return item is null ? Missing("Case reference not found.") : Success(item);
     }
 
     public async Task<WorkflowResult> SubmitAsync(RoleScope scope, SubmitRequest request,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken, bool isRosterStudent = false)
     {
         if (request.SubmissionId == Guid.Empty)
         {
@@ -44,7 +50,7 @@ public sealed class GrievanceSubmissionService(IWorkflowStore database, Workflow
         }
 
         var caseId = SubmissionCaseId(scope.UserId, request.SubmissionId);
-        var priorSubmission = OwnCases(database, scope.UserId).Where(item => item.Id == caseId);
+        var priorSubmission = OwnCases(database, scope.UserId, isRosterStudent).Where(item => item.Id == caseId);
         var existing = await ReadDetailsAsync(database, priorSubmission, cancellationToken);
         if (existing is not null)
         {
@@ -69,7 +75,19 @@ public sealed class GrievanceSubmissionService(IWorkflowStore database, Workflow
             return Invalid("Use 100 characters or fewer for the category.");
         }
 
-        if (request.DepartmentId is Guid departmentId)
+        Guid? destination = null;
+        if (!string.IsNullOrEmpty(category))
+        {
+            var normalized = GrievanceCategory.NormalizeName(category);
+            var route = await database.Query<GrievanceCategory>().AsNoTracking()
+                .Where(item => item.IsActive && item.NormalizedName == normalized)
+                .Select(item => new { item.Name, item.DepartmentId }).SingleOrDefaultAsync(cancellationToken);
+            if (route is null) return Invalid("Choose an active category or leave it for intake.");
+            category = route.Name;
+            destination = route.DepartmentId;
+        }
+
+        if (destination is null && request.DepartmentId is Guid departmentId)
         {
             if (!scope.Includes(departmentId))
             {
@@ -81,7 +99,7 @@ public sealed class GrievanceSubmissionService(IWorkflowStore database, Workflow
                 return Invalid("Choose a valid department.");
             }
         }
-        else if (!scope.OrganizationWide)
+        else if (destination is null && !scope.OrganizationWide)
         {
             return Invalid("Choose a department from your filer role grants.");
         }
@@ -89,16 +107,21 @@ public sealed class GrievanceSubmissionService(IWorkflowStore database, Workflow
         var grievance = new Grievance
         {
             Id = caseId,
-            FilerId = scope.UserId,
-            DepartmentId = request.DepartmentId,
+            FilerId = isRosterStudent ? null : scope.UserId,
+            StudentRosterEntryId = isRosterStudent ? scope.UserId : null,
+            DepartmentId = destination ?? request.DepartmentId,
             Reference = NewReference(),
             Subject = subject,
             Description = description,
             Category = string.IsNullOrEmpty(category) ? null : category
         };
         database.Add(grievance);
-        var auditEvent = audit.Grievance(scope, "Grievance submitted", grievance.Reference,
-            new("Status", "Submitted"), new("Department ID", grievance.DepartmentId?.ToString() ?? "Unassigned"));
+        List<WorkflowAuditService.Change> changes =
+        [
+            new("Status", "Submitted"), new("Department ID", grievance.DepartmentId?.ToString() ?? "Unassigned")
+        ];
+        if (grievance.Category is not null) changes.Add(new("Category", grievance.Category));
+        var auditEvent = audit.Grievance(scope, "Grievance submitted", grievance.Reference, [.. changes]);
         for (var attempt = 0; attempt < 3; attempt++)
         {
             try

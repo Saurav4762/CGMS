@@ -20,7 +20,7 @@ public sealed class GrievanceIntakeService(IGrievanceIntakeRepository intake, IW
         var item = await intake.GetCaseAsync(scope, reference, cancellationToken);
         if (item is null) return CaseUnavailable();
         var targets = await deadlines.GetGrievanceTargetsAsync(item.Case.SubmittedAt, cancellationToken);
-        return Success(new { item.Case, item.Description, item.Officers, Targets = targets });
+        return Success(new { item.Case, item.Description, item.Officers, item.CategoryReviewed, Targets = targets });
     }
 
     public async Task<WorkflowResult> AcknowledgeAsync(RoleScope scope, string reference,
@@ -89,11 +89,11 @@ public sealed class GrievanceIntakeService(IGrievanceIntakeRepository intake, IW
             if (request.PreviousDepartmentId != request.DepartmentId)
                 changes.Add(new("Department ID", request.DepartmentId?.ToString() ?? "Unassigned",
                     request.PreviousDepartmentId?.ToString() ?? "Unassigned"));
-            if (changes.Count > 0)
-            {
+            if (changes.Count == 0)
+                audit.Grievance(scope, "Category confirmed", reference, new WorkflowAuditService.Change("Category", category.Name));
+            else
                 audit.Grievance(scope, "Grievance categorized", reference, [.. changes]);
-                await database.SaveChangesAsync(cancellationToken);
-            }
+            await database.SaveChangesAsync(cancellationToken);
             await transaction.CommitAsync(cancellationToken);
             return Success(new { Category = category.Name, request.DepartmentId });
         }

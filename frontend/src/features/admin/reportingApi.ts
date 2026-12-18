@@ -21,3 +21,35 @@ export async function getAdminReport(
   return readJsonResponse<AdminReport>(await fetch(`/api/admin/reporting?${query}`, { cache: 'no-store', signal }),
     'You need System Administrator access to view reports.')
 }
+
+export type CasePage = {
+  rows: {
+    reference: string
+    subject: string
+    department: string
+    category: string | null
+    status: string
+    submittedAt: string
+    closedAt: string | null
+  }[]
+  total: number
+  page: number
+  lastPage: number
+}
+
+export async function getReportedGrievances(status: string, department: string, page: number, signal: AbortSignal) {
+  const query = new URLSearchParams({ status, department, page: String(page) })
+  return readJsonResponse<CasePage>(await fetch('/api/admin/reporting/grievances?' + query, { cache: 'no-store', signal }),
+    'You need System Administrator access to view cases.')
+}
+
+export const grievanceLabels: Record<string, string> = {
+  Open: 'Open',
+  Submitted: 'Submitted',
+  Acknowledged: 'Acknowledged',
+  Assigned: 'Assigned',
+  Investigating: 'Investigating',
+  AwaitingReview: 'Awaiting review',
+  Resolved: 'Resolved',
+  Closed: 'Closed',
+}

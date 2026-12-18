@@ -7,6 +7,7 @@ import { GrievanceCategories } from '../features/admin/GrievanceCategories'
 import { WorkflowDeadlines } from '../features/admin/WorkflowDeadlines'
 import { AuditLog } from '../features/admin/AuditLog'
 import { UserDialog } from '../features/admin/UserDialog'
+import { StudentRoster } from '../features/admin/StudentRoster'
 import { StaffInvitations } from '../features/admin/StaffInvitations'
 import { UserDirectory } from '../features/admin/UserDirectory'
 import type { Account } from '../features/auth/api'
@@ -119,8 +120,8 @@ export function AdminDashboardPage({
     <AdminLayout name={account.displayName} onSignedOut={onSignedOut} onOpenCompliance={onOpenCompliance}
       onOpenTasks={onOpenTasks} onOpenGrievances={onOpenGrievances} onOpenIntake={onOpenIntake}
       section={section} onSectionChange={changeSection}>
-      {section === 'reporting' ? <ReportingDashboard /> : section === 'audit' ? <AuditLog />
-        : section === 'grievance-categories' ? <GrievanceCategories />
+      {section === 'student-roster' ? <StudentRoster /> : section === 'reporting' ? <ReportingDashboard /> : section === 'audit' ? <AuditLog />
+        : section === 'grievance-categories' ? <GrievanceCategories departments={directory?.departments ?? []} />
           : section === 'workflow-deadlines' ? <WorkflowDeadlines /> : <>
       <header className="directory-heading">
         <div>

@@ -19,7 +19,7 @@ internal sealed class GrievanceIntakeRepository(IWorkflowStore database) : IGrie
             .OrderBy(department => department.Name).Select(department => new IntakeDepartment(department.Id, department.Name))
             .ToArrayAsync(cancellationToken);
         var categories = await ActiveCategories().OrderBy(category => category.Name)
-            .Select(category => new GrievanceCategoryOption(category.Id, category.Name)).ToArrayAsync(cancellationToken);
+            .Select(category => new GrievanceCategoryOption(category.Id, category.Name, category.DepartmentId)).ToArrayAsync(cancellationToken);
         return new(cases, departments, scope.OrganizationWide, categories);
     }
 
@@ -31,14 +31,17 @@ internal sealed class GrievanceIntakeRepository(IWorkflowStore database) : IGrie
             {
                 Summary = new IntakeSummary(grievance.Reference, grievance.Subject, grievance.Category, grievance.DepartmentId,
                     grievance.Status, grievance.SubmittedAt),
-                grievance.Description
+                grievance.Description,
+                CategoryReviewed = database.Query<WorkflowAuditEvent>().Any(entry =>
+                    entry.Workflow == "grievance" && entry.Reference == grievance.Reference &&
+                    (entry.Action == "Grievance categorized" || entry.Action == "Category confirmed"))
             }).SingleOrDefaultAsync(cancellationToken);
         if (item is null) return null;
 
         var officers = await EligibleOfficers(item.Summary.DepartmentId).AsNoTracking()
             .OrderBy(user => user.DisplayName).ThenBy(user => user.Email)
             .Select(user => new IntakeOfficer(user.Id, user.DisplayName, user.Email)).ToArrayAsync(cancellationToken);
-        return new(item.Summary, item.Description, officers);
+        return new(item.Summary, item.Description, officers, item.CategoryReviewed);
     }
 
     public Task<int> AcknowledgeSubmittedAsync(RoleScope scope, string reference, CancellationToken cancellationToken) =>
@@ -56,12 +59,12 @@ internal sealed class GrievanceIntakeRepository(IWorkflowStore database) : IGrie
 
     public Task<GrievanceCategoryOption?> FindActiveCategoryAsync(string normalizedName, CancellationToken cancellationToken) =>
         ActiveCategories().Where(item => item.NormalizedName == normalizedName)
-            .Select(item => new GrievanceCategoryOption(item.Id, item.Name)).SingleOrDefaultAsync(cancellationToken);
+            .Select(item => new GrievanceCategoryOption(item.Id, item.Name, item.DepartmentId)).SingleOrDefaultAsync(cancellationToken);
 
     public Task<int> UpdatePendingCategoryAsync(RoleScope scope, string reference, GrievanceCategoryOption category, Guid? departmentId,
         string? previousCategory, Guid? previousDepartmentId, CancellationToken cancellationToken)
     {
-        var currentCategory = ActiveCategories().Where(item => item.Id == category.Id && item.Name == category.Name);
+        var currentCategory = ActiveCategories().Where(item => item.Id == category.Id && item.Name == category.Name && item.DepartmentId == category.DepartmentId);
         return database.CategorizeGrievancesAsync(Pending(FindCase(scope, reference)).Where(item =>
             item.DepartmentId == previousDepartmentId && item.Category == previousCategory && currentCategory.Any()),
             category.Name, departmentId, cancellationToken);

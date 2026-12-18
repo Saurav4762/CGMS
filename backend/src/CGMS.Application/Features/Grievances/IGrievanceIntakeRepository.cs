@@ -24,8 +24,8 @@ public interface IGrievanceIntakeRepository
 
 public sealed record GrievanceIntakeQueue(IntakeSummary[] Cases, IntakeDepartment[] Departments, bool AllowsUnassigned,
     GrievanceCategoryOption[] Categories);
-public sealed record GrievanceCategoryOption(Guid Id, string Name);
-public sealed record GrievanceIntakeDetail(IntakeSummary Case, string Description, IntakeOfficer[] Officers);
+public sealed record GrievanceCategoryOption(Guid Id, string Name, Guid? DepartmentId);
+public sealed record GrievanceIntakeDetail(IntakeSummary Case, string Description, IntakeOfficer[] Officers, bool CategoryReviewed);
 public sealed record IntakeSummary(string Reference, string Subject, string? Category, Guid? DepartmentId,
     [property: JsonConverter(typeof(JsonStringEnumConverter<GrievanceStatus>))] GrievanceStatus Status,
     DateTimeOffset SubmittedAt);

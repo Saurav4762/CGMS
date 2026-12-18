@@ -1,26 +1,26 @@
 import { useEffect, useRef, useState } from 'react'
 import { formatDueDate, taskStatusLabels } from '../compliance/taskPresentation'
-import { getAdminReport } from './reportingApi'
+import { getAdminReport, grievanceLabels } from './reportingApi'
 import type { AdminReport, DeadlineFilter, StatusCount } from './reportingApi'
 import './reporting.css'
-
-const grievanceLabels: Record<string, string> = {
-  Submitted: 'Submitted',
-  Acknowledged: 'Acknowledged',
-  Assigned: 'Assigned',
-  Investigating: 'Investigating',
-  AwaitingReview: 'Awaiting review',
-  Resolved: 'Resolved',
-  Closed: 'Closed',
-}
+import { GrievanceReport } from './GrievanceReport'
 
 function localDate() {
   const today = new Date()
   return [today.getFullYear(), String(today.getMonth() + 1).padStart(2, '0'), String(today.getDate()).padStart(2, '0')].join('-')
 }
 
-function StatusBreakdown({ title, rows, labels }: {
-  title: string; rows: StatusCount[]; labels: Record<string, string>
+function CaseCount({ status, count, onSelect }: { status: string; count: number; onSelect: (status: string) => void }) {
+  return (
+    <button type="button" className="report-case-count" onClick={() => onSelect(status)}
+      aria-label={'View ' + count + ' ' + grievanceLabels[status].toLowerCase() + ' grievances'}>
+      {count}
+    </button>
+  )
+}
+
+function StatusBreakdown({ title, rows, labels, onSelect }: {
+  title: string; rows: StatusCount[]; labels: Record<string, string>; onSelect?: (status: string) => void
 }) {
   const total = rows.reduce((sum, row) => sum + row.count, 0)
   return (
@@ -33,7 +33,7 @@ function StatusBreakdown({ title, rows, labels }: {
             <span className="report-bar" aria-hidden="true">
               <span style={{ width: `${total ? count / total * 100 : 0}%` }} />
             </span>
-            <strong>{count}</strong>
+            <strong>{onSelect ? <CaseCount status={status} count={count} onSelect={onSelect} /> : count}</strong>
           </li>
         ))}
       </ul>
@@ -41,7 +41,15 @@ function StatusBreakdown({ title, rows, labels }: {
   )
 }
 
-function ReportOverview({ report }: { report: AdminReport }) {
+function ReportOverview({ report, department }: { report: AdminReport; department: string }) {
+  const [selection, setSelection] = useState({ status: '', revision: 0 })
+  const trigger = useRef<HTMLElement | null>(null)
+
+  function showCases(next: string) {
+    trigger.current = document.activeElement as HTMLElement
+    setSelection({ status: next, revision: selection.revision + 1 })
+  }
+
   const taskCount = (status: string) => report.taskStatuses.find((row) => row.status === status)?.count ?? 0
   const totalTasks = report.taskStatuses.reduce((sum, row) => sum + row.count, 0)
   const grievanceCount = (status: string) => report.grievanceStatuses.find((row) => row.status === status)?.count ?? 0
@@ -50,6 +58,7 @@ function ReportOverview({ report }: { report: AdminReport }) {
   const open = report.grievanceStatuses.reduce((sum, row) => sum + row.count, 0) - resolved - closed
 
   return (
+    <>
     <div className="report-overview">
       <section className="directory-card report-summary-card" aria-labelledby="report-deadline-summary">
         <h2 id="report-deadline-summary">Compliance deadlines</h2>
@@ -72,13 +81,18 @@ function ReportOverview({ report }: { report: AdminReport }) {
       <section className="directory-card report-summary-card" aria-labelledby="report-grievances-heading">
         <h2 id="report-grievances-heading">Grievance resolution</h2>
         <dl className="report-metrics">
-          <div><dt>Open</dt><dd>{open}</dd></div>
-          <div><dt>Resolved</dt><dd>{resolved}</dd></div>
-          <div><dt>Closed</dt><dd>{closed}</dd></div>
+          <div><dt>Open</dt><dd><CaseCount status="Open" count={open} onSelect={showCases} /></dd></div>
+          <div><dt>Resolved</dt><dd><CaseCount status="Resolved" count={resolved} onSelect={showCases} /></dd></div>
+          <div><dt>Closed</dt><dd><CaseCount status="Closed" count={closed} onSelect={showCases} /></dd></div>
         </dl>
-        <StatusBreakdown title="All grievance statuses" rows={report.grievanceStatuses} labels={grievanceLabels} />
+        <StatusBreakdown title="All grievance statuses" rows={report.grievanceStatuses} labels={grievanceLabels} onSelect={showCases} />
       </section>
     </div>
+    {selection.status && <GrievanceReport key={selection.revision} status={selection.status} department={department} onClose={() => {
+      setSelection({ ...selection, status: '' })
+      trigger.current?.focus()
+    }} />}
+    </>
   )
 }
 
@@ -154,7 +168,7 @@ export function ReportingDashboard() {
         </div>
       </header>
       {error ? <p className="notice" role="alert">{error}</p> : !report ? <p className="directory-state" role="status">Loading report…</p> : (
-        <ReportOverview report={report} />
+        <ReportOverview report={report} department={department} />
       )}
       <section className="directory-card report-deadlines" aria-labelledby="report-deadlines-heading" aria-busy={!report && !error}>
         <div className="directory-tools">

@@ -13,14 +13,14 @@ const studentNextAction: Record<CaseStatus, string> = {
   Closed: 'Your case is complete.',
 }
 
-export function GrievanceCaseDetails({ reference }: { reference: string }) {
+export function GrievanceCaseDetails({ reference, endpoint }: { reference: string; endpoint?: string }) {
   const [details, setDetails] = useState<CaseDetails | null>(null)
   const [error, setError] = useState('')
   const [copyNotice, setCopyNotice] = useState('')
 
   useEffect(() => {
     const controller = new AbortController()
-    getCase(reference, controller.signal).then(
+    getCase(reference, controller.signal, endpoint).then(
       (value) => { if (!controller.signal.aborted) setDetails(value) },
       (failure: unknown) => {
         if (!controller.signal.aborted) {
@@ -29,7 +29,7 @@ export function GrievanceCaseDetails({ reference }: { reference: string }) {
       },
     )
     return () => controller.abort()
-  }, [reference])
+  }, [reference, endpoint])
 
   async function copyReference() {
     try {
