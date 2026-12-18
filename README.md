@@ -1,0 +1,114 @@
+# CGMS — Compliance and Grievance Management System
+
+CGMS helps college staff track compliance obligations and resolve student grievances. Students can file and follow a complaint using a roster ID and an emailed verification code. Staff use department-scoped accounts to handle cases and review evidence.
+
+## Workflows
+
+| Who | What they do |
+| --- | --- |
+| System administrator | Create departments, invite staff, assign roles, manage the student roster, configure category routing and deadlines, and review reports and audit history. |
+| Student | Verify a four-digit roster ID with a six-digit email code, submit a complaint, track its status and read the published outcome. |
+| Grievance intake officer | Acknowledge a complaint, confirm or change its category and department, and assign a case officer. |
+| Case officer | Record investigation notes, propose an outcome and respond to requests for changes. |
+| Grievance reviewer | Request changes or approve an outcome, share it with the student and close the case. |
+| Compliance manager | Register obligations, assign tasks with due dates, review evidence and approve work or request changes. |
+| Compliance owner | Update progress in My Tasks and submit supporting evidence. |
+
+## Local development on Windows
+
+Install the .NET 10 SDK, Node.js 24 with npm, PostgreSQL and Mailpit. Start PostgreSQL. For one-click startup, put `mailpit.exe` in `%LOCALAPPDATA%\CGMS\Mailpit` or make it available on `PATH`. Rider is optional.
+
+### 1. Prepare the project
+
+Open PowerShell in the repository root, where you can see both `backend` and `frontend`.
+
+```powershell
+npm.cmd --prefix frontend ci
+Set-Location backend
+dotnet tool restore
+```
+
+Run the remaining backend commands from `backend`.
+
+### 2. Restore the database migrations
+
+**A fresh Git checkout needs the matching EF Core migration files.** The repository ignores generated migrations. Obtain the migration folder for your revision from the project maintainer. The college testing package includes it.
+
+Copy the complete folder, including the designer files and `CgmsDbContextModelSnapshot.cs`, into `src/CGMS.Infrastructure/Persistence/Migrations`. The current schema has 15 migrations ending in `LinkGrievanceCategoryDepartment`. The earlier `AddAccountSignIn` migration inserts the eight roles required for setup. Generating a new initial migration from the current model alone skips that seed.
+
+### 3. Configure PostgreSQL and create the first administrator
+
+Create an empty local database named `cgms_dev` owned by your PostgreSQL login, or use a login with permission to create it. Save your connection string in the API's local user secrets. At the prompt, enter the complete connection string with your own credentials.
+
+```text
+Host=localhost;Port=5432;Database=cgms_dev;Username=<your-login>;Password=<your-password>
+```
+
+```powershell
+$connection = Read-Host 'CGMS PostgreSQL connection string' -AsSecureString
+dotnet user-secrets set "ConnectionStrings:Cgms" ([System.Net.NetworkCredential]::new("", $connection).Password) --project src/CGMS.API
+dotnet build CGMS.slnx
+dotnet ef migrations list --project src/CGMS.Infrastructure --startup-project src/CGMS.API -- --environment Development
+dotnet ef database update --project src/CGMS.Infrastructure --startup-project src/CGMS.API -- --environment Development
+```
+
+Check the migration list before applying the update. On a new database, run the following command once and choose a private password at the hidden prompt.
+
+```powershell
+dotnet run --project src/CGMS.API --launch-profile http -- create-admin admin@example.test "CGMS Administrator"
+```
+
+Development startup also applies pending migrations. A new database starts with roles and a default deadline policy. Create the departments, accounts, categories and roster entries for your own test run.
+
+### 4. Start the application
+
+Open [CGMS.slnx](backend/CGMS.slnx) in JetBrains Rider, select **CGMS Full Stack** and click **Run**. The profile starts the API, React development server and Mailpit. You can also run the same profile from PowerShell in `backend`.
+
+```powershell
+dotnet run --project src/CGMS.API --launch-profile "CGMS Full Stack"
+```
+
+| Service | Local address |
+| --- | --- |
+| Staff sign-in | [localhost:5174](http://localhost:5174/) |
+| Student grievances | [Student portal](http://localhost:5174/#student-grievances) |
+| Test email | [Mailpit inbox](http://127.0.0.1:8025/) |
+| API | [Development OpenAPI document](http://localhost:5038/openapi/v1.json) |
+
+Mailpit captures local staff invitations and student verification codes over SMTP on port `1025`. Deadline notifications require the separate `DeadlineEmail` settings in the [backend guide](backend/README.md#workflow-deadlines-and-email-delivery).
+
+## Try the first case
+
+1. Sign in as the first administrator. Create **Student Affairs** and **Library** under Departments.
+2. Under Grievance categories, create **Library services** and set its default department to Library.
+3. Invite three staff members with separate test addresses. Open each invitation in Mailpit and accept it in a signed-out browser profile. In User management, grant the intake officer, case officer and reviewer their respective roles for Library. Add Student Affairs scope if they also need to handle cases there.
+4. Under Student roster, add a student in Student Affairs and record the generated ID. For bulk registration, download the Excel template and fill in **Name**, **Email** and **Department**.
+5. Open the student portal, enter the ID and retrieve the new code from Mailpit. Choose Library services and submit a complaint. Record the case reference.
+6. As intake, verify the case reached Library, acknowledge it, confirm the category and assign the officer. As the officer, add an internal note and propose an outcome. As the reviewer, approve, share and close it.
+7. Reopen the case as the student to verify the public outcome. As administrator, open **Reporting**, filter to Library, click **Closed**, then select **View history**.
+
+## Try compliance tracking
+
+Grant two staff members the Compliance Manager and Compliance Owner roles for Library. As manager, create an obligation and assign a task due in two days. As owner, open **My Tasks**, update progress and submit a small text file. As manager, review the evidence and approve it. Verify **Completed** in My Tasks and filter the audit log by **Compliance** and **Completed**.
+
+## Troubleshooting
+
+| Symptom | What to check |
+| --- | --- |
+| npm cannot find package.json | Run npm in `frontend`, or use `npm.cmd --prefix frontend` from the repository root. |
+| PendingModelChangesWarning or missing administrator role | Check the migration folder and snapshot against your checkout. Run `dotnet ef migrations has-pending-model-changes --project src/CGMS.Infrastructure --startup-project src/CGMS.API -- --environment Development` from `backend`. |
+| Staff invitation email is not configured | Select the full-stack profile. For API-only startup, configure `StaffInvitations` in [backend/README.md](backend/README.md). |
+| A routed case is missing from the queue | Check the destination department and the staff member's role grants. Sign in again after changing grants. |
+| Vite or the API cannot start | Check for an existing Vite process in this checkout and listeners on ports 5038, 5174, 8025 and 1025. |
+
+## Project structure
+
+| Directory | Responsibility |
+| --- | --- |
+| [CGMS.API](backend/src/CGMS.API) | Controllers, cookie authentication, authorization and development startup |
+| [CGMS.Application](backend/src/CGMS.Application) | Feature services, workflow rules and shared interfaces |
+| [CGMS.Domain](backend/src/CGMS.Domain) | Entities and workflow states |
+| [CGMS.Infrastructure](backend/src/CGMS.Infrastructure) | EF Core mappings, PostgreSQL persistence, repositories and email delivery |
+| [React frontend](frontend/src) | TypeScript pages, feature components and API clients |
+
+From the repository root, run `dotnet build backend/CGMS.slnx`, `npm.cmd --prefix frontend run build` and `npm.cmd --prefix frontend run lint` to check a change.
