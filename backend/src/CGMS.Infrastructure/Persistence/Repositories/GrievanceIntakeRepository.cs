@@ -31,14 +31,17 @@ internal sealed class GrievanceIntakeRepository(IWorkflowStore database) : IGrie
             {
                 Summary = new IntakeSummary(grievance.Reference, grievance.Subject, grievance.Category, grievance.DepartmentId,
                     grievance.Status, grievance.SubmittedAt),
-                grievance.Description
+                grievance.Description,
+                CategoryReviewed = database.Query<WorkflowAuditEvent>().Any(entry =>
+                    entry.Workflow == "grievance" && entry.Reference == grievance.Reference &&
+                    (entry.Action == "Grievance categorized" || entry.Action == "Category confirmed"))
             }).SingleOrDefaultAsync(cancellationToken);
         if (item is null) return null;
 
         var officers = await EligibleOfficers(item.Summary.DepartmentId).AsNoTracking()
             .OrderBy(user => user.DisplayName).ThenBy(user => user.Email)
             .Select(user => new IntakeOfficer(user.Id, user.DisplayName, user.Email)).ToArrayAsync(cancellationToken);
-        return new(item.Summary, item.Description, officers);
+        return new(item.Summary, item.Description, officers, item.CategoryReviewed);
     }
 
     public Task<int> AcknowledgeSubmittedAsync(RoleScope scope, string reference, CancellationToken cancellationToken) =>

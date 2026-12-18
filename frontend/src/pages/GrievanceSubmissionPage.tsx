@@ -3,13 +3,13 @@ import type { FormEvent } from 'react'
 import { submitGrievance } from '../features/grievances/api'
 import type { CaseDetails, FilerWorkspace } from '../features/grievances/api'
 
-type GrievanceSubmissionProps = Pick<FilerWorkspace, 'departments' | 'allowsUnassigned'> & {
+type GrievanceSubmissionProps = Pick<FilerWorkspace, 'categories' | 'departments' | 'allowsUnassigned'> & {
   endpoint?: string
   onSubmitted: (receipt: CaseDetails) => void
   onCancel: () => void
 }
 
-export function GrievanceSubmissionPage({ departments, allowsUnassigned, endpoint, onSubmitted, onCancel }: GrievanceSubmissionProps) {
+export function GrievanceSubmissionPage({ categories, departments, allowsUnassigned, endpoint, onSubmitted, onCancel }: GrievanceSubmissionProps) {
   const heading = useRef<HTMLHeadingElement>(null)
   const [submissionId] = useState(() => crypto.randomUUID())
   const [saving, setSaving] = useState(false)
@@ -69,7 +69,10 @@ export function GrievanceSubmissionPage({ departments, allowsUnassigned, endpoin
               </div>
               <div className="field">
                 <label htmlFor="grievance-category">Category <span className="field-hint">(optional)</span></label>
-                <input id="grievance-category" name="category" maxLength={100} />
+                <select id="grievance-category" name="category" defaultValue="">
+                  <option value="">Let intake choose</option>
+                  {categories.map((name) => <option key={name} value={name}>{name}</option>)}
+                </select>
               </div>
             </div>
             <div className="field">

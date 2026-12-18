@@ -57,8 +57,10 @@ export function IntakeCasePanel({ reference, departments, categories, allowsUnas
   const department = departments.find((entry) => entry.id === item.departmentId)
   const activeCategory = categories.find((entry) => entry.name === item.category)
   const submitted = item.status === 'Submitted'
-  const categorizeNext = !submitted && !activeCategory && categories.length > 0
+  const needsReview = activeCategory && !details.categoryReviewed
+  const categorizeNext = !submitted && (!activeCategory || needsReview) && categories.length > 0
   const nextAction = submitted ? 'Acknowledge receipt of this grievance.'
+    : needsReview ? 'Confirm the submitted category or choose a different one.'
     : categorizeNext ? 'Choose a category and check the department before assigning an officer.'
       : details.officers.length ? 'Assign a case officer to investigate.'
         : 'Choose a department with an eligible case officer, or ask an administrator to grant the role.'
@@ -70,7 +72,9 @@ export function IntakeCasePanel({ reference, departments, categories, allowsUnas
           {acknowledging ? 'Acknowledging…' : 'Acknowledge'}
         </button>}
         <button className={categorizeNext ? 'primary-button' : 'secondary-button'} type="button"
-          onClick={() => setEditor('category')} disabled={acknowledging || categories.length === 0}>Categorize</button>
+          onClick={() => setEditor('category')} disabled={acknowledging || categories.length === 0}>
+          {needsReview ? 'Review category' : item.category ? 'Change category' : 'Categorize'}
+        </button>
         {!submitted && <button className={categorizeNext ? 'secondary-button' : 'primary-button'} type="button"
           onClick={() => setEditor('assign')} disabled={details.officers.length === 0}>Assign officer</button>}
       </GrievanceNextAction>
@@ -78,7 +82,7 @@ export function IntakeCasePanel({ reference, departments, categories, allowsUnas
       {categories.length === 0 && <p className="field-hint grievance-action-notice">Ask a System Administrator to add an active grievance category.</p>}
       <div className="grievance-detail-section">
         <dl className="case-metadata">
-          <div><dt>Category</dt><dd>{item.category ?? 'Uncategorized'}</dd></div>
+          <div><dt>Category</dt><dd>{item.category ?? 'Uncategorized'}{activeCategory && (details.categoryReviewed ? ' (reviewed)' : ' (submitted)')}</dd></div>
           <div><dt>Department</dt><dd>{department?.name ?? 'Unassigned'}</dd></div>
           <div><dt>Submitted</dt><dd><time dateTime={item.submittedAt}>{submittedDate.format(new Date(item.submittedAt))}</time></dd></div>
           <GrievanceTargetDate label="Acknowledgment target" dueAt={details.targets.acknowledgmentDueAt} />
@@ -90,9 +94,12 @@ export function IntakeCasePanel({ reference, departments, categories, allowsUnas
         <p className="case-description">{details.description}</p>
       </div>
       {editor === 'category' && (
-        <FormDialog title="Categorize case" submitLabel="Save category" description={item.reference}
+        <FormDialog title="Categorize case" submitLabel={needsReview ? "Confirm category" : "Save category"} description={item.reference}
           onClose={() => setEditor(null)} onSubmit={async (fields) => {
-            await categorizeCase(item, String(fields.get('category') ?? ''), String(fields.get('department') ?? '') || null)
+            const category = String(fields.get('category') ?? '')
+            const departmentId = String(fields.get('department') ?? '') || null
+            if (details.categoryReviewed && category === item.category && departmentId === item.departmentId) return
+            await categorizeCase(item, category, departmentId)
             onChanged(`Saved the category for ${item.reference}.`)
           }}>
           <div className="field">

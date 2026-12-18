@@ -17,6 +17,7 @@ export type IntakeQueue = {
   allowsUnassigned: boolean
 }
 export type IntakeDetails = {
+  categoryReviewed: boolean
   case: IntakeCase
   description: string
   officers: { id: string; displayName: string; email: string }[]

@@ -10,6 +10,7 @@ export type CaseDetails = CaseSummary & {
   outcome: SharedGrievanceOutcome | null
 }
 export type FilerWorkspace = {
+  categories: string[]
   cases: CaseSummary[]
   departments: { id: string; name: string }[]
   allowsUnassigned: boolean
