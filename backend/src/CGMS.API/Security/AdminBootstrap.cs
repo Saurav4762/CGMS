@@ -10,7 +10,7 @@ internal static class AdminBootstrap
     {
         if (args is not [_, var email, var displayName])
         {
-            Console.Error.WriteLine("Usage: create-admin <email> <display-name>");
+            Console.Error.WriteLine("Usage: create-super-admin <email> <display-name>");
             return 1;
         }
 
@@ -43,7 +43,7 @@ internal static class AdminBootstrap
             return 1;
         }
 
-        Console.WriteLine("Created the first CGMS system administrator.");
+        Console.WriteLine("Created the CGMS Super Admin.");
         return 0;
     }
 

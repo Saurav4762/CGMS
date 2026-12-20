@@ -14,6 +14,7 @@ import { GrievanceIntakePage } from '../pages/GrievanceIntakePage'
 import { GrievanceReviewPage } from '../pages/GrievanceReviewPage'
 import { GrievanceClosurePage } from '../pages/GrievanceClosurePage'
 import { SignInPage } from '../pages/SignInPage'
+import { SuperAdminPage } from '../pages/SuperAdminPage'
 import { AccessLayout } from '../widgets/AccessLayout'
 import { WorkspaceAccountContext, WorkspaceNavigationContext } from '../widgets/WorkspaceNavigationContext'
 
@@ -53,6 +54,9 @@ export function SessionRoutes() {
       setSession({ status: 'signed-out' })
     }
     const isAdmin = account.roles.some((grant) => grant.role === 'SystemAdministrator' && grant.departmentId === null)
+    if (account.roles.some((grant) => grant.role === 'SuperAdmin' && grant.departmentId === null)) {
+      return withAccount(<AccessLayout><SuperAdminPage onSignedOut={onSignedOut} /></AccessLayout>)
+    }
     const managesCompliance = account.roles.some((grant) => grant.role === 'ComplianceManager')
     const ownsTasks = account.roles.some((grant) => grant.role === 'ComplianceOwner')
     const canFile = account.roles.some((grant) => grant.role === 'Filer')

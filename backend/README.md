@@ -47,20 +47,24 @@ dotnet tool restore
 dotnet ef migrations add MigrationName --project src/CGMS.Infrastructure --startup-project src/CGMS.API --output-dir Persistence/Migrations -- --environment Development
 ```
 
-## Create the first administrator
+## Create the Super Admin
 
 Run this once from `backend` with the email and display name of the first
-administrator. Enter the new account password at the hidden prompt.
+Super Admin. Enter the new account password at the hidden prompt.
 
 ```powershell
-dotnet run --project src/CGMS.API --launch-profile http -- create-admin admin@example.com "CGMS Administrator"
+dotnet run --project src/CGMS.API --launch-profile http -- create-super-admin superadmin@gm.test "CGMS Super Admin"
 ```
 
 The command applies pending Development migrations and creates the account and
-its global System Administrator role grant in one transaction. If a global
-administrator is already assigned, the command exits without creating another
-account. If the API is already running and a rebuild reports locked binaries,
-stop it and rerun the command.
+its global Super Admin role grant in one transaction. It exits if a Super Admin
+is already assigned. If the API is already running and a rebuild reports locked
+binaries, stop it and rerun the command.
+
+The Super Admin can send an invitation via
+`POST /api/super-admin/administrator-invitation` with an `email` field and the same
+CSRF header as other authenticated writes. Acceptance uses the staff invitation
+endpoint and transfers the System Administrator role to the new account.
 
 ## Sign in to the API
 

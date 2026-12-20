@@ -9,5 +9,6 @@ public static class RoleNames
     public const string ComplianceOwner = "ComplianceOwner";
     public const string ComplianceManager = "ComplianceManager";
     public const string SystemAdministrator = "SystemAdministrator";
+    public const string SuperAdmin = "SuperAdmin";
     public const string Auditor = "Auditor";
 }

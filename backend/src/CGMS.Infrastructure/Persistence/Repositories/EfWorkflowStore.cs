@@ -13,6 +13,7 @@ internal sealed class EfWorkflowStore(CgmsDbContext database) : IWorkflowStore
     public IQueryable<TEntity> Query<TEntity>() where TEntity : class => database.Set<TEntity>();
 
     public void Add<TEntity>(TEntity entity) where TEntity : class => database.Set<TEntity>().Add(entity);
+    public void Remove<TEntity>(TEntity entity) where TEntity : class => database.Set<TEntity>().Remove(entity);
 
     public Task SaveChangesAsync(CancellationToken cancellationToken) =>
         ExecuteAsync(() => database.SaveChangesAsync(cancellationToken));
