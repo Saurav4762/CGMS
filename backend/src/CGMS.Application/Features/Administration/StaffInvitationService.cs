@@ -1,3 +1,4 @@
+using System.Data;
 using System.Security.Cryptography;
 using System.Text;
 using CGMS.Application.Common.Interfaces;
@@ -18,6 +19,7 @@ public sealed class StaffInvitationService(IWorkflowStore database, IPasswordHas
         var invites = await (from invite in database.Query<StaffInvitation>().AsNoTracking()
             join department in database.Query<Department>() on invite.DepartmentId equals department.Id into departments
             from department in departments.DefaultIfEmpty()
+            where !invite.GrantsSystemAdministrator
             orderby invite.ExpiresAt descending
             select new { Invitation = invite, DepartmentName = department == null ? null : department.Name })
             .ToArrayAsync(cancellationToken);
@@ -31,7 +33,8 @@ public sealed class StaffInvitationService(IWorkflowStore database, IPasswordHas
         }));
     }
 
-    public async Task<WorkflowResult> InviteAsync(string? email, Guid? departmentId, CancellationToken cancellationToken)
+    public async Task<WorkflowResult> InviteAsync(string? email, Guid? departmentId, CancellationToken cancellationToken,
+        bool grantsSystemAdministrator = false)
     {
         var normalized = AccountLogin.NormalizeEmail(email);
         if (normalized is null) return Invalid("Enter a valid staff email address.");
@@ -40,40 +43,52 @@ public sealed class StaffInvitationService(IWorkflowStore database, IPasswordHas
         if (departmentId.HasValue && !await database.Query<Department>().AnyAsync(department => department.Id == departmentId, cancellationToken))
             return Invalid("Choose a valid department.");
 
-        if (await AccountExistsAsync(normalized, cancellationToken))
-            return Conflict("This email already has a CGMS account. Assign its department and roles from User management.");
-
-        var item = await database.Query<StaffInvitation>().SingleOrDefaultAsync(invite => invite.NormalizedEmail == normalized, cancellationToken);
-        if (item?.AcceptedAt is not null) return Conflict("This invitation has already been accepted.");
-        if (item is null)
-        {
-            item = new StaffInvitation { Email = email!.Trim(), NormalizedEmail = normalized };
-            database.Add(item);
-        }
-
         var token = Convert.ToHexString(RandomNumberGenerator.GetBytes(32));
-        item.DepartmentId = departmentId;
-        item.TokenHash = Hash(token);
-        item.ExpiresAt = DateTimeOffset.UtcNow.AddHours(24);
+        await using var transaction = await database.BeginTransactionAsync(cancellationToken, IsolationLevel.Serializable);
         try
         {
+            if (await AccountExistsAsync(normalized, cancellationToken))
+                return Conflict("This email already has a CGMS account. Assign its department and roles from User management.");
+
+            var item = await database.Query<StaffInvitation>().SingleOrDefaultAsync(invite => invite.NormalizedEmail == normalized, cancellationToken);
+            if (!grantsSystemAdministrator && item?.GrantsSystemAdministrator == true)
+                return Conflict("This email is managed by the Super Admin.");
+            if (item?.AcceptedAt is not null) return Conflict("This invitation has already been accepted.");
+            if (item is null)
+            {
+                item = new StaffInvitation { Email = email!.Trim(), NormalizedEmail = normalized };
+                database.Add(item);
+            }
+
+            if (grantsSystemAdministrator)
+            {
+                var olderInvitations = await database.Query<StaffInvitation>()
+                    .Where(invite => invite.GrantsSystemAdministrator && invite.TokenHash != null && invite.Id != item.Id)
+                    .ToListAsync(cancellationToken);
+                foreach (var olderInvitation in olderInvitations) olderInvitation.TokenHash = null;
+            }
+            item.GrantsSystemAdministrator = grantsSystemAdministrator;
+            item.DepartmentId = departmentId;
+            item.TokenHash = Hash(token);
+            item.ExpiresAt = DateTimeOffset.UtcNow.AddHours(24);
             await database.SaveChangesAsync(cancellationToken);
+            await transaction.CommitAsync(cancellationToken);
         }
-        catch (PersistenceException error) when (error.Error is PersistenceError.ConcurrentWrite or PersistenceError.Duplicate)
+        catch (PersistenceException error) when (IsInvitationConflict(error))
         {
             return Conflict("The invitation changed. Refresh and try again.");
         }
 
-        if (!await mail.SendAsync(item.Email, token, cancellationToken))
+        if (!await mail.SendAsync(email!.Trim(), token, cancellationToken))
             return Retry("Email delivery could not be confirmed. Resend the invitation to issue a new link.");
 
-        return Success(new { item.Email });
+        return Success(new { Email = email!.Trim() });
     }
 
     public async Task<WorkflowResult> CancelAsync(Guid id, CancellationToken cancellationToken)
     {
         var item = await database.Query<StaffInvitation>().SingleOrDefaultAsync(invite => invite.Id == id, cancellationToken);
-        if (item is null) return Missing();
+        if (item is null || item.GrantsSystemAdministrator) return Missing();
         if (item.AcceptedAt is not null) return Conflict("An accepted invitation cannot be cancelled.");
 
         item.TokenHash = null;
@@ -97,30 +112,46 @@ public sealed class StaffInvitationService(IWorkflowStore database, IPasswordHas
         if (!AccountLogin.IsValidPassword(password)) return Invalid(AccountLogin.PasswordLengthError);
 
         var hash = Hash(token);
-        var item = await database.Query<StaffInvitation>().SingleOrDefaultAsync(invite => invite.TokenHash == hash, cancellationToken);
-        if (item is null || item.AcceptedAt.HasValue || item.ExpiresAt <= DateTimeOffset.UtcNow ||
-            await AccountExistsAsync(item.NormalizedEmail, cancellationToken))
-            return Invalid(Unavailable);
-
-        var user = new User
-        {
-            Email = item.Email, NormalizedEmail = item.NormalizedEmail, DisplayName = name, DepartmentId = item.DepartmentId
-        };
-        user.PasswordHash = passwords.Hash(user, password);
-        item.AcceptedAt = DateTimeOffset.UtcNow;
-        item.TokenHash = null;
-        database.Add(user);
-
+        await using var transaction = await database.BeginTransactionAsync(cancellationToken, IsolationLevel.Serializable);
         try
         {
+            var item = await database.Query<StaffInvitation>().SingleOrDefaultAsync(invite => invite.TokenHash == hash, cancellationToken);
+            if (item is null || item.AcceptedAt.HasValue || item.ExpiresAt <= DateTimeOffset.UtcNow ||
+                await AccountExistsAsync(item.NormalizedEmail, cancellationToken))
+                return Invalid(Unavailable);
+
+            var user = new User
+            {
+                Email = item.Email, NormalizedEmail = item.NormalizedEmail, DisplayName = name, DepartmentId = item.DepartmentId
+            };
+            user.PasswordHash = passwords.Hash(user, password);
+            item.AcceptedAt = DateTimeOffset.UtcNow;
+            item.TokenHash = null;
+            database.Add(user);
+
+            if (item.GrantsSystemAdministrator)
+            {
+                var role = await database.Query<Role>().SingleOrDefaultAsync(
+                    role => role.Name == RoleNames.SystemAdministrator, cancellationToken);
+                if (role is null) return Retry("The System Administrator role is missing. Apply the CGMS migrations.");
+
+                var priorGrants = await database.Query<UserRole>().Where(grant => grant.RoleId == role.Id)
+                    .ToListAsync(cancellationToken);
+                foreach (var priorGrant in priorGrants) database.Remove(priorGrant);
+                database.Add(new UserRole { UserId = user.Id, RoleId = role.Id });
+            }
             await database.SaveChangesAsync(cancellationToken);
+            await transaction.CommitAsync(cancellationToken);
         }
-        catch (PersistenceException error) when (error.Error is PersistenceError.Duplicate or PersistenceError.ConcurrentWrite)
+        catch (PersistenceException error) when (IsInvitationConflict(error))
         {
             return Invalid(Unavailable);
         }
         return Success(new { Message = "Your account is ready. Sign in with your email and password." });
     }
+
+    private static bool IsInvitationConflict(PersistenceException error) =>
+        error.Error is PersistenceError.Duplicate or PersistenceError.ConcurrentWrite or PersistenceError.SerializationConflict;
 
     private Task<bool> AccountExistsAsync(string normalized, CancellationToken cancellationToken) =>
         database.Query<User>().AsNoTracking().AnyAsync(

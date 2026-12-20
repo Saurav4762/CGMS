@@ -7,6 +7,7 @@ public interface IWorkflowStore
 {
     IQueryable<TEntity> Query<TEntity>() where TEntity : class;
     void Add<TEntity>(TEntity entity) where TEntity : class;
+    void Remove<TEntity>(TEntity entity) where TEntity : class;
     Task SaveChangesAsync(CancellationToken cancellationToken);
     Task<IWorkflowTransaction> BeginTransactionAsync(CancellationToken cancellationToken,
         IsolationLevel isolation = IsolationLevel.ReadCommitted);

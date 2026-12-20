@@ -13,6 +13,7 @@ public sealed class AdministrationService(IWorkflowStore database)
 {
     public async Task<WorkflowResult> GetRoles(CancellationToken cancellationToken) =>
         Success(await database.Query<Role>().AsNoTracking().OrderBy(role => role.Name)
+            .Where(role => role.Name != RoleNames.SuperAdmin && role.Name != RoleNames.SystemAdministrator)
             .Select(role => new { role.Id, role.Name }).ToArrayAsync(cancellationToken));
 
     public async Task<WorkflowResult> GetDepartments(CancellationToken cancellationToken) =>
@@ -128,9 +129,9 @@ public sealed class AdministrationService(IWorkflowStore database)
             return Invalid("Choose a valid role.");
         }
 
-        if (request.DepartmentId is not null && roleName == RoleNames.SystemAdministrator)
+        if (roleName is RoleNames.SuperAdmin or RoleNames.SystemAdministrator)
         {
-            return Invalid("System Administrator is an organization-wide role.");
+            return Denied();
         }
 
         if (!await IsValidDepartmentAsync(database, request.DepartmentId, cancellationToken))

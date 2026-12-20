@@ -36,7 +36,7 @@ Run the remaining backend commands from `backend`.
 
 Copy the complete folder, including the designer files and `CgmsDbContextModelSnapshot.cs`, into `src/CGMS.Infrastructure/Persistence/Migrations`. The current schema has 15 migrations ending in `LinkGrievanceCategoryDepartment`. The earlier `AddAccountSignIn` migration inserts the eight roles required for setup. Generating a new initial migration from the current model alone skips that seed.
 
-### 3. Configure PostgreSQL and create the first administrator
+### 3. Configure PostgreSQL and create the Super Admin
 
 Create an empty local database named `cgms_dev` owned by your PostgreSQL login, or use a login with permission to create it. Save your connection string in the API's local user secrets. At the prompt, enter the complete connection string with your own credentials.
 
@@ -49,13 +49,19 @@ $connection = Read-Host 'CGMS PostgreSQL connection string' -AsSecureString
 dotnet user-secrets set "ConnectionStrings:Cgms" ([System.Net.NetworkCredential]::new("", $connection).Password) --project src/CGMS.API
 dotnet build CGMS.slnx
 dotnet ef migrations list --project src/CGMS.Infrastructure --startup-project src/CGMS.API -- --environment Development
-dotnet ef database update --project src/CGMS.Infrastructure --startup-project src/CGMS.API -- --environment Development
 ```
 
-Check the migration list before applying the update. On a new database, run the following command once and choose a private password at the hidden prompt.
+Check the migration list before applying the update. This branch requires the `AddAdministratorInvitations` migration in the local migration chain. The repository ignores the migration files, so use the shared local chain including its snapshot. If your local chain ends at `LinkGrievanceCategoryDepartment` and the administrator invitation migration has never been applied to your database, generate it before running the database update.
 
 ```powershell
-dotnet run --project src/CGMS.API --launch-profile http -- create-admin admin@example.test "CGMS Administrator"
+dotnet ef migrations add AddAdministratorInvitations --project src/CGMS.Infrastructure --startup-project src/CGMS.API --output-dir Persistence/Migrations -- --environment Development
+```
+
+Apply the migration, then run the setup command once and choose a private password at the hidden prompt. The Super Admin can invite the college administrator after signing in.
+
+```powershell
+dotnet ef database update --project src/CGMS.Infrastructure --startup-project src/CGMS.API -- --environment Development
+dotnet run --project src/CGMS.API --launch-profile http -- create-super-admin superadmin@gm.test "CGMS Super Admin"
 ```
 
 Development startup also applies pending migrations. A new database starts with roles and a default deadline policy. Create the departments, accounts, categories and roster entries for your own test run.
@@ -76,6 +82,14 @@ dotnet run --project src/CGMS.API --launch-profile "CGMS Full Stack"
 | API | [Development OpenAPI document](http://localhost:5038/openapi/v1.json) |
 
 Mailpit captures local staff invitations and student verification codes over SMTP on port `1025`. Deadline notifications require the separate `DeadlineEmail` settings in the [backend guide](backend/README.md#workflow-deadlines-and-email-delivery).
+
+### Invite the college administrator
+
+1. Sign in as the Super Admin and send an invitation to an unused address, such as `college-admin@gm.test`.
+2. Open the invitation in Mailpit and follow the link in a signed-out browser profile. Enter your name and set your password.
+3. Sign in as the invited administrator. CGMS grants System Administrator access automatically. From this dashboard, invite staff and assign their department roles.
+
+The invitation expires after 24 hours, works once, and replaces any outstanding administrator invitation. Accepting it transfers the System Administrator role from any existing administrators to the invited account. Their account records and workflow history are preserved.
 
 ## Try the first case
 

@@ -97,7 +97,7 @@ if (app.Environment.IsDevelopment())
     app.MapOpenApi().AllowAnonymous();
 }
 
-if (args.FirstOrDefault() == "create-admin")
+if (args.FirstOrDefault() is "create-super-admin" or "create-admin")
 {
     Environment.ExitCode = await AdminBootstrap.RunAsync(app.Services, args);
     return;
