@@ -30,16 +30,27 @@ public sealed class AdministrationService(IWorkflowStore database)
     }
 
     public async Task<WorkflowResult> GetUsers(CancellationToken cancellationToken) =>
-        Success(await ReadUsers(database).ToArrayAsync(cancellationToken));
+        Success(await ReadUsers(CollegeDirectoryUsers(database), database).ToArrayAsync(cancellationToken));
 
     public async Task<WorkflowResult> GetUser(Guid userId, CancellationToken cancellationToken)
     {
-        var user = await ReadUsers(database).SingleOrDefaultAsync(item => item.Id == userId, cancellationToken);
+        var users = CollegeDirectoryUsers(database).Where(item => item.Id == userId);
+        var user = await ReadUsers(users, database).SingleOrDefaultAsync(cancellationToken);
         return user is null ? Missing() : Success(user);
     }
 
-    private static IQueryable<AdminUser> ReadUsers(IWorkflowStore database) =>
-        from user in database.Query<User>().AsNoTracking()
+    private static IQueryable<User> CollegeDirectoryUsers(IWorkflowStore database)
+    {
+        var superAdminIds = from grant in database.Query<UserRole>()
+                            join role in database.Query<Role>() on grant.RoleId equals role.Id
+                            where role.Name == RoleNames.SuperAdmin
+                            select grant.UserId;
+
+        return database.Query<User>().Where(user => !superAdminIds.Contains(user.Id));
+    }
+
+    private static IQueryable<AdminUser> ReadUsers(IQueryable<User> users, IWorkflowStore database) =>
+        from user in users.AsNoTracking()
         orderby user.DisplayName, user.Email
         select new AdminUser(user.Id, user.DisplayName, user.Email, user.IsActive, user.DepartmentId,
             (from grant in database.Query<UserRole>()
@@ -85,7 +96,7 @@ public sealed class AdministrationService(IWorkflowStore database)
     public async Task<WorkflowResult> SetDepartmentAsync(Guid userId, SetDepartmentRequest request,
         CancellationToken cancellationToken)
     {
-        var user = await database.Query<User>().SingleOrDefaultAsync(item => item.Id == userId, cancellationToken);
+        var user = await CollegeDirectoryUsers(database).SingleOrDefaultAsync(item => item.Id == userId, cancellationToken);
         if (user is null)
         {
             return Missing("That user no longer exists.");
@@ -117,7 +128,7 @@ public sealed class AdministrationService(IWorkflowStore database)
     public async Task<WorkflowResult> AssignRoleAsync(Guid userId, AssignRoleRequest request,
         CancellationToken cancellationToken)
     {
-        if (!await database.Query<User>().AnyAsync(user => user.Id == userId, cancellationToken))
+        if (!await CollegeDirectoryUsers(database).AnyAsync(user => user.Id == userId, cancellationToken))
         {
             return Missing("That user no longer exists.");
         }
