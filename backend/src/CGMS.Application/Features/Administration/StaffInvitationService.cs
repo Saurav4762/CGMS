@@ -124,7 +124,7 @@ public sealed class StaffInvitationService(IWorkflowStore database, IPasswordHas
             {
                 Email = item.Email, NormalizedEmail = item.NormalizedEmail, DisplayName = name, DepartmentId = item.DepartmentId
             };
-            user.PasswordHash = passwords.Hash(user, password);
+            user.PasswordHash = passwords.Hash(password);
             item.AcceptedAt = DateTimeOffset.UtcNow;
             item.TokenHash = null;
             database.Add(user);
@@ -154,8 +154,7 @@ public sealed class StaffInvitationService(IWorkflowStore database, IPasswordHas
         error.Error is PersistenceError.Duplicate or PersistenceError.ConcurrentWrite or PersistenceError.SerializationConflict;
 
     private Task<bool> AccountExistsAsync(string normalized, CancellationToken cancellationToken) =>
-        database.Query<User>().AsNoTracking().AnyAsync(
-            user => user.NormalizedEmail == normalized || user.Email.ToUpper() == normalized, cancellationToken);
+        AccountLogin.EmailExistsAsync(database, normalized, cancellationToken);
 
     private static string Hash(string token) => Convert.ToHexString(SHA256.HashData(Encoding.ASCII.GetBytes(token)));
 }

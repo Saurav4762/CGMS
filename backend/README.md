@@ -56,15 +56,38 @@ Super Admin. Enter the new account password at the hidden prompt.
 dotnet run --project src/CGMS.API --launch-profile http -- create-super-admin superadmin@gm.test "CGMS Super Admin"
 ```
 
-The command applies pending Development migrations and creates the account and
-its global Super Admin role grant in one transaction. It exits if a Super Admin
-is already assigned. If the API is already running and a rebuild reports locked
-binaries, stop it and rerun the command.
+The command applies pending Development migrations and creates the account in
+`SuperAdminAccounts`. CGMS uses that table to grant the Super Admin role at sign-in.
+The command exits if a Super Admin already exists. If the API is already running
+and a rebuild reports locked binaries, stop it and rerun the command.
 
 The Super Admin can send an invitation via
 `POST /api/super-admin/administrator-invitation` with an `email` field and the same
 CSRF header as other authenticated writes. Acceptance uses the staff invitation
 endpoint and transfers the System Administrator role to the new account.
+
+## Super Admin storage migration
+
+The local migration chain must include `AddAdministratorInvitations` followed by
+`SeparateSuperAdminAccounts`. The separation migration preserves the old Super
+Admin's ID, password hash, and active status. It moves the account out of
+`Users` and removes the old `UserRoles` grant. PostgreSQL rolls back the migration
+if a college record still requires the old user row.
+
+Use the shared generated migration files and snapshot when available. If your
+local chain ends at `AddAdministratorInvitations` and the separation migration has
+never been applied, scaffold it from `backend` using:
+
+```powershell
+dotnet ef migrations add SeparateSuperAdminAccounts --project src/CGMS.Infrastructure --startup-project src/CGMS.API --output-dir Persistence/Migrations -- --environment Development
+```
+
+Add `using CGMS.Infrastructure.Persistence.Configurations;` to the new
+migration. At the end of `Up`, add
+`migrationBuilder.Sql(SuperAdminAccountMigration.MoveToSeparateTable);`.
+At the start of `Down`, add
+`migrationBuilder.Sql(SuperAdminAccountMigration.RestoreCollegeTable);`.
+Then verify the migration list and apply the update.
 
 ## Sign in to the API
 

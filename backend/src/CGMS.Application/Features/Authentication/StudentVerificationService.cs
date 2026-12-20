@@ -9,8 +9,6 @@ namespace CGMS.Application.Features.Authentication;
 
 public sealed class StudentVerificationService(IWorkflowStore database, IPasswordHashService hashes, IStudentVerificationMailer mail)
 {
-    private static readonly User CodeSubject = new() { Email = "", DisplayName = "" };
-
     public bool IsEnabled => mail.IsEnabled;
 
     public async Task RequestCodeAsync(int studentNumber, CancellationToken cancellationToken)
@@ -21,7 +19,7 @@ public sealed class StudentVerificationService(IWorkflowStore database, IPasswor
 
         var code = RandomNumberGenerator.GetInt32(1_000_000).ToString("D6", CultureInfo.InvariantCulture);
         student.CodeRequestedAt = now;
-        student.CodeHash = hashes.Hash(CodeSubject, code);
+        student.CodeHash = hashes.Hash(code);
         student.FailedAttempts = 0;
         if (await TrySaveAsync(student, cancellationToken))
             await mail.SendCodeAsync(student.Email, code, cancellationToken);
@@ -34,7 +32,7 @@ public sealed class StudentVerificationService(IWorkflowStore database, IPasswor
             student.CodeRequestedAt <= DateTimeOffset.UtcNow.AddMinutes(-10) || student.FailedAttempts >= 5)
             return null;
 
-        var matches = hashes.Verify(CodeSubject, student.CodeHash, code);
+        var matches = hashes.Verify(student.CodeHash, code);
         if (matches) student.CodeHash = null;
         else student.FailedAttempts++;
         return await TrySaveAsync(student, cancellationToken) && matches ? student.Id : null;

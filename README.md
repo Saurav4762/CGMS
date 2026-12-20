@@ -51,11 +51,7 @@ dotnet build CGMS.slnx
 dotnet ef migrations list --project src/CGMS.Infrastructure --startup-project src/CGMS.API -- --environment Development
 ```
 
-Check the migration list before applying the update. This branch requires the `AddAdministratorInvitations` migration in the local migration chain. The repository ignores the migration files, so use the shared local chain including its snapshot. If your local chain ends at `LinkGrievanceCategoryDepartment` and the administrator invitation migration has never been applied to your database, generate it before running the database update.
-
-```powershell
-dotnet ef migrations add AddAdministratorInvitations --project src/CGMS.Infrastructure --startup-project src/CGMS.API --output-dir Persistence/Migrations -- --environment Development
-```
+Check that the local migration chain ends with `AddAdministratorInvitations` followed by `SeparateSuperAdminAccounts`. The repository ignores generated migrations, so use the shared local chain and its snapshot. See the [backend migration guide](backend/README.md#super-admin-storage-migration) if your local chain needs to be updated.
 
 Apply the migration, then run the setup command once and choose a private password at the hidden prompt. The Super Admin can invite the college administrator after signing in.
 
