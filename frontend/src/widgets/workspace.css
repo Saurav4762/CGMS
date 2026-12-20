@@ -16,7 +16,6 @@
 }
 .admin-sidebar-header { display: flex; align-items: center; justify-content: space-between; gap: 4px; padding: 12px; }
 .admin-brand { display: flex; align-items: center; gap: 8px; color: inherit; text-decoration: none; font-weight: 600; }
-.admin-sidebar .brand-mark { background: var(--color-sidebar-active); }
 .admin-sidebar nav { display: grid; align-content: start; flex: 1; gap: 4px; min-height: 0; overflow-y: auto; padding: 4px 12px 12px; }
 .admin-nav-link, .sidebar-toggle, .workspace-menu-button {
   display: flex;
@@ -37,7 +36,7 @@
 .admin-sidebar :is(button, a, summary):focus-visible { outline: 2px solid var(--color-focus-ring-sidebar); outline-offset: 2px; }
 .admin-nav-link:focus-visible:not([aria-current]):not(:active) { background: var(--color-sidebar-hover); }
 .admin-shell[data-collapsed='true'] .admin-sidebar-header { flex-direction: column; }
-.admin-shell[data-collapsed='true'] :is(.admin-brand, .admin-nav-link) span:not(.brand-mark) { display: none; }
+.admin-shell[data-collapsed='true'] :is(.admin-brand, .admin-nav-link) span { display: none; }
 .admin-shell[data-collapsed='true'] .admin-nav-link { justify-content: center; padding-inline: 0; }
 .admin-workspace { min-width: 0; margin-inline-start: var(--sidebar-width); }
 .admin-topbar {

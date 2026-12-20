@@ -4,6 +4,7 @@ import { Menu, PanelLeftClose, PanelLeftOpen, X } from 'lucide-react'
 import { roleLabel } from '../features/admin/api'
 import { AccountPage } from '../pages/AccountPage'
 import { ProfileMenu } from './ProfileMenu'
+import { BrandMark } from './BrandMark'
 import { WorkspaceAccountContext, WorkspaceNavigationContext } from './WorkspaceNavigationContext'
 import './workspace.css'
 
@@ -53,7 +54,7 @@ export function WorkspaceLayout({ children, name, role, navigation, onSignedOut 
             !(event.target instanceof Element && event.target.closest('dialog'))) closeDrawer()
         }}>
         <div className="admin-sidebar-header">
-          <a className="admin-brand" href="/" aria-label="CGMS home"><span className="brand-mark" aria-hidden="true">C</span><span>CGMS</span></a>
+          <a className="admin-brand" href="/" aria-label="CGMS home"><BrandMark /><span>CGMS</span></a>
           {compact ? <button ref={drawerClose} type="button" className="sidebar-toggle" aria-label="Close navigation"
             onClick={closeDrawer}><X size={20} aria-hidden="true" /></button>
             : <button type="button" className="sidebar-toggle" aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}

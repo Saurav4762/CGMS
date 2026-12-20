@@ -96,17 +96,11 @@ button, input, select, textarea, a {
 }
 
 .brand-mark {
-  display: grid;
+  display: block;
   flex: 0 0 34px;
-  place-items: center;
   width: 34px;
   height: 34px;
-  border-radius: var(--radius-md);
-  background: var(--color-primary);
-  color: var(--color-surface);
-  font-size: 1rem;
-  font-weight: 700;
-  letter-spacing: normal;
+  object-fit: contain;
 }
 
 :is(.access-content, .workspace-profile, .directory-heading) h1 {
