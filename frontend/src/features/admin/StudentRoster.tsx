@@ -58,7 +58,7 @@ export function StudentRoster() {
   return (
     <>
       <header className="directory-heading">
-        <div><h1 ref={heading} tabIndex={-1}>Student roster</h1><p>Create student IDs for grievance submission and tracking.</p></div>
+        <div><h1 ref={heading} tabIndex={-1}>Student roster</h1><p>Register college-issued student IDs for grievance submission and tracking.</p></div>
         <div className="directory-actions">
           <button className="secondary-button" type="button" disabled={students === null || exporting}
             onClick={exportRoster}>{exporting ? 'Exporting…' : 'Export to Excel'}</button>
@@ -96,7 +96,7 @@ export function StudentRoster() {
         </section>
       )}
       {importing && <FormDialog title="Import Excel" submitLabel="Import students" busyLabel="Importing…"
-        description="Use Name, Email and Department in row 1 of the first sheet. Each student gets a four-digit ID."
+        description="Use Student ID, Name, Email and Department in row 1 of the first sheet."
         onClose={() => setImporting(false)} onSubmit={async (fields) => {
           const file = fields.get('workbook')
           if (!(file instanceof File)) throw new Error('Select an Excel workbook.')
@@ -113,22 +113,25 @@ export function StudentRoster() {
             const { downloadTemplate } = await import('./rosterExcel')
             await downloadTemplate(departments)
           }}>Download Excel template</button>
-          <p className="field-hint">The Departments sheet lists valid names. Duplicate emails stop the entire import.</p>
+          <p className="field-hint">Use text for Student ID to preserve leading zeros. Duplicate IDs or emails stop the import.</p>
           <label htmlFor="roster-file">Excel workbook (.xlsx, up to 5 MB)</label>
           <input type="file" id="roster-file" name="workbook" accept=".xlsx" required />
         </div>
       </FormDialog>}
-      {editing && <FormDialog title="Add student" submitLabel="Generate student ID" onClose={() => setEditing(false)}
+      {editing && <FormDialog title="Add student" submitLabel="Add student" onClose={() => setEditing(false)}
         onSubmit={async (fields) => {
           const saved = await readJsonResponse<Entry>(await writeWithCsrf('/api/admin/student-roster', {
             displayName: String(fields.get('displayName') ?? ''),
+            studentNumber: String(fields.get('studentNumber') ?? ''),
             email: String(fields.get('email') ?? ''),
             departmentId: String(fields.get('department') ?? ''),
           }), denied)
-          setStudents((current) => [...(current ?? []), saved].sort((a, b) => a.studentNumber - b.studentNumber))
+          setStudents((current) => [...(current ?? []), saved].sort((a, b) => a.studentNumber.localeCompare(b.studentNumber)))
           setQuery('')
-          setNotice('Student ID ' + saved.studentNumber + ' assigned to ' + saved.displayName + '.')
+          setNotice(saved.displayName + ' added with student ID ' + saved.studentNumber + '.')
         }}>
+        <div className="field"><label htmlFor="roster-student-number">College-issued student ID</label>
+          <input id="roster-student-number" name="studentNumber" maxLength={64} required /></div>
         <div className="field"><label htmlFor="roster-name">Student name</label>
           <input id="roster-name" name="displayName" maxLength={200} required /></div>
         <div className="field"><label htmlFor="roster-email">Registered email</label>

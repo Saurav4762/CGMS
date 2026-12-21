@@ -8,8 +8,8 @@ internal sealed class StudentRosterEntryConfiguration : IEntityTypeConfiguration
 {
     public void Configure(EntityTypeBuilder<StudentRosterEntry> entity)
     {
-        entity.ToTable("StudentRosterEntries", table =>
-            table.HasCheckConstraint("CK_StudentRosterEntries_StudentNumber", "\"StudentNumber\" BETWEEN 1000 AND 9999"));
+        entity.ToTable("StudentRosterEntries");
+        entity.Property(item => item.StudentNumber).HasMaxLength(StudentRosterEntry.StudentNumberMaxLength);
         entity.Property(item => item.DisplayName).HasMaxLength(200);
         entity.Property(item => item.Email).HasMaxLength(254);
         entity.Property(item => item.NormalizedEmail).HasMaxLength(254);

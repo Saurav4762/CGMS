@@ -3,7 +3,14 @@ namespace CGMS.Domain.Entities;
 public sealed class StudentRosterEntry
 {
     public Guid Id { get; set; }
-    public int StudentNumber { get; set; }
+    public const int StudentNumberMaxLength = 64;
+    public required string StudentNumber { get; set; }
+
+    public static string? NormalizeStudentNumber(string? input)
+    {
+        var number = input?.Trim();
+        return number is { Length: > 0 and <= StudentNumberMaxLength } && !number.Any(char.IsControl) ? number : null;
+    }
     public Guid DepartmentId { get; set; }
     public required string DisplayName { get; set; }
     public required string Email { get; set; }

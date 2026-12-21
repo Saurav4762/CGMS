@@ -11,7 +11,7 @@ public sealed class StudentVerificationService(IWorkflowStore database, IPasswor
 {
     public bool IsEnabled => mail.IsEnabled;
 
-    public async Task RequestCodeAsync(int studentNumber, CancellationToken cancellationToken)
+    public async Task RequestCodeAsync(string studentNumber, CancellationToken cancellationToken)
     {
         var student = await FindAsync(studentNumber, cancellationToken);
         var now = DateTimeOffset.UtcNow;
@@ -25,7 +25,7 @@ public sealed class StudentVerificationService(IWorkflowStore database, IPasswor
             await mail.SendCodeAsync(student.Email, code, cancellationToken);
     }
 
-    public async Task<Guid?> VerifyAsync(int studentNumber, string code, CancellationToken cancellationToken)
+    public async Task<Guid?> VerifyAsync(string studentNumber, string code, CancellationToken cancellationToken)
     {
         var student = await FindAsync(studentNumber, cancellationToken);
         if (student is null || student.CodeHash is null ||
@@ -45,7 +45,7 @@ public sealed class StudentVerificationService(IWorkflowStore database, IPasswor
         return student is null ? null : new(student.Id, student.DisplayName, false, [student.DepartmentId]);
     }
 
-    private Task<StudentRosterEntry?> FindAsync(int studentNumber, CancellationToken cancellationToken) =>
+    private Task<StudentRosterEntry?> FindAsync(string studentNumber, CancellationToken cancellationToken) =>
         database.Query<StudentRosterEntry>().SingleOrDefaultAsync(item => item.StudentNumber == studentNumber, cancellationToken);
 
     private async Task<bool> TrySaveAsync(StudentRosterEntry student, CancellationToken cancellationToken)

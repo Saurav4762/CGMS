@@ -1,4 +1,3 @@
-using System.Security.Cryptography;
 using CGMS.Application.Common.Interfaces;
 using CGMS.Application.Common.Models;
 using CGMS.Application.Features.Authentication;
@@ -30,57 +29,57 @@ public sealed class StudentRosterService(IWorkflowStore database)
             .ToDictionaryAsync(item => item.Id, item => item.Name, cancellationToken);
         var students = new List<StudentRosterEntry>();
         var emails = new HashSet<string>();
+        var studentNumbers = new HashSet<string>();
         foreach (var row in rows)
         {
             var email = row?.Email?.Trim();
             var normalized = AccountLogin.NormalizeEmail(email);
             var name = row?.DisplayName?.Trim();
+            var studentNumber = StudentRosterEntry.NormalizeStudentNumber(row?.StudentNumber);
             var prefix = importing ? $"Student {students.Count + 1}: " : "";
             if (row is null || normalized is null || email is null || string.IsNullOrEmpty(name) ||
                 name.Length > 200 || name.Contains('\0'))
                 return Invalid(prefix + "Enter a valid student email and a name of 1 to 200 characters.");
+            if (studentNumber is null)
+                return Invalid(prefix + "Enter the college-issued student ID (up to 64 characters).");
             if (!departments.ContainsKey(row.DepartmentId)) return Invalid(prefix + "Choose a valid department.");
             if (!emails.Add(normalized)) return Invalid(prefix + "Duplicate email in the workbook.");
+            if (!studentNumbers.Add(studentNumber)) return Invalid(prefix + "Duplicate student ID in the workbook.");
             students.Add(new StudentRosterEntry
             {
-                DisplayName = name, Email = email, NormalizedEmail = normalized, DepartmentId = row.DepartmentId
+                StudentNumber = studentNumber, DisplayName = name, Email = email, NormalizedEmail = normalized,
+                DepartmentId = row.DepartmentId
             });
         }
 
-        for (var attempt = 0; attempt < 4; attempt++)
+        var existing = await database.Query<StudentRosterEntry>().AsNoTracking()
+            .Where(item => studentNumbers.Contains(item.StudentNumber) || emails.Contains(item.NormalizedEmail))
+            .Select(item => new { item.StudentNumber, item.Email, item.NormalizedEmail }).ToArrayAsync(cancellationToken);
+        foreach (var entry in existing)
         {
-            var existing = await database.Query<StudentRosterEntry>().AsNoTracking()
-                .Select(item => new { item.StudentNumber, item.NormalizedEmail }).ToArrayAsync(cancellationToken);
-            var registered = existing.Select(item => item.NormalizedEmail).ToHashSet();
-            var duplicate = students.FirstOrDefault(item => registered.Contains(item.NormalizedEmail));
-            if (duplicate is not null) return Conflict($"{duplicate.Email} already has a student roster entry.");
-            var available = Enumerable.Range(1000, 9000).Except(existing.Select(item => item.StudentNumber)).ToArray();
-            if (students.Count > available.Length) return Conflict($"Only {available.Length} four-digit IDs are available.");
-            RandomNumberGenerator.Shuffle(available.AsSpan());
-            for (var index = 0; index < students.Count; index++)
-            {
-                students[index].StudentNumber = available[index];
-                if (attempt == 0) database.Add(students[index]);
-            }
-            try
-            {
-                await database.SaveChangesAsync(cancellationToken);
-                if (importing) return Success(new { Count = students.Count });
-                var entity = students[0];
-                return Created(new { entity.StudentNumber, entity.DisplayName, entity.Email, entity.DepartmentId,
-                    DepartmentName = departments[entity.DepartmentId] }, entity.StudentNumber.ToString());
-            }
-            catch (PersistenceException error) when (error.Error == PersistenceError.Duplicate)
-            {
-                // Re-read the allocated IDs and email before retrying a competing insert.
-            }
-            catch (PersistenceException error) when (error.Error == PersistenceError.MissingReference)
-            {
-                return Conflict("The department changed. Refresh and try again.");
-            }
+            if (studentNumbers.Contains(entry.StudentNumber)) return Conflict($"Student ID {entry.StudentNumber} is already on the roster.");
+            if (emails.Contains(entry.NormalizedEmail)) return Conflict($"{entry.Email} already has a student roster entry.");
         }
-        return Retry("The roster changed while allocating a student ID. Try again.");
+
+        foreach (var student in students) database.Add(student);
+        try
+        {
+            await database.SaveChangesAsync(cancellationToken);
+        }
+        catch (PersistenceException error) when (error.Error == PersistenceError.Duplicate)
+        {
+            return Conflict("A student ID or email was just added to the roster. Refresh and check for duplicates.");
+        }
+        catch (PersistenceException error) when (error.Error == PersistenceError.MissingReference)
+        {
+            return Conflict("The department changed. Refresh and try again.");
+        }
+
+        if (importing) return Success(new { Count = students.Count });
+        var entity = students[0];
+        return Created(new { entity.StudentNumber, entity.DisplayName, entity.Email, entity.DepartmentId,
+            DepartmentName = departments[entity.DepartmentId] }, entity.StudentNumber);
     }
 
-    public sealed record CreateRequest(string? DisplayName, string? Email, Guid DepartmentId);
+    public sealed record CreateRequest(string? StudentNumber, string? DisplayName, string? Email, Guid DepartmentId);
 }
