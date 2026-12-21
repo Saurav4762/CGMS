@@ -84,7 +84,9 @@ restarting the local API also takes staff back to sign-in.
 
 ### Run the sample college demo
 
-From the repository root on Windows, run the demo launcher after configuring local PostgreSQL and installing the frontend dependencies:
+For the viva, open [CGMS.slnx](backend/CGMS.slnx) in JetBrains Rider, choose **CGMS Viva Demo** from the Run dropdown, and click **Run**. The profile starts the demo API, React and Mailpit using local PostgreSQL and the existing frontend dependencies. If another copy of the demo API is running, stop it before using this configuration.
+
+You can also run the Windows launcher from the repository root:
 
 ```powershell
 pwsh -NoProfile -File scripts/Start-CgmsDemo.ps1

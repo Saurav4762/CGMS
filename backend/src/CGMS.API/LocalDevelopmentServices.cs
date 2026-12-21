@@ -1,9 +1,10 @@
 using System.Diagnostics;
 using System.Net.NetworkInformation;
+using CGMS.API.Demo;
 
 namespace CGMS.API;
 
-internal sealed class LocalDevelopmentServices(IHostEnvironment environment, ILogger<LocalDevelopmentServices> logger)
+internal sealed class LocalDevelopmentServices(IHostEnvironment environment, DemoWorkspace demo, ILogger<LocalDevelopmentServices> logger)
     : IHostedService, IDisposable
 {
     private readonly List<Process> started = [];
@@ -12,6 +13,8 @@ internal sealed class LocalDevelopmentServices(IHostEnvironment environment, ILo
     {
         var frontend = Path.GetFullPath(Path.Combine(environment.ContentRootPath, "..", "..", "..", "frontend"));
         var vite = Path.Combine(frontend, "node_modules", "vite", "bin", "vite.js");
+        var frontendPort = demo.Enabled ? DemoWorkspace.FrontendPort : 5174;
+        var frontendUrl = $"http://localhost:{frontendPort}/";
         var mailDirectory = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "CGMS", "Mailpit");
         var mailpit = Path.Combine(mailDirectory, "mailpit.exe");
         using var client = new HttpClient { Timeout = TimeSpan.FromSeconds(1) };
@@ -27,13 +30,13 @@ internal sealed class LocalDevelopmentServices(IHostEnvironment environment, ILo
             await WaitForService(client, "http://127.0.0.1:8025/api/v1/info", "\"DatabaseSize\"", cancellationToken);
             if (!Listening(1025)) throw new InvalidOperationException("Mailpit SMTP must listen on port 1025.");
 
-            if (!Listening(5174))
+            if (!Listening(frontendPort))
             {
                 if (!File.Exists(vite)) throw new InvalidOperationException($"Run npm install in {frontend} first.");
-                Start("node", frontend, vite, "--host", "localhost", "--port", "5174", "--strictPort");
+                StartFrontend(frontend, vite, frontendPort);
             }
-            await WaitForService(client, "http://localhost:5174/", "/@vite/client", cancellationToken);
-            logger.LogInformation("CGMS http://localhost:5174/   Mailpit http://127.0.0.1:8025/");
+            await WaitForService(client, frontendUrl, "/@vite/client", cancellationToken);
+            logger.LogInformation("CGMS {FrontendUrl}   Mailpit http://127.0.0.1:8025/", frontendUrl);
         }
         catch
         {
@@ -50,6 +53,19 @@ internal sealed class LocalDevelopmentServices(IHostEnvironment environment, ILo
         var settings = new ProcessStartInfo(executable) { WorkingDirectory = directory, CreateNoWindow = true };
         foreach (var argument in arguments) settings.ArgumentList.Add(argument);
         started.Add(Process.Start(settings) ?? throw new InvalidOperationException($"Could not start {executable}."));
+    }
+
+    private void StartFrontend(string frontend, string vite, int frontendPort)
+    {
+        var settings = new ProcessStartInfo("node") { WorkingDirectory = frontend, CreateNoWindow = true };
+        foreach (var argument in new[] { vite, "--host", "localhost", "--port", frontendPort.ToString(), "--strictPort" })
+            settings.ArgumentList.Add(argument);
+        if (demo.Enabled)
+        {
+            settings.ArgumentList.Add("--bypass-lock");
+            settings.Environment["CGMS_API_URL"] = $"http://127.0.0.1:{DemoWorkspace.ApiPort}";
+        }
+        started.Add(Process.Start(settings) ?? throw new InvalidOperationException("Could not start Vite."));
     }
 
     private async Task WaitForService(HttpClient client, string address, string marker, CancellationToken token)

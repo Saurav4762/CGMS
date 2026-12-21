@@ -1,4 +1,5 @@
 import { Ellipsis } from 'lucide-react'
+import { useEffect, useId, useRef, useState } from 'react'
 import { ActionMenu } from '../../shared/ActionMenu'
 import { roleLabel } from './api'
 import type { CatalogEntry, ManagedUser } from './api'
@@ -19,6 +20,24 @@ export function UserDirectory({
   users, total, departments, search, departmentFilter, onSearch, onDepartmentFilter, onAssignRole, onChangeDepartment,
 }: UserDirectoryProps) {
   const departmentNames = new Map(departments.map(({ id, name }) => [id, name]))
+  const [selectedUserId, setSelectedUserId] = useState<string | null>(null)
+  const selectedUser = users.find((user) => user.id === selectedUserId)
+  const assignments = new Map<string, string[]>()
+  for (const grant of selectedUser?.roles ?? []) {
+    const scope = grant.departmentId ? departmentNames.get(grant.departmentId) ?? 'Department' : 'Organization-wide'
+    const scopes = assignments.get(grant.name) ?? []
+    scopes.push(scope)
+    assignments.set(grant.name, scopes)
+  }
+  const dialog = useRef<HTMLDialogElement>(null)
+  const dialogTitle = useId()
+  const showRoles = selectedUser != null
+
+  useEffect(() => {
+    const element = dialog.current
+    if (showRoles && element && !element.open) element.showModal()
+    if (!showRoles && element?.open) element.close()
+  }, [showRoles])
 
   return (
     <section className="directory-card admin-directory" aria-labelledby="directory-title">
@@ -62,13 +81,9 @@ export function UserDirectory({
                   </th>
                   <td>{(user.departmentId && departmentNames.get(user.departmentId)) || 'Unassigned'}</td>
                   <td>{user.roles.length === 0 ? 'No roles assigned' : (
-                    <ul className="directory-roles" role="list">
-                      {user.roles.map((grant) => {
-                        const role = roleLabel(grant.name)
-                        const scope = grant.departmentId ? departmentNames.get(grant.departmentId) ?? 'Department' : 'Organization-wide'
-                        return <li key={`${grant.roleId}:${grant.departmentId ?? 'global'}`} title={`${role} · ${scope}`}>{role} · {scope}</li>
-                      })}
-                    </ul>
+                    <button type="button" className="secondary-button directory-view-roles" aria-haspopup="dialog"
+                      aria-label={`View roles for ${user.displayName} (${user.roles.length} assignments)`}
+                      onClick={() => setSelectedUserId(user.id)}>View roles ({user.roles.length})</button>
                   )}</td>
                   <td className="admin-status-column"><span className={user.isActive ? 'user-status active' : 'user-status'}>{user.isActive ? 'Active' : 'Inactive'}</span></td>
                   <td className="admin-actions-column">
@@ -84,6 +99,25 @@ export function UserDirectory({
           </table>
         </div>
       )}
+      <dialog className="user-dialog directory-roles-dialog" ref={dialog} aria-labelledby={dialogTitle}
+        onClose={() => setSelectedUserId(null)}>
+        <header>
+          <h2 id={dialogTitle}>Role assignments</h2>
+          <p>{selectedUser?.displayName}</p>
+        </header>
+        <div className="directory-role-groups">
+          {[...assignments.entries()].map(([role, scopes]) => (
+            <section key={role}>
+              <h3>{roleLabel(role)}</h3>
+              <ul>{scopes.sort((first, second) => first.localeCompare(second)).map((scope, index) =>
+                <li key={`${index}:${scope}`}>{scope}</li>)}</ul>
+            </section>
+          ))}
+        </div>
+        <div className="dialog-actions">
+          <button type="button" className="secondary-button" onClick={() => dialog.current?.close()}>Close</button>
+        </div>
+      </dialog>
     </section>
   )
 }
