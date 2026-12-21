@@ -355,16 +355,18 @@ Invitation email has its own settings and does not enable the deadline reminder 
 
 ## Student roster and grievance access
 
-System Administrators can add a student from **Student roster** by entering a name,
-registered email, and department. CGMS chooses a unique random ID from 1000–9999.
-No staff user, password, or role is created for the student.
+System Administrators can add a student from **Student roster** using the
+college-issued ID, name, registered email, and faculty. Students verify that
+email with a one-time code to use the grievance portal.
 
 Open **Submit or track a student grievance** on the sign-in page. Enter the ID and
 the six-digit code delivered to the address recorded by the administrator. The code
 expires after 10 minutes, is single-use, and is limited to five failed attempts.
-A successful verification opens a 30-minute, browser-only student session.
-Students see their own grievances and shared outcomes. The roster department is
-the initial routing department. Existing sign-in-based filing still works.
+A successful verification opens a browser-only student session that expires
+after five minutes of inactivity. A local API restart requires a new verification code.
+Students see their own grievances and shared outcomes. New roster records use
+Student Affairs when a grievance category has no destination. Staff filers can
+continue using the signed-in grievance workspace.
 
 Student mail reuses the SMTP relay configured in **StaffInvitations** above. For a
 local demo, point that configuration at Mailpit. Student access defaults to enabled

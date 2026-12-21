@@ -14,6 +14,7 @@ import type { Account } from '../features/auth/api'
 import { AdminLayout } from '../widgets/AdminLayout'
 import { ReportingDashboard } from '../features/admin/ReportingDashboard'
 import type { AdminSection } from '../widgets/AdminLayout'
+import { readTabSelection, rememberTabSelection } from '../shared/tabNavigation'
 import './admin-dashboard.css'
 
 type AdminDashboardProps = {
@@ -22,6 +23,7 @@ type AdminDashboardProps = {
 }
 type Editor = { mode: 'invite-staff' | 'create-department' } | { mode: 'assign' | 'department'; user: ManagedUser }
 
+const adminSections: readonly AdminSection[] = ['users', 'departments', 'student-roster', 'grievance-categories', 'workflow-deadlines', 'reporting', 'audit']
 
 export function AdminDashboardPage({
   account, onSignedOut, onOpenCompliance, onOpenTasks, onOpenGrievances, onOpenIntake,
@@ -30,7 +32,7 @@ export function AdminDashboardPage({
   const [loadError, setLoadError] = useState('')
   const [attempt, setAttempt] = useState(0)
   const [search, setSearch] = useState('')
-  const [section, setSection] = useState<AdminSection>('users')
+  const [section, setSection] = useState(() => readTabSelection(account.navigationSessionId, 'admin-section', adminSections, 'users'))
   const [departmentFilter, setDepartmentFilter] = useState('')
   const [editor, setEditor] = useState<Editor | null>(null)
   const [notice, setNotice] = useState<{ message: string } | null>(null)
@@ -98,14 +100,14 @@ export function AdminDashboardPage({
   function changeSection(next: AdminSection) {
     setNotice(null)
     if (next === 'users') setDepartmentFilter('')
+    rememberTabSelection(account.navigationSessionId, 'admin-section', next)
     setSection(next)
   }
 
   function viewDepartmentUsers(departmentId: string) {
-    setNotice(null)
+    changeSection('users')
     setSearch('')
     setDepartmentFilter(departmentId)
-    setSection('users')
   }
 
   const query = search.trim().toLowerCase()

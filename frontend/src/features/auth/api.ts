@@ -2,6 +2,7 @@ import { writeWithCsrf } from '../../shared/api'
 
 export type Account = {
   id: string
+  navigationSessionId: string
   displayName: string
   email: string
   roles: { role: string; departmentId: string | null }[]

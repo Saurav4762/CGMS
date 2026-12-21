@@ -21,9 +21,9 @@ public sealed class StudentGrievancesController(StudentVerificationService verif
     internal const string CodeRequestLimit = "StudentCodeRequest";
     internal const string CodeAttemptLimit = "StudentCodeAttempt";
     private const string CookieName = "CGMS.StudentVerification";
-    private static readonly TimeSpan SessionLifetime = TimeSpan.FromMinutes(30);
     private readonly ITimeLimitedDataProtector _sessionProtector =
-        protection.CreateProtector("CGMS.StudentGrievances.Session.v1").ToTimeLimitedDataProtector();
+        protection.CreateProtector("CGMS.StudentGrievances.Session.v2",
+            environment.IsDevelopment() ? AccountSession.DevelopmentRunId : "shared").ToTimeLimitedDataProtector();
 
     private bool Enabled => config.GetValue("StudentGrievances:Enabled", environment.IsDevelopment());
 
@@ -59,10 +59,27 @@ public sealed class StudentGrievancesController(StudentVerificationService verif
         var studentId = await verification.VerifyAsync(studentNumber, code, cancellationToken);
         if (studentId is null) return BadRequest(new { Error = "The verification code is invalid or expired. Request a new one if needed." });
 
-        var options = SessionCookie();
-        options.MaxAge = SessionLifetime;
-        Response.Cookies.Append(CookieName, _sessionProtector.Protect(studentId.Value.ToString("D"), SessionLifetime), options);
+        WriteSession(studentId.Value);
         return NoContent();
+    }
+
+    [HttpGet("session")]
+    public async Task<IActionResult> CheckSession(CancellationToken cancellationToken)
+    {
+        if (!Enabled) return NotFound();
+        var session = await ReadSessionAsync(cancellationToken);
+        return session is null ? Unauthorized() : Ok(new
+        {
+            ExpiresInMs = Math.Max(0, (session.Value.ExpiresAt - DateTimeOffset.UtcNow).TotalMilliseconds)
+        });
+    }
+
+    [HttpPost("activity")]
+    [ValidateCsrf]
+    public async Task<IActionResult> RecordActivity(CancellationToken cancellationToken)
+    {
+        if (!Enabled) return NotFound();
+        return await ResolveSessionAsync(cancellationToken) is null ? Unauthorized() : NoContent();
     }
 
     [HttpGet]
@@ -102,11 +119,30 @@ public sealed class StudentGrievancesController(StudentVerificationService verif
 
     private async Task<RoleScope?> ResolveSessionAsync(CancellationToken cancellationToken)
     {
+        var session = await ReadSessionAsync(cancellationToken);
+        if (session is null) return null;
+        WriteSession(session.Value.Scope.UserId);
+        return session.Value.Scope;
+    }
+
+    private async Task<(RoleScope Scope, DateTimeOffset ExpiresAt)?> ReadSessionAsync(CancellationToken cancellationToken)
+    {
         if (!Request.Cookies.TryGetValue(CookieName, out var session)) return null;
         string value;
-        try { value = _sessionProtector.Unprotect(session); }
+        DateTimeOffset expiresAt;
+        try { value = _sessionProtector.Unprotect(session, out expiresAt); }
         catch (CryptographicException) { return null; }
-        return Guid.TryParse(value, out var studentId) ? await verification.GetScopeAsync(studentId, cancellationToken) : null;
+        if (!Guid.TryParse(value, out var studentId)) return null;
+        var scope = await verification.GetScopeAsync(studentId, cancellationToken);
+        return scope is null ? null : (scope, expiresAt);
+    }
+
+    private void WriteSession(Guid studentId)
+    {
+        var options = SessionCookie();
+        options.MaxAge = AccountSession.IdleTimeout;
+        Response.Cookies.Append(CookieName,
+            _sessionProtector.Protect(studentId.ToString("D"), AccountSession.IdleTimeout), options);
     }
 
     private CookieOptions SessionCookie() => new()

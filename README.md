@@ -77,8 +77,9 @@ dotnet run --project src/CGMS.API --launch-profile "CGMS Full Stack"
 
 Mailpit captures local staff invitations and student verification codes over SMTP on port `1025`. Deadline notifications require the separate `DeadlineEmail` settings in the [backend guide](backend/README.md#workflow-deadlines-and-email-delivery).
 
-Staff sessions expire after five minutes of inactivity. Opening CGMS after
-restarting the local API also takes staff back to sign-in.
+Staff and student sessions expire after five minutes of inactivity. Restarting
+the local API returns staff to sign-in and students to email verification. A
+new staff sign-in opens the account's default workspace.
 
 ### Run the sample college demo
 
@@ -112,7 +113,7 @@ The invitation expires after 24 hours, works once, and replaces any outstanding 
 1. Sign in as the first administrator. Create **Student Affairs** and **Library** under Departments.
 2. Under Grievance categories, create **Library services** and set its default department to Library.
 3. Invite three staff members with separate test addresses. Open each invitation in Mailpit and accept it in a signed-out browser profile. In User management, grant the intake officer, case officer and reviewer their respective roles for Library. Add Student Affairs scope if they also need to handle cases there.
-4. Under Student roster, add a student with their college-issued ID and faculty. For bulk registration, fill in **Student ID**, **Name**, **Email** and **Faculty** in the Excel template. Format IDs as text to retain leading zeros. CGMS uses Student Affairs for new students when the selected grievance category has no routing department.
+4. Under Student roster, add a student with their college-issued ID and faculty. For bulk registration, fill in **Student ID**, **Name**, **Email** and **Faculty** in the Excel template, or use the [sample workbook](outputs/01a273eb-d9d9-7582-ad0c-76db2a3f0f99/CGMS-Sample-Student-Roster.xlsx). Format IDs as text to retain leading zeros. CGMS uses Student Affairs for new students when the selected grievance category has no routing department.
 5. Open the student portal, enter the ID and retrieve the new code from Mailpit. Choose Library services and submit a complaint. Record the case reference.
 6. As intake, verify the case reached Library, acknowledge it, confirm the category and assign the officer. As the officer, add an internal note and propose an outcome. As the reviewer, approve, share and close it.
 7. Reopen the case as the student to verify the public outcome. As administrator, open **Reporting**, filter to Library, click **Closed**, then select **View history**.

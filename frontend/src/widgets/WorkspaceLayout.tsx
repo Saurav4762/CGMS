@@ -6,6 +6,7 @@ import { AccountPage } from '../pages/AccountPage'
 import { ProfileMenu } from './ProfileMenu'
 import { BrandMark } from './BrandMark'
 import { WorkspaceAccountContext, WorkspaceNavigationContext } from './WorkspaceNavigationContext'
+import { readTabSelection, rememberTabSelection } from '../shared/tabNavigation'
 import './workspace.css'
 
 type WorkspaceLayoutProps = {
@@ -17,6 +18,7 @@ type WorkspaceLayoutProps = {
 }
 
 const compactViewport = '(width < 1024px)'
+const profileSelections = ['workspace', 'profile'] as const
 
 function subscribeViewport(callback: () => void) {
   const query = window.matchMedia(compactViewport)
@@ -29,7 +31,8 @@ export function WorkspaceLayout({ children, name, role, navigation, onSignedOut 
   const account = useContext(WorkspaceAccountContext)
   const roles = account?.roles.map((grant) => roleLabel(grant.role))
   const displayRole = roles?.find((label) => label === role) ?? roles?.[0] ?? role
-  const [showProfile, setShowProfile] = useState(false)
+  const [showProfile, setShowProfile] = useState(() => account != null &&
+    readTabSelection(account.navigationSessionId, 'profile', profileSelections, 'workspace') === 'profile')
   const compact = useSyncExternalStore(subscribeViewport, () => window.matchMedia(compactViewport).matches)
   const [collapsed, setCollapsed] = useState(false)
   const [open, setOpen] = useState(false)
@@ -44,6 +47,11 @@ export function WorkspaceLayout({ children, name, role, navigation, onSignedOut 
   function closeDrawer() {
     setOpen(false)
     requestAnimationFrame(() => menuButton.current?.focus())
+  }
+
+  function changeProfile(visible: boolean) {
+    if (account) rememberTabSelection(account.navigationSessionId, 'profile', visible ? 'profile' : 'workspace')
+    setShowProfile(visible)
   }
 
   return (
@@ -64,7 +72,7 @@ export function WorkspaceLayout({ children, name, role, navigation, onSignedOut 
         </div>
         <nav aria-label="Workspace" onClick={(event) => {
           if (!(event.target instanceof Element && event.target.closest('.admin-nav-link'))) return
-          setShowProfile(false)
+          changeProfile(false)
           if (drawerOpen) {
             setOpen(false)
             requestAnimationFrame(() => {
@@ -76,7 +84,7 @@ export function WorkspaceLayout({ children, name, role, navigation, onSignedOut 
         }}>{navigation}{extraNavigation}</nav>
         <ProfileMenu name={account?.displayName ?? name} role={displayRole} onSignedOut={onSignedOut} onOpenProfile={() => {
           setOpen(false)
-          setShowProfile(true)
+          changeProfile(true)
           requestAnimationFrame(() => document.getElementById('access-heading')?.focus())
         }} />
       </aside>
@@ -91,7 +99,7 @@ export function WorkspaceLayout({ children, name, role, navigation, onSignedOut 
           {showProfile && account && <section className="directory-card workspace-profile">
             <AccountPage account={account} />
             <button type="button" className="secondary-button" onClick={() => {
-              setShowProfile(false)
+              changeProfile(false)
               requestAnimationFrame(() => document.querySelector<HTMLElement>('.admin-main h1')?.focus())
             }}>Back to workspace</button>
           </section>}

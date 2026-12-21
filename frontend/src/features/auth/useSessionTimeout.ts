@@ -6,7 +6,7 @@ const sessionCheckInterval = 15_000
 const activityInterval = 10_000
 const activityEvents = ['pointerdown', 'keydown', 'scroll'] as const
 
-export function useSessionTimeout(signedIn: boolean, onExpired: () => void) {
+export function useSessionTimeout(signedIn: boolean, onExpired: () => void, sessionPath = '/api/auth') {
   useEffect(() => {
     if (!signedIn) return
 
@@ -27,7 +27,7 @@ export function useSessionTimeout(signedIn: boolean, onExpired: () => void) {
       if (checking || controller.signal.aborted) return
       checking = true
       try {
-        const response = await fetch('/api/auth/session', { cache: 'no-store', signal: controller.signal })
+        const response = await fetch(sessionPath + '/session', { cache: 'no-store', signal: controller.signal })
         if (response.status === 401) return onExpired()
         if (!response.ok) throw new Error('Couldn’t check the session.')
         const { expiresInMs } = await response.json() as { expiresInMs: number }
@@ -44,7 +44,7 @@ export function useSessionTimeout(signedIn: boolean, onExpired: () => void) {
       activityTimer = undefined
       lastActivitySent = Date.now()
       try {
-        const response = await writeWithCsrf('/api/auth/activity')
+        const response = await writeWithCsrf(sessionPath + '/activity')
         if (controller.signal.aborted) return
         if (response.status === 401) return onExpired()
         if (response.ok) {
@@ -80,5 +80,5 @@ export function useSessionTimeout(signedIn: boolean, onExpired: () => void) {
       window.removeEventListener('focus', checkWhenVisible)
       document.removeEventListener('visibilitychange', checkWhenVisible)
     }
-  }, [signedIn, onExpired])
+  }, [signedIn, onExpired, sessionPath])
 }
