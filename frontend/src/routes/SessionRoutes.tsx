@@ -133,7 +133,7 @@ export function SessionRoutes() {
     </WorkspaceNavigationContext.Provider>)
   }
   if (session.status === 'signed-out') {
-    return <AccessLayout><SignInPage onSignedIn={refreshSession} /></AccessLayout>
+    return <AccessLayout signIn><SignInPage onSignedIn={refreshSession} /></AccessLayout>
   }
 
   return (

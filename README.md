@@ -79,6 +79,18 @@ dotnet run --project src/CGMS.API --launch-profile "CGMS Full Stack"
 
 Mailpit captures local staff invitations and student verification codes over SMTP on port `1025`. Deadline notifications require the separate `DeadlineEmail` settings in the [backend guide](backend/README.md#workflow-deadlines-and-email-delivery).
 
+### Run the sample college demo
+
+From the repository root on Windows, run the demo launcher after configuring local PostgreSQL and installing the frontend dependencies:
+
+```powershell
+pwsh -NoProfile -File scripts/Start-CgmsDemo.ps1
+```
+
+Open [CGMS Demo](http://localhost:5176/) and choose a role under **Demo accounts**. The demo uses its own local database, `cgms_college_demo`, and includes sample grievance cases, compliance tasks, student and staff records, department settings, reports and audit history. Changes made during a demo persist in this database.
+
+For the student flow, open **Demo student**, enter `GM-DEMO-0007`, and retrieve the code for `student.demo@gm.test` from [Mailpit](http://127.0.0.1:8025/). The sample roster already includes this student. The demo account buttons are available on the dedicated local demo only.
+
 ### Invite the college administrator
 
 1. Sign in as the Super Admin and send an invitation to an unused address, such as `college-admin@gm.test`.
