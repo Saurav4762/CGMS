@@ -89,7 +89,7 @@ export function StudentGrievancesPage({ onExit }: { onExit: () => void }) {
         <form className="sign-in-form" onSubmit={verify}>
           <div className="field"><label htmlFor="student-number">Student ID</label>
             <input id="student-number" value={studentId} onChange={(event) => setStudentId(event.target.value)}
-              inputMode="numeric" pattern="[1-9][0-9]{3}" maxLength={4} required readOnly={awaiting || busy} /></div>
+              maxLength={64} autoCapitalize="none" spellCheck={false} required readOnly={awaiting || busy} /></div>
           {awaiting && <div className="field"><label htmlFor="student-code">Verification code</label>
             <input id="student-code" value={code} onChange={(event) => setCode(event.target.value)}
               autoComplete="one-time-code" inputMode="numeric" pattern="[0-9]{6}" maxLength={6} required readOnly={busy} /></div>}

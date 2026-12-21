@@ -7,6 +7,7 @@ public class CgmsDbContext(DbContextOptions<CgmsDbContext> options) : DbContext(
 {
     public DbSet<Department> Departments => Set<Department>();
     public DbSet<User> Users => Set<User>();
+    public DbSet<SuperAdminAccount> SuperAdminAccounts => Set<SuperAdminAccount>();
     public DbSet<Role> Roles => Set<Role>();
     public DbSet<UserRole> UserRoles => Set<UserRole>();
     public DbSet<ComplianceObligation> ComplianceObligations => Set<ComplianceObligation>();

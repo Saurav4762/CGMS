@@ -3,6 +3,7 @@ using CGMS.API.Security;
 using CGMS.Application.Common.Models;
 using CGMS.Application.Features.Authentication;
 using CGMS.Application.Features.Grievances;
+using CGMS.Domain.Entities;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.Mvc;
@@ -33,7 +34,8 @@ public sealed class StudentGrievancesController(StudentVerificationService verif
     public async Task<IActionResult> RequestCode(StudentIdRequest request, CancellationToken cancellationToken)
     {
         if (!Enabled) return NotFound();
-        if (!TryStudentNumber(request.StudentId, out var studentNumber)) return BadRequest(new { Error = "Enter a four-digit student ID." });
+        var studentNumber = StudentRosterEntry.NormalizeStudentNumber(request.StudentId);
+        if (studentNumber is null) return BadRequest(new { Error = "Enter your college-issued student ID (up to 64 characters)." });
         if (!verification.IsEnabled) return StatusCode(503, new { Error = "Student verification email is not configured." });
 
         // Clear any previous roster session before starting a new verification.
@@ -49,9 +51,10 @@ public sealed class StudentGrievancesController(StudentVerificationService verif
     public async Task<IActionResult> VerifyCode(VerifyRequest request, CancellationToken cancellationToken)
     {
         if (!Enabled) return NotFound();
-        if (!TryStudentNumber(request.StudentId, out var studentNumber) ||
+        var studentNumber = StudentRosterEntry.NormalizeStudentNumber(request.StudentId);
+        if (studentNumber is null ||
             request.Code is not { Length: 6 } code || !code.All(char.IsAsciiDigit))
-            return BadRequest(new { Error = "Enter your four-digit student ID and six-digit code." });
+            return BadRequest(new { Error = "Enter your college-issued student ID and six-digit code." });
 
         var studentId = await verification.VerifyAsync(studentNumber, code, cancellationToken);
         if (studentId is null) return BadRequest(new { Error = "The verification code is invalid or expired. Request a new one if needed." });
@@ -113,12 +116,6 @@ public sealed class StudentGrievancesController(StudentVerificationService verif
         SameSite = SameSiteMode.Strict,
         Secure = !environment.IsDevelopment() || Request.IsHttps,
     };
-
-    private static bool TryStudentNumber(string? text, out int id)
-    {
-        id = 0;
-        return text is { Length: 4 } && text.All(char.IsAsciiDigit) && int.TryParse(text, out id) && id >= 1000;
-    }
 
     public sealed record StudentIdRequest(string? StudentId);
     public sealed record VerifyRequest(string? StudentId, string? Code);

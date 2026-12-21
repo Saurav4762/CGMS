@@ -7,7 +7,7 @@ CGMS helps college staff track compliance obligations and resolve student grieva
 | Who | What they do |
 | --- | --- |
 | System administrator | Create departments, invite staff, assign roles, manage the student roster, configure category routing and deadlines, and review reports and audit history. |
-| Student | Verify a four-digit roster ID with a six-digit email code, submit a complaint, track its status and read the published outcome. |
+| Student | Verify a college-issued roster ID with a six-digit email code, submit a complaint, track its status and read the published outcome. |
 | Grievance intake officer | Acknowledge a complaint, confirm or change its category and department, and assign a case officer. |
 | Case officer | Record investigation notes, propose an outcome and respond to requests for changes. |
 | Grievance reviewer | Request changes or approve an outcome, share it with the student and close the case. |
@@ -51,11 +51,7 @@ dotnet build CGMS.slnx
 dotnet ef migrations list --project src/CGMS.Infrastructure --startup-project src/CGMS.API -- --environment Development
 ```
 
-Check the migration list before applying the update. This branch requires the `AddAdministratorInvitations` migration in the local migration chain. The repository ignores the migration files, so use the shared local chain including its snapshot. If your local chain ends at `LinkGrievanceCategoryDepartment` and the administrator invitation migration has never been applied to your database, generate it before running the database update.
-
-```powershell
-dotnet ef migrations add AddAdministratorInvitations --project src/CGMS.Infrastructure --startup-project src/CGMS.API --output-dir Persistence/Migrations -- --environment Development
-```
+Check that the local migration chain includes `AddAdministratorInvitations`, `SeparateSuperAdminAccounts` and `UseCollegeIssuedStudentIds`. The repository ignores generated migrations, so use the shared local chain and its snapshot.
 
 Apply the migration, then run the setup command once and choose a private password at the hidden prompt. The Super Admin can invite the college administrator after signing in.
 
@@ -83,6 +79,18 @@ dotnet run --project src/CGMS.API --launch-profile "CGMS Full Stack"
 
 Mailpit captures local staff invitations and student verification codes over SMTP on port `1025`. Deadline notifications require the separate `DeadlineEmail` settings in the [backend guide](backend/README.md#workflow-deadlines-and-email-delivery).
 
+### Run the sample college demo
+
+From the repository root on Windows, run the demo launcher after configuring local PostgreSQL and installing the frontend dependencies:
+
+```powershell
+pwsh -NoProfile -File scripts/Start-CgmsDemo.ps1
+```
+
+Open [CGMS Demo](http://localhost:5176/) and choose a role under **Demo accounts**. The demo uses its own local database, `cgms_college_demo`, and includes sample grievance cases, compliance tasks, student and staff records, department settings, reports and audit history. Changes made during a demo persist in this database.
+
+For the student flow, open **Demo student**, enter `GM-DEMO-0007`, and retrieve the code for `student.demo@gm.test` from [Mailpit](http://127.0.0.1:8025/). The sample roster already includes this student. The demo account buttons are available on the dedicated local demo only.
+
 ### Invite the college administrator
 
 1. Sign in as the Super Admin and send an invitation to an unused address, such as `college-admin@gm.test`.
@@ -96,7 +104,7 @@ The invitation expires after 24 hours, works once, and replaces any outstanding 
 1. Sign in as the first administrator. Create **Student Affairs** and **Library** under Departments.
 2. Under Grievance categories, create **Library services** and set its default department to Library.
 3. Invite three staff members with separate test addresses. Open each invitation in Mailpit and accept it in a signed-out browser profile. In User management, grant the intake officer, case officer and reviewer their respective roles for Library. Add Student Affairs scope if they also need to handle cases there.
-4. Under Student roster, add a student in Student Affairs and record the generated ID. For bulk registration, download the Excel template and fill in **Name**, **Email** and **Department**.
+4. Under Student roster, add a student in Student Affairs with their college-issued ID. For bulk registration, fill in **Student ID**, **Name**, **Email** and **Department** in the Excel template. Format IDs as text to retain leading zeros. **Export to Excel** downloads those same IDs.
 5. Open the student portal, enter the ID and retrieve the new code from Mailpit. Choose Library services and submit a complaint. Record the case reference.
 6. As intake, verify the case reached Library, acknowledge it, confirm the category and assign the officer. As the officer, add an internal note and propose an outcome. As the reviewer, approve, share and close it.
 7. Reopen the case as the student to verify the public outcome. As administrator, open **Reporting**, filter to Library, click **Closed**, then select **View history**.

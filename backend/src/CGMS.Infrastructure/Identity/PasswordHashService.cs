@@ -6,8 +6,10 @@ namespace CGMS.Infrastructure.Identity;
 
 internal sealed class PasswordHashService(IPasswordHasher<User> hasher) : IPasswordHashService
 {
-    public string Hash(User user, string password) => hasher.HashPassword(user, password);
+    private static readonly User HashSubject = new() { Email = "", DisplayName = "" };
 
-    public bool Verify(User user, string hash, string password) =>
-        hasher.VerifyHashedPassword(user, hash, password) != PasswordVerificationResult.Failed;
+    public string Hash(string password) => hasher.HashPassword(HashSubject, password);
+
+    public bool Verify(string hash, string password) =>
+        hasher.VerifyHashedPassword(HashSubject, hash, password) != PasswordVerificationResult.Failed;
 }

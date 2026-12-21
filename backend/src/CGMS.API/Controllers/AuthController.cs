@@ -1,6 +1,7 @@
 using System.Security.Claims;
 using CGMS.API.Security;
 using CGMS.Application.Features.Authentication;
+using CGMS.Domain.Entities;
 using Microsoft.AspNetCore.Antiforgery;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authorization;
@@ -67,6 +68,6 @@ public sealed class AuthController(IAntiforgery antiforgery, AccountAuthenticati
     {
         var id = Guid.Parse(User.FindFirstValue(ClaimTypes.NameIdentifier)!);
         return Ok(await authentication.GetCurrentAccountAsync(id, User.Identity!.Name!, User.FindFirstValue(ClaimTypes.Email),
-            cancellationToken));
+            cancellationToken, User.IsInRole(RoleNames.SuperAdmin)));
     }
 }

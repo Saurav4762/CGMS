@@ -18,9 +18,7 @@ public sealed class AccountLogin(IPasswordHashService passwords)
     public static bool IsValidPassword([NotNullWhen(true)] string? password) =>
         password?.Length is >= MinPasswordLength and <= MaxPasswordLength;
 
-    private static readonly User DummyUser = new() { Email = "", DisplayName = "" };
-    private readonly string _dummyHash = passwords.Hash(
-        DummyUser, Convert.ToHexString(RandomNumberGenerator.GetBytes(32)));
+    private readonly string _dummyHash = passwords.Hash(Convert.ToHexString(RandomNumberGenerator.GetBytes(32)));
 
     public static string? NormalizeEmail(string? input)
     {
@@ -34,7 +32,7 @@ public sealed class AccountLogin(IPasswordHashService passwords)
         return email.ToUpperInvariant();
     }
 
-    public async Task<User?> VerifyAsync(IWorkflowStore database, string? email, string? password,
+    internal async Task<PasswordAccount?> VerifyAsync(IWorkflowStore database, string? email, string? password,
         CancellationToken cancellationToken)
     {
         var normalizedEmail = NormalizeEmail(email);
@@ -43,10 +41,25 @@ public sealed class AccountLogin(IPasswordHashService passwords)
             return null;
         }
 
-        var user = await database.Query<User>().AsNoTracking().SingleOrDefaultAsync(
-            account => account.NormalizedEmail == normalizedEmail && account.IsActive, cancellationToken);
-        var hash = user?.PasswordHash;
-        var matches = passwords.Verify(user ?? DummyUser, hash ?? _dummyHash, password);
-        return hash is not null && matches ? user : null;
+        var collegeAccounts = database.Query<User>().AsNoTracking()
+            .Where(account => account.NormalizedEmail == normalizedEmail && account.IsActive)
+            .Select(account => new { account.Id, account.DisplayName, account.Email, account.PasswordHash, IsSuperAdmin = false });
+        var superAdmins = database.Query<SuperAdminAccount>().AsNoTracking()
+            .Where(account => account.NormalizedEmail == normalizedEmail && account.IsActive)
+            .Select(account => new { account.Id, account.DisplayName, account.Email, PasswordHash = (string?)account.PasswordHash, IsSuperAdmin = true });
+        var accounts = await collegeAccounts.Concat(superAdmins).Take(2).ToArrayAsync(cancellationToken);
+        var account = accounts.Length == 1 ? accounts[0] : null;
+        var hash = account?.PasswordHash;
+        var matches = passwords.Verify(hash ?? _dummyHash, password);
+        return account is not null && hash is not null && matches
+            ? new(account.Id, account.DisplayName, account.Email, hash, account.IsSuperAdmin)
+            : null;
     }
+
+    internal static async Task<bool> EmailExistsAsync(IWorkflowStore database, string normalized, CancellationToken cancellationToken) =>
+        await database.Query<SuperAdminAccount>().AnyAsync(account => account.NormalizedEmail == normalized, cancellationToken) ||
+        await database.Query<User>().AnyAsync(
+            account => account.NormalizedEmail == normalized || account.Email.ToUpper() == normalized, cancellationToken);
+
+    internal sealed record PasswordAccount(Guid Id, string DisplayName, string Email, string? PasswordHash, bool IsSuperAdmin);
 }

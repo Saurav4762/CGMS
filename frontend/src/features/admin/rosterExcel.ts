@@ -1,14 +1,16 @@
 import { Workbook, ValueType } from 'exceljs'
 import type { CatalogEntry } from './api'
 
-export type Entry = { studentNumber: number; displayName: string; email: string; departmentId: string; departmentName: string }
+export type Entry = { studentNumber: string; displayName: string; email: string; departmentId: string; departmentName: string }
+type ImportEntry = Pick<Entry, 'studentNumber' | 'displayName' | 'email' | 'departmentId'>
 
-const headers = ['Name', 'Email', 'Department']
+const headers = ['Student ID', 'Name', 'Email', 'Department']
 
 export async function downloadTemplate(departments: CatalogEntry[]) {
   const workbook = new Workbook()
   const roster = workbook.addWorksheet('Students')
   roster.addRow(headers)
+  roster.getColumn(1).numFmt = '@'
   const units = workbook.addWorksheet('Departments')
   units.addRow(['Department'])
   departments.forEach((unit) => units.addRow([unit.name]))
@@ -18,9 +20,9 @@ export async function downloadTemplate(departments: CatalogEntry[]) {
 export async function downloadRoster(students: Entry[]) {
   const workbook = new Workbook()
   const sheet = workbook.addWorksheet('Students')
-  sheet.addRow(['Student ID', ...headers])
+  sheet.addRow(headers)
   for (const student of students) {
-    sheet.addRow([String(student.studentNumber).padStart(4, '0'), student.displayName, student.email, student.departmentName])
+    sheet.addRow([student.studentNumber, student.displayName, student.email, student.departmentName])
   }
   sheet.autoFilter = 'A1:D1'
   sheet.getColumn(1).width = 18
@@ -66,22 +68,33 @@ export async function readRoster(file: File, departments: CatalogEntry[]) {
     return index
   })
   const units = new Map(departments.map((unit) => [unit.name.trim().toLowerCase(), unit.id]))
-  const rows: { displayName: string; email: string; departmentId: string }[] = []
+  const rows: ImportEntry[] = []
   const emails = new Set<string>()
+  const studentNumbers = new Set<string>()
   sheet.eachRow((row, number) => {
     if (number === 1) return
-    const [displayName, email, department] = indexes.map((index) => {
+    const [studentNumber, displayName, email, department] = indexes.map((index, field) => {
       const cell = row.getCell(index)
       if (cell.type === ValueType.Formula) throw new Error('Row ' + number + ' needs plain values.')
+      if (field === 0 && cell.value !== null) {
+        if (typeof cell.value === 'number' && Number.isSafeInteger(cell.value) && cell.value >= 0) {
+          const length = /^0{1,64}$/.test(cell.numFmt ?? '') ? cell.numFmt.length : 0
+          return String(cell.value).padStart(length, '0')
+        }
+        if (typeof cell.value !== 'string') throw new Error('Enter the Student ID as text on row ' + number + '.')
+      }
       return cell.text.trim()
     })
-    if (!displayName && !email && !department) return
+    if (!studentNumber && !displayName && !email && !department) return
+    if (!studentNumber || studentNumber.length > 64) throw new Error('Row ' + number + ' needs a Student ID of up to 64 characters.')
     if (!displayName || !email) throw new Error('Row ' + number + ' needs a name and email.')
     const departmentId = units.get(department.toLowerCase())
     if (!departmentId) throw new Error('Row ' + number + ' needs an existing department name.')
     if (emails.has(email.toLowerCase())) throw new Error('Duplicate email on row ' + number + '.')
+    if (studentNumbers.has(studentNumber)) throw new Error('Duplicate Student ID on row ' + number + '.')
     emails.add(email.toLowerCase())
-    rows.push({ displayName, email, departmentId })
+    studentNumbers.add(studentNumber)
+    rows.push({ studentNumber, displayName, email, departmentId })
   })
   if (!rows.length || rows.length > 9000) throw new Error('Enter 1 to 9,000 students on the first sheet.')
   return rows

@@ -1,8 +1,10 @@
 using System.Threading.RateLimiting;
 using CGMS.API;
 using CGMS.API.Controllers;
+using CGMS.API.Demo;
 using CGMS.API.Security;
 using CGMS.Application;
+using CGMS.Application.Common.Interfaces;
 using CGMS.Infrastructure;
 using CGMS.Infrastructure.Persistence;
 using Microsoft.AspNetCore.Authentication.Cookies;
@@ -27,6 +29,11 @@ if (string.IsNullOrWhiteSpace(connectionString))
     throw new InvalidOperationException("Configure ConnectionStrings:Cgms with the CGMS PostgreSQL connection string.");
 }
 builder.Services.AddApplication();
+var demo = new DemoWorkspace(builder.Environment.IsDevelopment() && builder.Configuration.GetValue<bool>("DemoWorkspace:Enabled"),
+    connectionString);
+if (demo.Enabled)
+    builder.WebHost.ConfigureKestrel(options => options.Listen(System.Net.IPAddress.Loopback, 15040));
+builder.Services.AddSingleton(demo);
 builder.Services.AddInfrastructure(connectionString);
 builder.Services.AddDeadlineEmail(builder.Configuration.GetSection("DeadlineEmail"));
 builder.Services.AddStaffInvitationEmail(builder.Configuration.GetSection("StaffInvitations"));
@@ -36,7 +43,7 @@ builder.Services.AddSingleton(universitySignIn);
 var authentication = builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationScheme)
     .AddCookie(options =>
     {
-        options.Cookie.Name = "CGMS.Session";
+        options.Cookie.Name = demo.Enabled ? "CGMS.Demo.Session" : "CGMS.Session";
         options.Cookie.HttpOnly = true;
         options.Cookie.SameSite = SameSiteMode.Lax;
         options.Cookie.SecurePolicy = builder.Environment.IsDevelopment()
@@ -93,6 +100,8 @@ if (app.Environment.IsDevelopment())
     await using var scope = app.Services.CreateAsyncScope();
     var database = scope.ServiceProvider.GetRequiredService<CgmsDbContext>();
     await database.Database.MigrateAsync();
+    if (demo.Enabled)
+        await demo.SeedAsync(database, scope.ServiceProvider.GetRequiredService<IPasswordHashService>(), CancellationToken.None);
 
     app.MapOpenApi().AllowAnonymous();
 }
