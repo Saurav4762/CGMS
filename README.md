@@ -30,11 +30,11 @@ dotnet tool restore
 
 Run the remaining backend commands from `backend`.
 
-### 2. Restore the database migrations
+### 2. Check the database migration history
 
-**A fresh Git checkout needs the matching EF Core migration files.** The repository ignores generated migrations. Obtain the migration folder for your revision from the project maintainer. The college testing package includes it.
-
-Copy the complete folder, including the designer files and `CgmsDbContextModelSnapshot.cs`, into `src/CGMS.Infrastructure/Persistence/Migrations`. The current schema has 15 migrations ending in `LinkGrievanceCategoryDepartment`. The earlier `AddAccountSignIn` migration inserts the eight roles required for setup. Generating a new initial migration from the current model alone skips that seed.
+The full EF Core history and model snapshot are included in
+`src/CGMS.Infrastructure/Persistence/Migrations`. Apply the existing migrations
+to a new database so role and workflow settings are seeded in order.
 
 ### 3. Configure PostgreSQL and create the Super Admin
 
@@ -51,9 +51,7 @@ dotnet build CGMS.slnx
 dotnet ef migrations list --project src/CGMS.Infrastructure --startup-project src/CGMS.API -- --environment Development
 ```
 
-Check that the local migration chain includes `AddAdministratorInvitations`, `SeparateSuperAdminAccounts`, `UseCollegeIssuedStudentIds` and `AddStudentRosterFaculty`. The repository ignores generated migrations, so use the shared local chain and its snapshot.
-
-Apply the migration, then run the setup command once and choose a private password at the hidden prompt. The Super Admin can invite the college administrator after signing in.
+Apply the migrations, then run the setup command once and choose a private password at the hidden prompt. The Super Admin can invite the college administrator after signing in.
 
 ```powershell
 dotnet ef database update --project src/CGMS.Infrastructure --startup-project src/CGMS.API -- --environment Development

@@ -38,7 +38,7 @@ as part of deployment in those environments.
 
 ## Model changes
 
-After changing an entity or its mapping, generate a migration from `backend`.
+The full migration chain is versioned in Git. Apply it with the database update command in the root README. After changing an entity or mapping, generate a new migration from `backend` and commit its files and the updated model snapshot.
 The Development environment argument lets the tooling read the same user secrets
 as the development API.
 
@@ -73,21 +73,6 @@ The local migration chain must include `AddAdministratorInvitations` followed by
 Admin's ID, password hash, and active status. It moves the account out of
 `Users` and removes the old `UserRoles` grant. PostgreSQL rolls back the migration
 if a college record still requires the old user row.
-
-Use the shared generated migration files and snapshot when available. If your
-local chain ends at `AddAdministratorInvitations` and the separation migration has
-never been applied, scaffold it from `backend` using:
-
-```powershell
-dotnet ef migrations add SeparateSuperAdminAccounts --project src/CGMS.Infrastructure --startup-project src/CGMS.API --output-dir Persistence/Migrations -- --environment Development
-```
-
-Add `using CGMS.Infrastructure.Persistence.Configurations;` to the new
-migration. At the end of `Up`, add
-`migrationBuilder.Sql(SuperAdminAccountMigration.MoveToSeparateTable);`.
-At the start of `Down`, add
-`migrationBuilder.Sql(SuperAdminAccountMigration.RestoreCollegeTable);`.
-Then verify the migration list and apply the update.
 
 ## Sign in to the API
 
@@ -148,14 +133,6 @@ university sign-in. Local password sign-in stays available for existing staff.
 CGMS sign-out clears its own session cookie. The university session follows
 the provider's sign-out policy.
 
-Generate the migration from the existing local migration snapshot if missing.
-Development applies it at startup. Apply it as part of deployment in other
-environments.
-
-```powershell
-dotnet ef migrations add AddUniversitySignIn --project src/CGMS.Infrastructure --startup-project src/CGMS.API --output-dir Persistence/Migrations -- --environment Development
-```
-
 ## Compliance obligation register
 
 A global Compliance Manager can use the register across all departments.
@@ -189,13 +166,6 @@ Send the authenticated CSRF token with writes. Uploaded files are stored with th
 submission in PostgreSQL and downloaded as attachments through authorized API
 routes.
 
-For an existing checkout with the earlier local migrations, generate the evidence
-migration if it is missing. The repository ignores generated migration files.
-
-```powershell
-dotnet ef migrations add AddComplianceTaskEvidence --project src/CGMS.Infrastructure --startup-project src/CGMS.API --output-dir Persistence/Migrations -- --environment Development
-```
-
 The Development API applies the migration at startup.
 
 ## Compliance review queue
@@ -209,16 +179,6 @@ evidence. My Tasks displays the latest decision and note.
 | --- | --- |
 | `GET /api/compliance/review-queue` | Lists tasks awaiting review with their latest evidence, oldest submission first. |
 | `POST /api/compliance/review-queue/{taskId}/decision` | Records `evidenceId`, an `Approved` or `ChangesRequested` decision, and a `note`. Send the authenticated CSRF token. |
-
-For a checkout with the earlier local migration files and their model snapshot,
-generate the review migration when it is missing. Generated migration files are
-ignored by Git. The review migration only creates `ComplianceReviews` and its
-indexes. Restore the earlier files and snapshot first if EF includes existing
-tables in the new migration.
-
-```powershell
-dotnet ef migrations add AddComplianceReviews --project src/CGMS.Infrastructure --startup-project src/CGMS.API --output-dir Persistence/Migrations -- --environment Development
-```
 
 ## Grievance filing and tracking
 
@@ -245,13 +205,6 @@ Under **Departments**, admins can save one escalation contact name and email for
 each department. Use a person or team inbox. Leaving both fields blank clears
 the contact. Intake queue responses include the active category list and leave
 department contact details in the admin workspace.
-
-If the local audit-log migration and its model snapshot are already present,
-generate the settings migration when missing. The Development API applies it at startup.
-
-```powershell
-dotnet ef migrations add AddGrievanceIntakeSettings --project src/CGMS.Infrastructure --startup-project src/CGMS.API --output-dir Persistence/Migrations -- --environment Development
-```
 
 ## Grievance intake queue
 
@@ -287,13 +240,7 @@ and proposed outcomes are internal records.
 | `POST /api/grievance-cases/{reference}/notes` | Saves an investigation note from the `text` field. |
 | `POST /api/grievance-cases/{reference}/outcomes` | Submits the `text` of a proposed outcome for review. |
 
-Send the authenticated CSRF token with writes. If the local review migration and
-its model snapshot are already present, generate the investigation migration
-when missing. The Development API applies it at startup.
-
-```powershell
-dotnet ef migrations add AddGrievanceInvestigation --project src/CGMS.Infrastructure --startup-project src/CGMS.API --output-dir Persistence/Migrations -- --environment Development
-```
+Send the authenticated CSRF token with writes.
 
 ## Grievance review queue
 
@@ -307,14 +254,6 @@ it to Investigating so the case officer can revise and resubmit.
 | `GET /api/grievance-reviews` | Lists proposals awaiting review, oldest first. |
 | `GET /api/grievance-reviews/{reference}` | Returns the proposal, grievance description, and internal investigation notes. |
 | `POST /api/grievance-reviews/{reference}/decision` | Records `proposalId`, `approve`, and optional `feedback`. Send the authenticated CSRF token. Feedback is required when requesting changes. |
-
-Generate the review migration from the existing local investigation migration
-snapshot when the review migration is missing. The Development API applies it
-at startup.
-
-```powershell
-dotnet ef migrations add AddGrievanceOutcomeReviews --project src/CGMS.Infrastructure --startup-project src/CGMS.API --output-dir Persistence/Migrations -- --environment Development
-```
 
 ## Grievance closure
 
@@ -330,12 +269,7 @@ the shared message and see the closure date.
 | `POST /api/grievance-closures/{reference}/share` | Publishes the supplied `message` for the specified `reviewId`. |
 | `POST /api/grievance-closures/{reference}/close` | Closes a grievance after the outcome for the specified `reviewId` has been shared. |
 
-Send the authenticated CSRF token with writes. If the closure migration is
-missing, generate it from the existing review migration snapshot.
-
-```powershell
-dotnet ef migrations add AddGrievanceClosure --project src/CGMS.Infrastructure --startup-project src/CGMS.API --output-dir Persistence/Migrations -- --environment Development
-```
+Send the authenticated CSRF token with writes.
 
 ## Workflow deadlines and email delivery
 
@@ -367,13 +301,6 @@ the item is still due. A process interruption after relay acceptance and before
 the delivery record is updated can result in a repeated email with the same
 message ID.
 
-Generate the settings and delivery migration from the existing local intake
-settings migration snapshot. The Development API applies it at startup.
-
-```powershell
-dotnet ef migrations add AddWorkflowDeadlineNotifications --project src/CGMS.Infrastructure --startup-project src/CGMS.API --output-dir Persistence/Migrations -- --environment Development
-```
-
 ## Admin reporting
 
 System Administrators can open Reporting from the admin sidebar. The dashboard
@@ -403,13 +330,6 @@ by `workflow` (`compliance` or `grievance`) and an exact `reference` (case
 reference or task/obligation ID). Pass the response's `nextBefore` value as the
 `before` query parameter to load older events.
 
-Generate the audit migration when it is missing from your local migration
-chain. The Development API applies it on startup.
-
-```powershell
-dotnet ef migrations add AddWorkflowAuditLog --project src/CGMS.Infrastructure --startup-project src/CGMS.API --output-dir Persistence/Migrations -- --environment Development
-```
-
 ## Staff invitations
 
 System Administrators create staff accounts through **User management → Invite staff**.
@@ -433,15 +353,6 @@ Development user secrets. Keep relay credentials out of source control.
 
 Invitation email has its own settings and does not enable the deadline reminder worker.
 
-If the invitation migration is missing from the ignored local migration chain, generate
-it from the latest local snapshot. The Development API applies it on startup.
-
-    dotnet ef migrations add AddStaffInvitations --project src/CGMS.Infrastructure --startup-project src/CGMS.API --output-dir Persistence/Migrations -- --environment Development
-
-If the invitations table already exists, generate the pending department change instead:
-
-    dotnet ef migrations add AddStaffInvitationDepartment --project src/CGMS.Infrastructure --startup-project src/CGMS.API --output-dir Persistence/Migrations -- --environment Development
-
 ## Student roster and grievance access
 
 System Administrators can add a student from **Student roster** by entering a name,
@@ -459,11 +370,6 @@ Student mail reuses the SMTP relay configured in **StaffInvitations** above. For
 local demo, point that configuration at Mailpit. Student access defaults to enabled
 only in Development. **StudentGrievances:Enabled** controls availability elsewhere.
 
-Generate the pending roster migration if it is absent from the ignored local EF
-migration chain. Development applies it at startup.
-
-    dotnet ef migrations add AddStudentRosterGrievances --project src/CGMS.Infrastructure --startup-project src/CGMS.API --output-dir Persistence/Migrations -- --environment Development
-
 ## Grievance category routing
 
 In Grievance categories, set a default department for each category. The API
@@ -471,8 +377,3 @@ uses that department for new submissions. Unmapped categories and submissions
 left for intake use the ordinary submission department rules. Intake officers
 can override the destination within their department grants. Configure intake
 and case officer coverage for each destination before using it.
-
-EF migration files are locally maintained. From backend, with the previous
-model snapshot in place, generate the schema change before starting the API.
-
-    dotnet ef migrations add LinkGrievanceCategoryDepartment --project src/CGMS.Infrastructure --startup-project src/CGMS.API --output-dir Persistence/Migrations -- --environment Development
