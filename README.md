@@ -51,7 +51,7 @@ dotnet build CGMS.slnx
 dotnet ef migrations list --project src/CGMS.Infrastructure --startup-project src/CGMS.API -- --environment Development
 ```
 
-Check that the local migration chain includes `AddAdministratorInvitations`, `SeparateSuperAdminAccounts` and `UseCollegeIssuedStudentIds`. The repository ignores generated migrations, so use the shared local chain and its snapshot.
+Check that the local migration chain includes `AddAdministratorInvitations`, `SeparateSuperAdminAccounts`, `UseCollegeIssuedStudentIds` and `AddStudentRosterFaculty`. The repository ignores generated migrations, so use the shared local chain and its snapshot.
 
 Apply the migration, then run the setup command once and choose a private password at the hidden prompt. The Super Admin can invite the college administrator after signing in.
 
@@ -104,7 +104,7 @@ The invitation expires after 24 hours, works once, and replaces any outstanding 
 1. Sign in as the first administrator. Create **Student Affairs** and **Library** under Departments.
 2. Under Grievance categories, create **Library services** and set its default department to Library.
 3. Invite three staff members with separate test addresses. Open each invitation in Mailpit and accept it in a signed-out browser profile. In User management, grant the intake officer, case officer and reviewer their respective roles for Library. Add Student Affairs scope if they also need to handle cases there.
-4. Under Student roster, add a student in Student Affairs with their college-issued ID. For bulk registration, fill in **Student ID**, **Name**, **Email** and **Department** in the Excel template. Format IDs as text to retain leading zeros. **Export to Excel** downloads those same IDs.
+4. Under Student roster, add a student with their college-issued ID and faculty. For bulk registration, fill in **Student ID**, **Name**, **Email** and **Faculty** in the Excel template. Format IDs as text to retain leading zeros. CGMS uses Student Affairs for new students when the selected grievance category has no routing department.
 5. Open the student portal, enter the ID and retrieve the new code from Mailpit. Choose Library services and submit a complaint. Record the case reference.
 6. As intake, verify the case reached Library, acknowledge it, confirm the category and assign the officer. As the officer, add an internal note and propose an outcome. As the reviewer, approve, share and close it.
 7. Reopen the case as the student to verify the public outcome. As administrator, open **Reporting**, filter to Library, click **Closed**, then select **View history**.

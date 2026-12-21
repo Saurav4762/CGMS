@@ -12,6 +12,7 @@ public sealed class StudentRosterEntry
         return number is { Length: > 0 and <= StudentNumberMaxLength } && !number.Any(char.IsControl) ? number : null;
     }
     public Guid DepartmentId { get; set; }
+    public string? Faculty { get; set; }
     public required string DisplayName { get; set; }
     public required string Email { get; set; }
     public required string NormalizedEmail { get; set; }

@@ -39,7 +39,7 @@ internal static class DemoSampleData
 
         var student = new StudentRosterEntry { Id = Guid.NewGuid(), StudentNumber = DemoWorkspace.StudentId,
             DisplayName = "Asha Library Sample", Email = DemoWorkspace.StudentEmail,
-            NormalizedEmail = DemoWorkspace.StudentEmail.ToUpperInvariant(), DepartmentId = library.Id };
+            NormalizedEmail = DemoWorkspace.StudentEmail.ToUpperInvariant(), Faculty = "BCA-IT", DepartmentId = library.Id };
         db.Add(student);
         db.Add(new StaffInvitation { Email = "library.assistant.demo@gm.test",
             NormalizedEmail = "LIBRARY.ASSISTANT.DEMO@GM.TEST", DepartmentId = library.Id, ExpiresAt = now.AddDays(-1) });

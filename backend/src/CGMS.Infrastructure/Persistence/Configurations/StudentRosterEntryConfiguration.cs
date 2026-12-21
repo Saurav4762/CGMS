@@ -10,6 +10,7 @@ internal sealed class StudentRosterEntryConfiguration : IEntityTypeConfiguration
     {
         entity.ToTable("StudentRosterEntries");
         entity.Property(item => item.StudentNumber).HasMaxLength(StudentRosterEntry.StudentNumberMaxLength);
+        entity.Property(item => item.Faculty).HasMaxLength(16);
         entity.Property(item => item.DisplayName).HasMaxLength(200);
         entity.Property(item => item.Email).HasMaxLength(254);
         entity.Property(item => item.NormalizedEmail).HasMaxLength(254);

@@ -48,9 +48,9 @@ public sealed class DemoWorkspace
     internal async Task SeedAsync(CgmsDbContext database, IPasswordHashService hashes, CancellationToken token)
     {
         await using var transaction = await database.Database.BeginTransactionAsync(token);
-        var seeded = await database.Set<StudentRosterEntry>().AnyAsync(student => student.StudentNumber == StudentId, token);
+        var sampleStudent = await database.Set<StudentRosterEntry>().SingleOrDefaultAsync(student => student.StudentNumber == StudentId, token);
         var hash = hashes.Hash(Password);
-        if (!seeded)
+        if (sampleStudent is null)
         {
             if (await database.Users.AnyAsync(token) || await database.SuperAdminAccounts.AnyAsync(token))
                 throw new InvalidOperationException("Use an empty demo database for initial setup.");
@@ -58,6 +58,7 @@ public sealed class DemoWorkspace
         }
         else
         {
+            sampleStudent.Faculty ??= "BCA-IT";
             var emails = Accounts.Select(account => account.Email).ToArray();
             foreach (var user in await database.Users.Where(user => emails.Contains(user.Email)).ToListAsync(token))
                 user.PasswordHash = hash;
