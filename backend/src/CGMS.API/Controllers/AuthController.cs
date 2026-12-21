@@ -19,6 +19,7 @@ public sealed class AuthController(IAntiforgery antiforgery, AccountAuthenticati
 
     [HttpGet("csrf")]
     [AllowAnonymous]
+    [PassiveSessionCheck]
     public IActionResult GetCsrfToken() => Ok(new { Token = antiforgery.GetAndStoreTokens(HttpContext).RequestToken });
 
     [HttpGet("university")]
@@ -56,11 +57,26 @@ public sealed class AuthController(IAntiforgery antiforgery, AccountAuthenticati
 
     [HttpPost("sign-out")]
     [ValidateCsrf]
+    [PassiveSessionCheck]
     public async Task<IActionResult> SignOutAccount()
     {
         await HttpContext.SignOutAsync();
         return NoContent();
     }
+
+    [HttpGet("session")]
+    [ResponseCache(NoStore = true)]
+    [PassiveSessionCheck]
+    public async Task<IActionResult> CheckSession()
+    {
+        var ticket = await HttpContext.AuthenticateAsync();
+        if (ticket.Properties?.ExpiresUtc is not { } expiresAt) return Unauthorized();
+        return Ok(new { ExpiresInMs = Math.Max(0, (expiresAt - DateTimeOffset.UtcNow).TotalMilliseconds) });
+    }
+
+    [HttpPost("activity")]
+    [ValidateCsrf]
+    public IActionResult RecordActivity() => NoContent();
 
     [HttpGet("me")]
     [ResponseCache(NoStore = true)]

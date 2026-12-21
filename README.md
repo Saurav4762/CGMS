@@ -79,6 +79,9 @@ dotnet run --project src/CGMS.API --launch-profile "CGMS Full Stack"
 
 Mailpit captures local staff invitations and student verification codes over SMTP on port `1025`. Deadline notifications require the separate `DeadlineEmail` settings in the [backend guide](backend/README.md#workflow-deadlines-and-email-delivery).
 
+Staff sessions expire after five minutes of inactivity. Opening CGMS after
+restarting the local API also takes staff back to sign-in.
+
 ### Run the sample college demo
 
 From the repository root on Windows, run the demo launcher after configuring local PostgreSQL and installing the frontend dependencies:

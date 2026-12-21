@@ -3,13 +3,13 @@ import type { FormEvent } from 'react'
 import { signIn } from '../features/auth/api'
 import { readJsonResponse, writeWithCsrf } from '../shared/api'
 
-type SignInPageProps = { onSignedIn: () => void }
+type SignInPageProps = { onSignedIn: () => void; expired?: boolean }
 type DemoAccounts = {
   accounts: { label: string; email: string }[]
   student: { studentId: string; email: string }
 }
 
-export function SignInPage({ onSignedIn }: SignInPageProps) {
+export function SignInPage({ onSignedIn, expired = false }: SignInPageProps) {
   const [showPassword, setShowPassword] = useState(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
@@ -73,6 +73,7 @@ export function SignInPage({ onSignedIn }: SignInPageProps) {
   return (
     <>
       <h1 id="access-heading" ref={heading} tabIndex={-1}>Sign in</h1>
+      {expired && <p className="intro" role="status">Your session ended. Sign in again to continue.</p>}
       {universityFailed && <p className="notice" role="alert">University sign-in could not be completed. Contact your university support team.</p>}
       <form className="sign-in-form sign-in-card" onSubmit={handleSubmit}>
         <div className="field">

@@ -5,9 +5,20 @@ using Microsoft.AspNetCore.Authentication.Cookies;
 
 namespace CGMS.API.Security;
 
-internal sealed class AccountSession(AccountAuthenticationService authentication, UniversitySignIn universitySignIn) : CookieAuthenticationEvents
+internal sealed class AccountSession(AccountAuthenticationService authentication, UniversitySignIn universitySignIn,
+    IWebHostEnvironment environment) : CookieAuthenticationEvents
 {
+    internal static readonly TimeSpan IdleTimeout = TimeSpan.FromMinutes(5);
+    private static readonly string DevelopmentRunId = Guid.NewGuid().ToString("N");
+    private const string DevelopmentRunItem = "cgms:development-run";
     private const string UniversitySession = "cgms:university-session";
+
+    public override Task SigningIn(CookieSigningInContext context)
+    {
+        if (environment.IsDevelopment())
+            context.Properties.Items[DevelopmentRunItem] = DevelopmentRunId;
+        return Task.CompletedTask;
+    }
 
     internal static ClaimsPrincipal CreatePrincipal(CurrentAccount account, bool university = false)
     {
@@ -28,13 +39,19 @@ internal sealed class AccountSession(AccountAuthenticationService authentication
     {
         var cancellationToken = context.HttpContext.RequestAborted;
         var university = context.Principal?.HasClaim(UniversitySession, "true") == true;
-        if ((!university || universitySignIn.Enabled) &&
+        if (context.Properties.IssuedUtc is { } issuedAt && context.Properties.ExpiresUtc is { } expiresAt &&
+            expiresAt - issuedAt <= IdleTimeout &&
+            (!environment.IsDevelopment() ||
+             context.Properties.Items.TryGetValue(DevelopmentRunItem, out var runId) && runId == DevelopmentRunId) &&
+            (!university || universitySignIn.Enabled) &&
             Guid.TryParse(context.Principal?.FindFirstValue(ClaimTypes.NameIdentifier), out var userId))
         {
             var account = await authentication.GetActiveAccountAsync(userId, university ? universitySignIn.Issuer : null, cancellationToken);
             if (account is not null)
             {
                 context.ReplacePrincipal(CreatePrincipal(account, university));
+                // Session and CSRF checks can run without interaction and must not extend the idle window.
+                context.ShouldRenew = context.HttpContext.GetEndpoint()?.Metadata.GetMetadata<PassiveSessionCheckAttribute>() is null;
                 return;
             }
         }
@@ -55,3 +72,6 @@ internal sealed class AccountSession(AccountAuthenticationService authentication
         return Task.CompletedTask;
     }
 }
+
+[AttributeUsage(AttributeTargets.Method)]
+internal sealed class PassiveSessionCheckAttribute : Attribute;
