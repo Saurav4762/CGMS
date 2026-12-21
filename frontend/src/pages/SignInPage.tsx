@@ -104,9 +104,10 @@ export function SignInPage({ onSignedIn }: SignInPageProps) {
         <p className="field-hint">Choose a role to open its workspace with sample college records.</p>
         <ul>{demo.accounts.map(({ label, email }) => <li key={email}>
           <button type="button" className="demo-account" disabled={busy} onClick={() => void openDemo(email)}>
-            <strong>{label}</strong><span>{email}</span>
+            <strong>{label}</strong>
           </button>
         </li>)}</ul>
+        <p className="demo-student"><a href="#demo-staff">Copy demo staff credentials</a></p>
         <p className="demo-student"><a href="#student-grievances">Demo student</a>
           <span>{demo.student.studentId} · {demo.student.email}</span>
         </p>

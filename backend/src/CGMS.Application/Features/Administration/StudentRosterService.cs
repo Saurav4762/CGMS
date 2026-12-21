@@ -9,11 +9,11 @@ namespace CGMS.Application.Features.Administration;
 
 public sealed class StudentRosterService(IWorkflowStore database)
 {
+    public static IReadOnlyList<string> Faculties { get; } = Array.AsReadOnly(new[] { "BCA-IT", "MCA-IT", "BBA", "MBA", "BIT" });
+
     public async Task<WorkflowResult> ListAsync(CancellationToken cancellationToken) =>
-        Success(await (from student in database.Query<StudentRosterEntry>().AsNoTracking()
-            join department in database.Query<Department>() on student.DepartmentId equals department.Id
-            orderby student.StudentNumber
-            select new { student.StudentNumber, student.DisplayName, student.Email, student.DepartmentId, DepartmentName = department.Name })
+        Success(await database.Query<StudentRosterEntry>().AsNoTracking().OrderBy(student => student.StudentNumber)
+            .Select(student => new { student.StudentNumber, student.DisplayName, student.Email, student.Faculty })
             .ToArrayAsync(cancellationToken));
 
     public Task<WorkflowResult> AddAsync(CreateRequest request, CancellationToken cancellationToken) =>
@@ -25,8 +25,10 @@ public sealed class StudentRosterService(IWorkflowStore database)
     private async Task<WorkflowResult> SaveAsync(CreateRequest[] rows, bool importing, CancellationToken cancellationToken)
     {
         if (rows.Length is < 1 or > 9000) return Invalid("Provide 1 to 9,000 students.");
-        var departments = await database.Query<Department>().AsNoTracking()
-            .ToDictionaryAsync(item => item.Id, item => item.Name, cancellationToken);
+        // Faculty identifies the academic program. Student Affairs handles grievances without a category route.
+        var routingDepartment = await database.Query<Department>().Where(item => item.Name == "Student Affairs")
+            .Select(item => (Guid?)item.Id).SingleOrDefaultAsync(cancellationToken);
+        if (routingDepartment is null) return Conflict("Create a Student Affairs department before adding students.");
         var students = new List<StudentRosterEntry>();
         var emails = new HashSet<string>();
         var studentNumbers = new HashSet<string>();
@@ -36,19 +38,20 @@ public sealed class StudentRosterService(IWorkflowStore database)
             var normalized = AccountLogin.NormalizeEmail(email);
             var name = row?.DisplayName?.Trim();
             var studentNumber = StudentRosterEntry.NormalizeStudentNumber(row?.StudentNumber);
+            var faculty = Faculties.FirstOrDefault(option => option.Equals(row?.Faculty?.Trim(), StringComparison.OrdinalIgnoreCase));
             var prefix = importing ? $"Student {students.Count + 1}: " : "";
             if (row is null || normalized is null || email is null || string.IsNullOrEmpty(name) ||
                 name.Length > 200 || name.Contains('\0'))
                 return Invalid(prefix + "Enter a valid student email and a name of 1 to 200 characters.");
             if (studentNumber is null)
                 return Invalid(prefix + "Enter the college-issued student ID (up to 64 characters).");
-            if (!departments.ContainsKey(row.DepartmentId)) return Invalid(prefix + "Choose a valid department.");
+            if (faculty is null) return Invalid(prefix + "Choose a valid faculty.");
             if (!emails.Add(normalized)) return Invalid(prefix + "Duplicate email in the workbook.");
             if (!studentNumbers.Add(studentNumber)) return Invalid(prefix + "Duplicate student ID in the workbook.");
             students.Add(new StudentRosterEntry
             {
                 StudentNumber = studentNumber, DisplayName = name, Email = email, NormalizedEmail = normalized,
-                DepartmentId = row.DepartmentId
+                Faculty = faculty, DepartmentId = routingDepartment.Value
             });
         }
 
@@ -77,9 +80,8 @@ public sealed class StudentRosterService(IWorkflowStore database)
 
         if (importing) return Success(new { Count = students.Count });
         var entity = students[0];
-        return Created(new { entity.StudentNumber, entity.DisplayName, entity.Email, entity.DepartmentId,
-            DepartmentName = departments[entity.DepartmentId] }, entity.StudentNumber);
+        return Created(new { entity.StudentNumber, entity.DisplayName, entity.Email, entity.Faculty }, entity.StudentNumber);
     }
 
-    public sealed record CreateRequest(string? StudentNumber, string? DisplayName, string? Email, Guid DepartmentId);
+    public sealed record CreateRequest(string? StudentNumber, string? DisplayName, string? Email, string? Faculty);
 }

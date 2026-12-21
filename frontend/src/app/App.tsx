@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { AcceptStaffInvitationPage } from '../pages/AcceptStaffInvitationPage'
 import { StudentGrievancesPage } from '../pages/StudentGrievancesPage'
+import { DemoStaffCredentialsPage } from '../pages/DemoStaffCredentialsPage'
 import { SessionRoutes } from '../routes/SessionRoutes'
 
 export function App() {
@@ -19,5 +20,6 @@ export function App() {
   const invitation = new URLSearchParams(hash.slice(1)).get('staff-invite')
   if (invitation !== null) return <AcceptStaffInvitationPage token={invitation} onExit={leavePublicPage} />
   if (hash === '#student-grievances') return <StudentGrievancesPage onExit={leavePublicPage} />
+  if (import.meta.env.DEV && hash === '#demo-staff') return <DemoStaffCredentialsPage />
   return <SessionRoutes />
 }

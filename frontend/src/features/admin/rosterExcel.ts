@@ -1,19 +1,17 @@
 import { Workbook, ValueType } from 'exceljs'
-import type { CatalogEntry } from './api'
+export type Entry = { studentNumber: string; displayName: string; email: string; faculty: string | null }
+type ImportEntry = Entry & { faculty: string }
 
-export type Entry = { studentNumber: string; displayName: string; email: string; departmentId: string; departmentName: string }
-type ImportEntry = Pick<Entry, 'studentNumber' | 'displayName' | 'email' | 'departmentId'>
+const headers = ['Student ID', 'Name', 'Email', 'Faculty']
 
-const headers = ['Student ID', 'Name', 'Email', 'Department']
-
-export async function downloadTemplate(departments: CatalogEntry[]) {
+export async function downloadTemplate(faculties: string[]) {
   const workbook = new Workbook()
   const roster = workbook.addWorksheet('Students')
   roster.addRow(headers)
   roster.getColumn(1).numFmt = '@'
-  const units = workbook.addWorksheet('Departments')
-  units.addRow(['Department'])
-  departments.forEach((unit) => units.addRow([unit.name]))
+  const options = workbook.addWorksheet('Faculties')
+  options.addRow(['Faculty'])
+  faculties.forEach((faculty) => options.addRow([faculty]))
   await downloadWorkbook(workbook, 'CGMS-students.xlsx')
 }
 
@@ -22,7 +20,7 @@ export async function downloadRoster(students: Entry[]) {
   const sheet = workbook.addWorksheet('Students')
   sheet.addRow(headers)
   for (const student of students) {
-    sheet.addRow([student.studentNumber, student.displayName, student.email, student.departmentName])
+    sheet.addRow([student.studentNumber, student.displayName, student.email, student.faculty])
   }
   sheet.autoFilter = 'A1:D1'
   sheet.getColumn(1).width = 18
@@ -45,7 +43,7 @@ async function downloadWorkbook(workbook: Workbook, filename: string) {
   setTimeout(() => URL.revokeObjectURL(url), 1000)
 }
 
-export async function readRoster(file: File, departments: CatalogEntry[]) {
+export async function readRoster(file: File, faculties: string[]) {
   if (!file.name.toLowerCase().endsWith('.xlsx') || file.size > 5 * 1024 * 1024)
     throw new Error('Choose an .xlsx workbook up to 5 MB.')
   const workbook = new Workbook()
@@ -67,13 +65,13 @@ export async function readRoster(file: File, departments: CatalogEntry[]) {
     if (!index) throw new Error('Missing column in row 1: ' + header)
     return index
   })
-  const units = new Map(departments.map((unit) => [unit.name.trim().toLowerCase(), unit.id]))
+  const available = new Map(faculties.map((faculty) => [faculty.toLowerCase(), faculty]))
   const rows: ImportEntry[] = []
   const emails = new Set<string>()
   const studentNumbers = new Set<string>()
   sheet.eachRow((row, number) => {
     if (number === 1) return
-    const [studentNumber, displayName, email, department] = indexes.map((index, field) => {
+    const [studentNumber, displayName, email, facultyInput] = indexes.map((index, field) => {
       const cell = row.getCell(index)
       if (cell.type === ValueType.Formula) throw new Error('Row ' + number + ' needs plain values.')
       if (field === 0 && cell.value !== null) {
@@ -85,16 +83,16 @@ export async function readRoster(file: File, departments: CatalogEntry[]) {
       }
       return cell.text.trim()
     })
-    if (!studentNumber && !displayName && !email && !department) return
+    if (!studentNumber && !displayName && !email && !facultyInput) return
     if (!studentNumber || studentNumber.length > 64) throw new Error('Row ' + number + ' needs a Student ID of up to 64 characters.')
     if (!displayName || !email) throw new Error('Row ' + number + ' needs a name and email.')
-    const departmentId = units.get(department.toLowerCase())
-    if (!departmentId) throw new Error('Row ' + number + ' needs an existing department name.')
+    const faculty = available.get(facultyInput.toLowerCase())
+    if (!faculty) throw new Error('Row ' + number + ' needs one of the listed faculties.')
     if (emails.has(email.toLowerCase())) throw new Error('Duplicate email on row ' + number + '.')
     if (studentNumbers.has(studentNumber)) throw new Error('Duplicate Student ID on row ' + number + '.')
     emails.add(email.toLowerCase())
     studentNumbers.add(studentNumber)
-    rows.push({ studentNumber, displayName, email, departmentId })
+    rows.push({ studentNumber, displayName, email, faculty })
   })
   if (!rows.length || rows.length > 9000) throw new Error('Enter 1 to 9,000 students on the first sheet.')
   return rows

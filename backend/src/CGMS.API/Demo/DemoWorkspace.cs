@@ -17,16 +17,19 @@ public sealed class DemoWorkspace
     [
         new("Super Admin", "superadmin.demo@gm.test", RoleNames.SuperAdmin),
         new("System Administrator", "administrator.demo@gm.test", RoleNames.SystemAdministrator),
-        new("Grievance Intake Officer", "intake.demo@gm.test", RoleNames.GrievanceIntakeOfficer),
-        new("Case Officer", "caseofficer.demo@gm.test", RoleNames.CaseOfficer),
-        new("Grievance Reviewer", "grievance.review.demo@gm.test", RoleNames.GrievanceReviewer),
+        new("Grievance Intake Officer", "intake.demo@gm.test", RoleNames.GrievanceIntakeOfficer, true),
+        new("Case Officer", "caseofficer.demo@gm.test", RoleNames.CaseOfficer, true),
+        new("Grievance Reviewer", "grievance.review.demo@gm.test", RoleNames.GrievanceReviewer, true),
         new("Compliance Manager", "compliance.manager.demo@gm.test", RoleNames.ComplianceManager),
-        new("Compliance Owner", "compliance.owner.demo@gm.test", RoleNames.ComplianceOwner),
+        new("Compliance Owner", "compliance.owner.demo@gm.test", RoleNames.ComplianceOwner, true),
         new("Staff Filer", "filer.demo@gm.test", RoleNames.Filer)
     ];
 
     public bool Enabled { get; }
-    internal string Password { get; } = Convert.ToBase64String(RandomNumberGenerator.GetBytes(24));
+    private readonly Dictionary<string, string> passwords = Accounts.ToDictionary(account => account.Email,
+        _ => Convert.ToBase64String(RandomNumberGenerator.GetBytes(18)));
+
+    internal string PasswordFor(DemoAccount account) => passwords[account.Email];
 
     public DemoWorkspace(bool enabled, string connectionString)
     {
@@ -48,26 +51,29 @@ public sealed class DemoWorkspace
     internal async Task SeedAsync(CgmsDbContext database, IPasswordHashService hashes, CancellationToken token)
     {
         await using var transaction = await database.Database.BeginTransactionAsync(token);
-        var seeded = await database.Set<StudentRosterEntry>().AnyAsync(student => student.StudentNumber == StudentId, token);
-        var hash = hashes.Hash(Password);
-        if (!seeded)
+        var sampleStudent = await database.Set<StudentRosterEntry>().SingleOrDefaultAsync(student => student.StudentNumber == StudentId, token);
+        if (sampleStudent is null)
         {
             if (await database.Users.AnyAsync(token) || await database.SuperAdminAccounts.AnyAsync(token))
                 throw new InvalidOperationException("Use an empty demo database for initial setup.");
-            await DemoSampleData.AddAsync(database, hash, token);
+            await DemoSampleData.AddAsync(database, account => hashes.Hash(PasswordFor(account)), token);
+            await database.SaveChangesAsync(token);
         }
         else
         {
-            var emails = Accounts.Select(account => account.Email).ToArray();
+            sampleStudent.Faculty ??= "BCA-IT";
+            var byEmail = Accounts.ToDictionary(account => account.Email);
+            var emails = byEmail.Keys.ToArray();
             foreach (var user in await database.Users.Where(user => emails.Contains(user.Email)).ToListAsync(token))
-                user.PasswordHash = hash;
+                user.PasswordHash = hashes.Hash(PasswordFor(byEmail[user.Email]));
             foreach (var user in await database.SuperAdminAccounts.Where(user => emails.Contains(user.Email)).ToListAsync(token))
-                user.PasswordHash = hash;
+                user.PasswordHash = hashes.Hash(PasswordFor(byEmail[user.Email]));
         }
 
+        await DemoStaffDepartments.ConfigureAsync(database, token);
         await database.SaveChangesAsync(token);
         await transaction.CommitAsync(token);
     }
 
-    internal sealed record DemoAccount(string Label, string Email, string Role);
+    internal sealed record DemoAccount(string Label, string Email, string Role, bool ShareForDemo = false);
 }
