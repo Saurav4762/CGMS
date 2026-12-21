@@ -49,7 +49,7 @@ var authentication = builder.Services.AddAuthentication(CookieAuthenticationDefa
         options.Cookie.SecurePolicy = builder.Environment.IsDevelopment()
             ? CookieSecurePolicy.SameAsRequest
             : CookieSecurePolicy.Always;
-        options.ExpireTimeSpan = TimeSpan.FromHours(8);
+        options.ExpireTimeSpan = AccountSession.IdleTimeout;
         options.SlidingExpiration = false;
         options.EventsType = typeof(AccountSession);
     });

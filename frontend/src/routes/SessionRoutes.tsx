@@ -1,8 +1,9 @@
 import { WorkspaceNavButton } from '../widgets/WorkspaceNavButton'
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import type { ReactNode } from 'react'
 import { getAccount } from '../features/auth/api'
 import type { Account } from '../features/auth/api'
+import { useSessionTimeout } from '../features/auth/useSessionTimeout'
 import { AccountPage } from '../pages/AccountPage'
 import { AdminDashboardPage } from '../pages/AdminDashboardPage'
 import { CaseOfficerPage } from '../pages/CaseOfficerPage'
@@ -24,6 +25,7 @@ type Session = { status: 'loading' | 'unavailable' | 'signed-out' }
 export function SessionRoutes() {
   const [session, setSession] = useState<Session>({ status: 'loading' })
   const [attempt, setAttempt] = useState(0)
+  const [expired, setExpired] = useState(false)
   const [workspace, setWorkspace] = useState<'admin' | 'compliance' | 'review' | 'tasks' | 'grievances' | 'intake' | 'cases' | 'grievance-review' | 'grievance-closure'>('admin')
 
   useEffect(() => {
@@ -42,9 +44,17 @@ export function SessionRoutes() {
   }, [attempt])
 
   function refreshSession() {
+    setExpired(false)
     setSession({ status: 'loading' })
     setAttempt((current) => current + 1)
   }
+
+  const expireSession = useCallback(() => {
+    setWorkspace('admin')
+    setExpired(true)
+    setSession({ status: 'signed-out' })
+  }, [])
+  useSessionTimeout(session.status === 'signed-in', expireSession)
 
   if (session.status === 'signed-in') {
     const { account } = session
@@ -133,7 +143,7 @@ export function SessionRoutes() {
     </WorkspaceNavigationContext.Provider>)
   }
   if (session.status === 'signed-out') {
-    return <AccessLayout signIn><SignInPage onSignedIn={refreshSession} /></AccessLayout>
+    return <AccessLayout signIn><SignInPage onSignedIn={refreshSession} expired={expired} /></AccessLayout>
   }
 
   return (
