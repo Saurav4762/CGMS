@@ -7,7 +7,7 @@ namespace CGMS.API.Demo;
 
 internal static class DemoSampleData
 {
-    internal static async Task AddAsync(CgmsDbContext db, string hash, CancellationToken token)
+    internal static async Task AddAsync(CgmsDbContext db, Func<DemoWorkspace.DemoAccount, string> passwordHash, CancellationToken token)
     {
         var now = DateTimeOffset.UtcNow;
         var library = new Department { Id = Guid.NewGuid(), Name = "Library",
@@ -26,11 +26,11 @@ internal static class DemoSampleData
             if (account.Role == RoleNames.SuperAdmin)
             {
                 db.Add(new SuperAdminAccount { Email = account.Email, NormalizedEmail = account.Email.ToUpperInvariant(),
-                    DisplayName = "Demo Super Admin", PasswordHash = hash });
+                    DisplayName = "Demo Super Admin", PasswordHash = passwordHash(account) });
                 continue;
             }
             var user = new User { Id = Guid.NewGuid(), Email = account.Email, NormalizedEmail = account.Email.ToUpperInvariant(),
-                DisplayName = $"Demo {account.Label}", PasswordHash = hash,
+                DisplayName = $"Demo {account.Label}", PasswordHash = passwordHash(account),
                 DepartmentId = account.Role == RoleNames.SystemAdministrator ? null : library.Id };
             db.Add(user);
             db.Add(new UserRole { UserId = user.Id, RoleId = roles[account.Role].Id });

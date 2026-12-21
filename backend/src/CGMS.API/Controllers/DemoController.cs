@@ -23,6 +23,12 @@ public sealed class DemoController(DemoWorkspace demo, AccountAuthenticationServ
         })
         : NotFound();
 
+    [HttpGet("staff-credentials")]
+    public IActionResult StaffCredentials() => demo.Allows(HttpContext)
+        ? Ok(DemoWorkspace.Accounts.Where(account => account.ShareForDemo)
+            .Select(account => new { account.Label, account.Email, Password = demo.PasswordFor(account) }))
+        : NotFound();
+
     [HttpPost("sign-in")]
     [RequestSizeLimit(1_024)]
     [ValidateCsrf]
@@ -33,7 +39,7 @@ public sealed class DemoController(DemoWorkspace demo, AccountAuthenticationServ
         var demoAccount = DemoWorkspace.Accounts.SingleOrDefault(account => account.Email == request.Email);
         if (demoAccount is null) return BadRequest(new { Error = "Choose a demo account." });
 
-        var account = await authentication.AuthenticateAsync(demoAccount.Email, demo.Password, cancellationToken);
+        var account = await authentication.AuthenticateAsync(demoAccount.Email, demo.PasswordFor(demoAccount), cancellationToken);
         if (account is null || !account.Roles.Any(grant => grant.Role == demoAccount.Role))
             return Conflict(new { Error = "This demo account is no longer available." });
 

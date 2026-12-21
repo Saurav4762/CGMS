@@ -89,6 +89,11 @@ pwsh -NoProfile -File scripts/Start-CgmsDemo.ps1
 
 Open [CGMS Demo](http://localhost:5176/) and choose a role under **Demo accounts**. The demo uses its own local database, `cgms_college_demo`, and includes sample grievance cases, compliance tasks, student and staff records, department settings, reports and audit history. Changes made during a demo persist in this database.
 
+Open [Demo staff credentials](http://localhost:5176/#demo-staff) to copy the
+email or password for the intake officer, case officer, grievance reviewer, or
+compliance owner. Each has a grant for every department in the demo. Demo
+passwords change when the API restarts.
+
 For the student flow, open **Demo student**, enter `GM-DEMO-0007`, and retrieve the code for `student.demo@gm.test` from [Mailpit](http://127.0.0.1:8025/). The sample roster already includes this student. The demo account buttons are available on the dedicated local demo only.
 
 ### Invite the college administrator

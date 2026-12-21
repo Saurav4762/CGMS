@@ -162,6 +162,14 @@ button, input, select, textarea, a {
 .demo-account:hover:not(:disabled) { background: var(--color-bg); }
 .demo-account span, .demo-student span { color: var(--color-text-muted); font-size: .8rem; overflow-wrap: anywhere; }
 .demo-student { display: grid; gap: 3px; margin: 16px 0 0; }
+.demo-copy-status { color: var(--color-text-muted); }
+.demo-copy-status:empty { margin: 0; }
+.demo-credential-card { margin-top: 14px; }
+.demo-credential-fields { display: grid; gap: 12px; margin: 14px 0 0; }
+.demo-credential-fields div { display: grid; align-items: center; gap: 4px 12px; grid-template-columns: minmax(0, 1fr) auto; }
+.demo-credential-fields dt { font-size: .8rem; color: var(--color-text-muted); }
+.demo-credential-fields dd { margin: 0; overflow-wrap: anywhere; grid-column: 1; }
+.demo-credential-fields button { grid-area: 1 / 2 / span 2 / 3; }
 
 .field { display: grid; gap: 9px; }
 .field label { font-size: 0.9rem; font-weight: 600; }
