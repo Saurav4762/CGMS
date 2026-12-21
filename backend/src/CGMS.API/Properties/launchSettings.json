@@ -34,6 +34,26 @@
       "environmentVariables": {
         "ASPNETCORE_ENVIRONMENT": "Development"
       }
+    },
+    "CGMS Viva Demo": {
+      "commandName": "Project",
+      "dotnetRunMessages": true,
+      "launchBrowser": false,
+      "applicationUrl": "http://127.0.0.1:15040",
+      "environmentVariables": {
+        "ASPNETCORE_ENVIRONMENT": "Development",
+        "CGMS_START_LOCAL_SERVICES": "true",
+        "DemoWorkspace__Enabled": "true",
+        "DemoWorkspace__UseLocalDatabase": "true",
+        "StaffInvitations__Enabled": "true",
+        "StaffInvitations__Host": "127.0.0.1",
+        "StaffInvitations__Port": "1025",
+        "StaffInvitations__StartTls": "false",
+        "StaffInvitations__Sender": "cgms-demo@gm.test",
+        "StaffInvitations__PublicOrigin": "http://localhost:5176",
+        "DeadlineEmail__Enabled": "false",
+        "UniversitySso__Enabled": "false"
+      }
     }
   }
 }

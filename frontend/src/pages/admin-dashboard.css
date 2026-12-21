@@ -17,7 +17,18 @@
 .admin-directory .admin-actions-column { width: 56px; padding-inline: 8px; text-align: center; }
 .admin-directory tbody tr:hover { background: var(--color-table-header); }
 .admin-directory tbody th, .admin-directory tbody td { height: 64px; }
-.admin-directory .directory-roles li { max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
+.directory-view-roles { white-space: nowrap; }
+.directory-role-groups {
+  display: grid;
+  gap: 16px;
+  max-height: min(45vh, 360px);
+  overflow: auto;
+  margin-block: 16px;
+  padding-inline-end: 8px;
+}
+.directory-role-groups h3 { font-size: 15px; margin: 0 0 6px; }
+.directory-role-groups ul { margin: 0; padding-inline-start: 20px; overflow-wrap: anywhere; }
+.directory-role-groups li + li { margin-top: 4px; }
 .directory-table.admin-department-table { min-width: 540px; }
 .admin-department-table th:nth-child(2) { width: 96px; }
 

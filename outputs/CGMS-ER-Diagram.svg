@@ -1,0 +1,455 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1520" height="2545" viewBox="0 0 1520 2545" role="img" aria-labelledby="title desc">
+  <title id="title">CGMS entity relationship diagram</title>
+  <desc id="desc">Chen notation diagram for Gomendra Multiple College, in five sections. Main attributes are shown.</desc>
+  <style>
+text{font-family:Arial,Helvetica,sans-serif;fill:#121212}.n,.a,.r,.count{text-anchor:middle}.n{font-size:15px;font-weight:700}.a{font-size:12px}.r{font-size:12px;font-weight:600}.count{font-size:12px;paint-order:stroke;stroke:white;stroke-width:5px;stroke-linejoin:round}.edge,.shape{stroke:#161616;stroke-width:1.6;fill:none}.shape{fill:white}.dash{stroke-dasharray:6 4}.frame{fill:white;stroke:#c8c8c8;stroke-width:1.2}.section{font-size:20px;font-weight:700}.subtitle{font-size:13.5px;fill:#383838}.title{font-size:32px;font-weight:750}.footer{font-size:12.5px;fill:#333}
+</style>
+  <rect width="100%" height="100%" fill="white" />
+  <text x="26" y="52" class="title">CGMS • Entity Relationship Diagram</text>
+  <text x="27" y="80" class="subtitle">Gomendra Multiple College  |  Chen notation  |  Representative attributes</text>
+  <text x="27" y="104" class="footer">Rectangle = entity   ·   Diamond = relationship   ·   Oval = attribute   ·   Underlined = primary key   ·   Dashed = application relationship   ·   N = many</text>
+  <g transform="translate(0 118)">
+    <rect x="25" width="1470" height="502" rx="11" class="frame" />
+    <text x="47" y="36" class="section">1. Identity and college setup</text>
+    <text x="47" y="61" class="subtitle">The Super Admin account is stored separately from college users.</text>
+    <path class="edge" d="M 157.07999999999998 179 L 105 148" />
+    <path class="edge" d="M 198 179 L 198 124" />
+    <path class="edge" d="M 238.92000000000002 179 L 291 148" />
+    <path class="edge" d="M 719.08 179 L 667 148" />
+    <path class="edge" d="M 760 179 L 760 124" />
+    <path class="edge" d="M 800.92 179 L 853 148" />
+    <path class="edge" d="M 1274.08 179 L 1222 148" />
+    <path class="edge" d="M 1315 179 L 1315 124" />
+    <path class="edge" d="M 1355.92 179 L 1408 148" />
+    <path class="edge" d="M 137.54 433 L 111.5 447" />
+    <path class="edge" d="M 178.46 433 L 204.5 447" />
+    <path class="edge" d="M 501.54 433 L 475.5 447" />
+    <path class="edge" d="M 542.46 433 L 568.5 447" />
+    <path class="edge" d="M 876.08 433 L 824 447" />
+    <path class="edge" d="M 917 433 L 917 463" />
+    <path class="edge" d="M 957.92 433 L 1010 447" />
+    <path class="edge" d="M 1279.08 433 L 1227 447" />
+    <path class="edge" d="M 1320 433 L 1320 463" />
+    <path class="edge" d="M 1360.92 433 L 1413 447" />
+    <path class="edge dash" d="M 282 200  L 395.1 200 M 686.65 200  L 564.9 200" />
+    <path class="edge " d="M 1272.75 391  L 1034.516189290162 285.11830635118304 M 831.4583333333334 221  L 968.4146237737917 261.24837923148164" />
+    <path class="edge " d="M 1315.8155339805826 221  L 1318.1217383398491 280.3847622511137 M 1319.8073394495414 391  L 1319.2101644765469 325.907927943608" />
+    <path class="edge " d="M 217 412  L 300.65 412 M 463 412  L 381.35 412" />
+    <path class="edge " d="M 581 412  L 665.5 412 M 857.85 412  L 770.5 412" />
+    <path class="edge " d="M 976.15 412  L 1064.5 412 M 1261 412  L 1169.5 412" />
+    <rect class="shape" x="114" y="179" width="168" height="42" />
+    <text x="198" y="205" class="n">Super Admin Accounts</text>
+    <ellipse class="shape" cx="105" cy="133" rx="25" ry="15" />
+    <text x="105" y="137" class="a" text-decoration="underline">ID</text>
+    <ellipse class="shape" cx="198" cy="109" rx="28.9" ry="15" />
+    <text x="198" y="113" class="a">Email</text>
+    <ellipse class="shape" cx="291" cy="133" rx="55.94" ry="15" />
+    <text x="291" y="137" class="a">Password hash</text>
+    <rect class="shape" x="686.65" y="179" width="146.7" height="42" />
+    <text x="760" y="205" class="n">Staff Invitations</text>
+    <ellipse class="shape" cx="667" cy="133" rx="25" ry="15" />
+    <text x="667" y="137" class="a" text-decoration="underline">ID</text>
+    <ellipse class="shape" cx="760" cy="109" rx="45.8" ry="15" />
+    <text x="760" y="113" class="a">Expires at</text>
+    <ellipse class="shape" cx="853" cy="133" rx="45.8" ry="15" />
+    <text x="853" y="137" class="a">Token hash</text>
+    <rect class="shape" x="1252.3" y="179" width="125.39999999999999" height="42" />
+    <text x="1315" y="205" class="n">Student Roster</text>
+    <ellipse class="shape" cx="1222" cy="133" rx="25" ry="15" />
+    <text x="1222" y="137" class="a" text-decoration="underline">ID</text>
+    <ellipse class="shape" cx="1315" cy="109" rx="59.32" ry="15" />
+    <text x="1315" y="113" class="a">Student number</text>
+    <ellipse class="shape" cx="1408" cy="133" rx="28.9" ry="15" />
+    <text x="1408" y="137" class="a">Email</text>
+    <rect class="shape" x="99" y="391" width="118" height="42" />
+    <text x="158" y="417" class="n">Roles</text>
+    <ellipse class="shape" cx="111.5" cy="462" rx="25" ry="15" />
+    <text x="111.5" y="466" class="a" text-decoration="underline">ID</text>
+    <ellipse class="shape" cx="204.5" cy="462" rx="25.52" ry="15" />
+    <text x="204.5" y="466" class="a">Name</text>
+    <rect class="shape" x="463" y="391" width="118" height="42" />
+    <text x="522" y="417" class="n">User Roles</text>
+    <ellipse class="shape" cx="475.5" cy="462" rx="25" ry="15" />
+    <text x="475.5" y="466" class="a" text-decoration="underline">ID</text>
+    <ellipse class="shape" cx="568.5" cy="462" rx="55.94" ry="15" />
+    <text x="568.5" y="466" class="a">Department ID</text>
+    <rect class="shape" x="857.85" y="391" width="118.3" height="42" />
+    <text x="917" y="417" class="n">College Users</text>
+    <ellipse class="shape" cx="824" cy="462" rx="25" ry="15" />
+    <text x="824" y="466" class="a" text-decoration="underline">ID</text>
+    <ellipse class="shape" cx="917" cy="478" rx="28.9" ry="15" />
+    <text x="917" y="482" class="a">Email</text>
+    <ellipse class="shape" cx="1010" cy="462" rx="52.56" ry="15" />
+    <text x="1010" y="466" class="a">Display name</text>
+    <rect class="shape" x="1261" y="391" width="118" height="42" />
+    <text x="1320" y="417" class="n">Departments</text>
+    <ellipse class="shape" cx="1227" cy="462" rx="25" ry="15" />
+    <text x="1227" y="466" class="a" text-decoration="underline">ID</text>
+    <ellipse class="shape" cx="1320" cy="478" rx="25.52" ry="15" />
+    <text x="1320" y="482" class="a">Name</text>
+    <ellipse class="shape" cx="1413" cy="462" rx="66.08" ry="15" />
+    <text x="1413" y="466" class="a">Escalation email</text>
+    <path class="shape dash" d="M 395.1 200 L 480 177 L 564.9 200 L 480 223 Z" />
+    <text x="480" y="204" class="r">Sends admin invite</text>
+    <path class="shape " d="M 936.3 272 L 1005 249 L 1073.7 272 L 1005 295 Z" />
+    <text x="1005" y="276" class="r">Optional scope</text>
+    <text x="1261.75" y="377" class="count">1</text>
+    <text x="842.4583333333334" y="235" class="count">N</text>
+    <path class="shape " d="M 1266.5 303 L 1319 280 L 1371.5 303 L 1319 326 Z" />
+    <text x="1319" y="307" class="r">Belongs to</text>
+    <text x="1326.8155339805826" y="235" class="count">N</text>
+    <text x="1308.8073394495414" y="377" class="count">1</text>
+    <path class="shape " d="M 300.65 412 L 341 389 L 381.35 412 L 341 435 Z" />
+    <text x="341" y="416" class="r">Defines</text>
+    <text x="228" y="404" class="count">1</text>
+    <text x="452" y="404" class="count">N</text>
+    <path class="shape " d="M 665.5 412 L 718 389 L 770.5 412 L 718 435 Z" />
+    <text x="718" y="416" class="r">Granted to</text>
+    <text x="592" y="404" class="count">N</text>
+    <text x="846.85" y="404" class="count">1</text>
+    <path class="shape " d="M 1064.5 412 L 1117 389 L 1169.5 412 L 1117 435 Z" />
+    <text x="1117" y="416" class="r">Belongs to</text>
+    <text x="987.15" y="404" class="count">N</text>
+    <text x="1250" y="404" class="count">1</text>
+  </g>
+  <g transform="translate(0 633)">
+    <rect x="25" width="1470" height="507" rx="11" class="frame" />
+    <text x="47" y="36" class="section">2. Grievance filing and investigation</text>
+    <text x="47" y="61" class="subtitle">Students and college filers can submit cases. Each case records its category as text.</text>
+    <path class="edge" d="M 135.54 179 L 109.5 148" />
+    <path class="edge" d="M 176.46 179 L 202.5 148" />
+    <path class="edge" d="M 686.2 179 L 619 148" />
+    <path class="edge" d="M 721.4 179 L 699 124" />
+    <path class="edge" d="M 756.6 179 L 779 148" />
+    <path class="edge" d="M 791.8 179 L 859 124" />
+    <path class="edge" d="M 1329.54 179 L 1303.5 148" />
+    <path class="edge" d="M 1370.46 179 L 1396.5 148" />
+    <path class="edge" d="M 134.54 443 L 108.5 457" />
+    <path class="edge" d="M 175.46 443 L 201.5 457" />
+    <path class="edge" d="M 486.08 443 L 434 457" />
+    <path class="edge" d="M 527 443 L 527 473" />
+    <path class="edge" d="M 567.92 443 L 620 457" />
+    <path class="edge" d="M 900.08 443 L 848 457" />
+    <path class="edge" d="M 941 443 L 941 473" />
+    <path class="edge" d="M 981.92 443 L 1034 457" />
+    <path class="edge" d="M 1309.08 443 L 1257 457" />
+    <path class="edge" d="M 1350 443 L 1350 473" />
+    <path class="edge" d="M 1390.92 443 L 1443 457" />
+    <path class="edge " d="M 218.7 200  L 394.65 200 M 680 200  L 475.35 200" />
+    <path class="edge " d="M 798 200  L 991.55 200 M 1291 200  L 1088.45 200" />
+    <path class="edge " d="M 180.13636363636363 401  L 297.78749076582125 302.70918492982025 M 680 212.46478873239437  L 338.9085394307046 284.5263649090061" />
+    <path class="edge " d="M 697.5060240963855 221  L 602.352086213994 269.1571758795031 M 534.2517985611511 401  L 567.8806285376362 303.6165131930951" />
+    <path class="edge " d="M 777.4578313253012 221  L 869.3848938896007 271.1970144265582 M 933.4460431654676 401  L 897.9738854895105 302.38740166083915" />
+    <path class="edge " d="M 1350 221  L 1350 290 M 1350 401  L 1350 336" />
+    <path class="edge dash" d="M 1305.3305084745762 401  L 1126.8490378086362 317.092376340315 M 798 217.04444444444445  L 1063.3217627769336 293.69295369111416" />
+    <rect class="shape" x="93.30000000000001" y="179" width="125.39999999999999" height="42" />
+    <text x="156" y="205" class="n">Student Roster</text>
+    <ellipse class="shape" cx="109.5" cy="133" rx="25" ry="15" />
+    <text x="109.5" y="137" class="a" text-decoration="underline">ID</text>
+    <ellipse class="shape" cx="202.5" cy="133" rx="59.32" ry="15" />
+    <text x="202.5" y="137" class="a">Student number</text>
+    <rect class="shape" x="680" y="179" width="118" height="42" />
+    <text x="739" y="205" class="n">Grievances</text>
+    <ellipse class="shape" cx="619" cy="133" rx="25" ry="15" />
+    <text x="619" y="137" class="a" text-decoration="underline">ID</text>
+    <ellipse class="shape" cx="699" cy="109" rx="42.42" ry="15" />
+    <text x="699" y="113" class="a">Reference</text>
+    <ellipse class="shape" cx="779" cy="133" rx="32.28" ry="15" />
+    <text x="779" y="137" class="a">Status</text>
+    <ellipse class="shape" cx="859" cy="109" rx="35.66" ry="15" />
+    <text x="859" y="113" class="a">Subject</text>
+    <rect class="shape" x="1291" y="179" width="118" height="42" />
+    <text x="1350" y="205" class="n">Departments</text>
+    <ellipse class="shape" cx="1303.5" cy="133" rx="25" ry="15" />
+    <text x="1303.5" y="137" class="a" text-decoration="underline">ID</text>
+    <ellipse class="shape" cx="1396.5" cy="133" rx="25.52" ry="15" />
+    <text x="1396.5" y="137" class="a">Name</text>
+    <rect class="shape" x="95.85" y="401" width="118.3" height="42" />
+    <text x="155" y="427" class="n">College Users</text>
+    <ellipse class="shape" cx="108.5" cy="472" rx="25" ry="15" />
+    <text x="108.5" y="476" class="a" text-decoration="underline">ID</text>
+    <ellipse class="shape" cx="201.5" cy="472" rx="52.56" ry="15" />
+    <text x="201.5" y="476" class="a">Display name</text>
+    <rect class="shape" x="439.45" y="401" width="175.1" height="42" />
+    <text x="527" y="427" class="n">Grievance Assignments</text>
+    <ellipse class="shape" cx="434" cy="472" rx="25" ry="15" />
+    <text x="434" y="476" class="a" text-decoration="underline">ID</text>
+    <ellipse class="shape" cx="527" cy="488" rx="25.52" ry="15" />
+    <text x="527" y="492" class="a">Kind</text>
+    <ellipse class="shape" cx="620" cy="472" rx="49.18" ry="15" />
+    <text x="620" y="476" class="a">Assigned at</text>
+    <rect class="shape" x="860.55" y="401" width="160.9" height="42" />
+    <text x="941" y="427" class="n">Investigation Notes</text>
+    <ellipse class="shape" cx="848" cy="472" rx="25" ry="15" />
+    <text x="848" y="476" class="a" text-decoration="underline">ID</text>
+    <ellipse class="shape" cx="941" cy="488" rx="25.52" ry="15" />
+    <text x="941" y="492" class="a">Text</text>
+    <ellipse class="shape" cx="1034" cy="472" rx="45.8" ry="15" />
+    <text x="1034" y="476" class="a">Created at</text>
+    <rect class="shape" x="1266" y="401" width="168" height="42" />
+    <text x="1350" y="427" class="n">Grievance Categories</text>
+    <ellipse class="shape" cx="1257" cy="472" rx="25" ry="15" />
+    <text x="1257" y="476" class="a" text-decoration="underline">ID</text>
+    <ellipse class="shape" cx="1350" cy="488" rx="25.52" ry="15" />
+    <text x="1350" y="492" class="a">Name</text>
+    <ellipse class="shape" cx="1443" cy="472" rx="32.28" ry="15" />
+    <text x="1443" y="476" class="a">Active</text>
+    <path class="shape " d="M 394.65 200 L 435 177 L 475.35 200 L 435 223 Z" />
+    <text x="435" y="204" class="r">Submits</text>
+    <text x="229.7" y="192" class="count">1</text>
+    <text x="669" y="192" class="count">N</text>
+    <path class="shape " d="M 991.55 200 L 1040 177 L 1088.45 200 L 1040 223 Z" />
+    <text x="1040" y="204" class="r">Routed to</text>
+    <text x="809" y="192" class="count">N</text>
+    <text x="1280" y="192" class="count">1</text>
+    <path class="shape " d="M 279 290 L 313 267 L 347 290 L 313 313 Z" />
+    <text x="313" y="294" class="r">Files</text>
+    <text x="191.13636363636363" y="387" class="count">1</text>
+    <text x="669" y="226.46478873239437" class="count">N</text>
+    <path class="shape " d="M 506.3 283 L 575 260 L 643.7 283 L 575 306 Z" />
+    <text x="575" y="287" class="r">Has assignment</text>
+    <text x="686.5060240963855" y="235" class="count">1</text>
+    <text x="545.2517985611511" y="387" class="count">N</text>
+    <path class="shape " d="M 846.6 283 L 891 260 L 935.4 283 L 891 306 Z" />
+    <text x="891" y="287" class="r">Has note</text>
+    <text x="788.4578313253012" y="235" class="count">1</text>
+    <text x="922.4460431654676" y="387" class="count">N</text>
+    <path class="shape " d="M 1285.35 313 L 1350 290 L 1414.65 313 L 1350 336 Z" />
+    <text x="1350" y="317" class="r">Default route</text>
+    <text x="1361" y="235" class="count">1</text>
+    <text x="1361" y="387" class="count">N</text>
+    <path class="shape dash" d="M 1034.35 304 L 1099 281 L 1163.65 304 L 1099 327 Z" />
+    <text x="1099" y="308" class="r">Category name</text>
+  </g>
+  <g transform="translate(0 1153)">
+    <rect x="25" width="1470" height="507" rx="11" class="frame" />
+    <text x="47" y="36" class="section">3. Grievance decision and closure</text>
+    <text x="47" y="61" class="subtitle">The outcome publication records what was shared with the filer and who closed the case.</text>
+    <path class="edge" d="M 115.08 184 L 63 153" />
+    <path class="edge" d="M 156 184 L 156 129" />
+    <path class="edge" d="M 196.92000000000002 184 L 249 153" />
+    <path class="edge" d="M 514.08 184 L 462 153" />
+    <path class="edge" d="M 555 184 L 555 129" />
+    <path class="edge" d="M 595.92 184 L 648 153" />
+    <path class="edge" d="M 914.08 184 L 862 153" />
+    <path class="edge" d="M 955 184 L 955 129" />
+    <path class="edge" d="M 995.92 184 L 1048 153" />
+    <path class="edge" d="M 1309.08 184 L 1257 153" />
+    <path class="edge" d="M 1350 184 L 1350 129" />
+    <path class="edge" d="M 1390.92 184 L 1443 153" />
+    <path class="edge" d="M 739.54 442 L 713.5 456" />
+    <path class="edge" d="M 780.46 442 L 806.5 456" />
+    <path class="edge " d="M 215 205  L 287.4 205 M 481.65 205  L 408.59999999999997 205" />
+    <path class="edge " d="M 628.35 205  L 697.45 205 M 888.75 205  L 810.55 205" />
+    <path class="edge " d="M 1021.25 205  L 1108.6 205 M 1266 205  L 1197.4 205" />
+    <path class="edge " d="M 701.9148936170213 400  L 526.1495430192247 336.45406555310433 M 545.5327868852459 226  L 508.4058187913436 308.35436559011043" />
+    <path class="edge " d="M 817.4148936170212 400  L 992.4213409041726 335.989859747112 M 965.672131147541 226  L 1007.9368689652999 309.16609699623547" />
+    <path class="edge " d="M 156 226 L 156 275 L 685.2704126867295 290.0966392880443 M 1350 226 L 1350 275 L 818.7480613044711 290.1024798625819" />
+    <path class="edge " d="M 819.15 421  L 1038.2 421 M 1327.1527777777778 226  L 1133.8736825832734 403.6522747319699" />
+    <rect class="shape" x="97" y="184" width="118" height="42" />
+    <text x="156" y="210" class="n">Grievances</text>
+    <ellipse class="shape" cx="63" cy="138" rx="25" ry="15" />
+    <text x="63" y="142" class="a" text-decoration="underline">ID</text>
+    <ellipse class="shape" cx="156" cy="114" rx="42.42" ry="15" />
+    <text x="156" y="118" class="a">Reference</text>
+    <ellipse class="shape" cx="249" cy="138" rx="42.42" ry="15" />
+    <text x="249" y="142" class="a">Closed at</text>
+    <rect class="shape" x="481.65" y="184" width="146.7" height="42" />
+    <text x="555" y="210" class="n">Outcome Proposals</text>
+    <ellipse class="shape" cx="462" cy="138" rx="25" ry="15" />
+    <text x="462" y="142" class="a" text-decoration="underline">ID</text>
+    <ellipse class="shape" cx="555" cy="114" rx="25.52" ry="15" />
+    <text x="555" y="118" class="a">Text</text>
+    <ellipse class="shape" cx="648" cy="138" rx="52.56" ry="15" />
+    <text x="648" y="142" class="a">Submitted at</text>
+    <rect class="shape" x="888.75" y="184" width="132.5" height="42" />
+    <text x="955" y="210" class="n">Outcome Reviews</text>
+    <ellipse class="shape" cx="862" cy="138" rx="25" ry="15" />
+    <text x="862" y="142" class="a" text-decoration="underline">ID</text>
+    <ellipse class="shape" cx="955" cy="114" rx="39.04" ry="15" />
+    <text x="955" y="118" class="a">Approved</text>
+    <ellipse class="shape" cx="1048" cy="138" rx="39.04" ry="15" />
+    <text x="1048" y="142" class="a">Feedback</text>
+    <rect class="shape" x="1266" y="184" width="168" height="42" />
+    <text x="1350" y="210" class="n">Outcome Publications</text>
+    <ellipse class="shape" cx="1257" cy="138" rx="52.56" ry="15" />
+    <text x="1257" y="142" class="a" text-decoration="underline">Grievance ID</text>
+    <ellipse class="shape" cx="1350" cy="114" rx="35.66" ry="15" />
+    <text x="1350" y="118" class="a">Message</text>
+    <ellipse class="shape" cx="1443" cy="138" rx="42.42" ry="15" />
+    <text x="1443" y="142" class="a">Shared at</text>
+    <rect class="shape" x="700.85" y="400" width="118.3" height="42" />
+    <text x="760" y="426" class="n">College Users</text>
+    <ellipse class="shape" cx="713.5" cy="471" rx="25" ry="15" />
+    <text x="713.5" y="475" class="a" text-decoration="underline">ID</text>
+    <ellipse class="shape" cx="806.5" cy="471" rx="52.56" ry="15" />
+    <text x="806.5" y="475" class="a">Display name</text>
+    <path class="shape " d="M 287.4 205 L 348 182 L 408.6 205 L 348 228 Z" />
+    <text x="348" y="209" class="r">Has proposal</text>
+    <text x="226" y="197" class="count">1</text>
+    <text x="470.65" y="197" class="count">N</text>
+    <path class="shape " d="M 697.45 205 L 754 182 L 810.55 205 L 754 228 Z" />
+    <text x="754" y="209" class="r">Reviewed by</text>
+    <text x="639.35" y="197" class="count">1</text>
+    <text x="877.75" y="197" class="count">0..1</text>
+    <path class="shape " d="M 1108.6 205 L 1153 182 L 1197.4 205 L 1153 228 Z" />
+    <text x="1153" y="209" class="r">Supports</text>
+    <text x="1032.25" y="197" class="count">1</text>
+    <text x="1255" y="197" class="count">N</text>
+    <path class="shape " d="M 455.6 327 L 500 304 L 544.4 327 L 500 350 Z" />
+    <text x="500" y="331" class="r">Proposes</text>
+    <text x="690.9148936170213" y="386" class="count">1</text>
+    <text x="534.5327868852459" y="240" class="count">N</text>
+    <path class="shape " d="M 976.65 327 L 1017 304 L 1057.35 327 L 1017 350 Z" />
+    <text x="1017" y="331" class="r">Decides</text>
+    <text x="828.4148936170212" y="386" class="count">1</text>
+    <text x="976.672131147541" y="240" class="count">N</text>
+    <path class="shape " d="M 679.25 292 L 752 269 L 824.75 292 L 752 315 Z" />
+    <text x="752" y="296" class="r">Has publication</text>
+    <text x="167" y="240" class="count">1</text>
+    <text x="1361" y="240" class="count">0..1</text>
+    <path class="shape " d="M 1038.2 421 L 1115 398 L 1191.8 421 L 1115 444 Z" />
+    <text x="1115" y="425" class="r">Shares or closes</text>
+    <text x="830.15" y="413" class="count">1</text>
+    <text x="1316.1527777777778" y="240" class="count">N</text>
+  </g>
+  <g transform="translate(0 1673)">
+    <rect x="25" width="1470" height="507" rx="11" class="frame" />
+    <text x="47" y="36" class="section">4. Compliance obligations and evidence</text>
+    <text x="47" y="61" class="subtitle">A compliance manager reviews submitted evidence. Each evidence submission has at most one review.</text>
+    <path class="edge" d="M 129.54 179 L 103.5 148" />
+    <path class="edge" d="M 170.46 179 L 196.5 148" />
+    <path class="edge" d="M 415.08 179 L 363 148" />
+    <path class="edge" d="M 456 179 L 456 124" />
+    <path class="edge" d="M 496.92 179 L 549 148" />
+    <path class="edge" d="M 718.08 179 L 666 148" />
+    <path class="edge" d="M 759 179 L 759 124" />
+    <path class="edge" d="M 799.92 179 L 852 148" />
+    <path class="edge" d="M 1023.08 179 L 971 148" />
+    <path class="edge" d="M 1064 179 L 1064 124" />
+    <path class="edge" d="M 1104.92 179 L 1157 148" />
+    <path class="edge" d="M 1329.08 179 L 1277 148" />
+    <path class="edge" d="M 1370 179 L 1370 124" />
+    <path class="edge" d="M 1410.92 179 L 1446 148" />
+    <path class="edge" d="M 1036.54 441 L 1010.5 455" />
+    <path class="edge" d="M 1077.46 441 L 1103.5 455" />
+    <path class="edge " d="M 209 200  L 269 200 M 364.9 200  L 337 200" />
+    <path class="edge " d="M 547.1 200  L 564.6 200 M 689.2 200  L 653.4 200" />
+    <path class="edge " d="M 828.8 200  L 851.4 200 M 983.55 200  L 972.6 200" />
+    <path class="edge " d="M 1144.45 200  L 1171.6 200 M 1293.1 200  L 1260.4 200" />
+    <path class="edge " d="M 997.85 402.65960912052117  L 782.8628081148923 339.63404798156455 M 757.5461538461539 221  L 751.5487001389165 307.6298868823179" />
+    <path class="edge " d="M 1057.3783783783783 399  L 1058.589798556858 331.76618009436777 M 1063.0366972477063 221  L 1060.0281621483887 286.58606516512856" />
+    <path class="edge " d="M 1116.15 403.2920454545455  L 1338.0198924908796 340.62100439381 M 1369.2105263157894 221  L 1365.8465215130757 310.48252775218685" />
+    <rect class="shape" x="91" y="179" width="118" height="42" />
+    <text x="150" y="205" class="n">Departments</text>
+    <ellipse class="shape" cx="103.5" cy="133" rx="25" ry="15" />
+    <text x="103.5" y="137" class="a" text-decoration="underline">ID</text>
+    <ellipse class="shape" cx="196.5" cy="133" rx="25.52" ry="15" />
+    <text x="196.5" y="137" class="a">Name</text>
+    <rect class="shape" x="364.9" y="179" width="182.2" height="42" />
+    <text x="456" y="205" class="n">Compliance Obligations</text>
+    <ellipse class="shape" cx="363" cy="133" rx="25" ry="15" />
+    <text x="363" y="137" class="a" text-decoration="underline">ID</text>
+    <ellipse class="shape" cx="456" cy="109" rx="28.9" ry="15" />
+    <text x="456" y="113" class="a">Title</text>
+    <ellipse class="shape" cx="549" cy="133" rx="49.18" ry="15" />
+    <text x="549" y="137" class="a">Source ref.</text>
+    <rect class="shape" x="689.2" y="179" width="139.6" height="42" />
+    <text x="759" y="205" class="n">Compliance Tasks</text>
+    <ellipse class="shape" cx="666" cy="133" rx="25" ry="15" />
+    <text x="666" y="137" class="a" text-decoration="underline">ID</text>
+    <ellipse class="shape" cx="759" cy="109" rx="39.04" ry="15" />
+    <text x="759" y="113" class="a">Due date</text>
+    <ellipse class="shape" cx="852" cy="133" rx="32.28" ry="15" />
+    <text x="852" y="137" class="a">Status</text>
+    <rect class="shape" x="983.55" y="179" width="160.9" height="42" />
+    <text x="1064" y="205" class="n">Compliance Evidence</text>
+    <ellipse class="shape" cx="971" cy="133" rx="25" ry="15" />
+    <text x="971" y="137" class="a" text-decoration="underline">ID</text>
+    <ellipse class="shape" cx="1064" cy="109" rx="42.42" ry="15" />
+    <text x="1064" y="113" class="a">File name</text>
+    <ellipse class="shape" cx="1157" cy="133" rx="52.56" ry="15" />
+    <text x="1157" y="137" class="a">Submitted at</text>
+    <rect class="shape" x="1293.1" y="179" width="153.8" height="42" />
+    <text x="1370" y="205" class="n">Compliance Reviews</text>
+    <ellipse class="shape" cx="1277" cy="133" rx="25" ry="15" />
+    <text x="1277" y="137" class="a" text-decoration="underline">ID</text>
+    <ellipse class="shape" cx="1370" cy="109" rx="39.04" ry="15" />
+    <text x="1370" y="113" class="a">Decision</text>
+    <ellipse class="shape" cx="1446" cy="133" rx="49.18" ry="15" />
+    <text x="1446" y="137" class="a">Reviewed at</text>
+    <rect class="shape" x="997.85" y="399" width="118.3" height="42" />
+    <text x="1057" y="425" class="n">College Users</text>
+    <ellipse class="shape" cx="1010.5" cy="470" rx="25" ry="15" />
+    <text x="1010.5" y="474" class="a" text-decoration="underline">ID</text>
+    <ellipse class="shape" cx="1103.5" cy="470" rx="52.56" ry="15" />
+    <text x="1103.5" y="474" class="a">Display name</text>
+    <path class="shape " d="M 269 200 L 303 177 L 337 200 L 303 223 Z" />
+    <text x="303" y="204" class="r">Owns</text>
+    <text x="220" y="192" class="count">1</text>
+    <text x="353.9" y="192" class="count">N</text>
+    <path class="shape " d="M 564.6 200 L 609 177 L 653.4 200 L 609 223 Z" />
+    <text x="609" y="204" class="r">Has task</text>
+    <text x="558.1" y="192" class="count">1</text>
+    <text x="678.2" y="192" class="count">N</text>
+    <path class="shape " d="M 851.4 200 L 912 177 L 972.6 200 L 912 223 Z" />
+    <text x="912" y="204" class="r">Has evidence</text>
+    <text x="839.8" y="192" class="count">1</text>
+    <text x="972.55" y="192" class="count">N</text>
+    <path class="shape " d="M 1171.6 200 L 1216 177 L 1260.4 200 L 1216 223 Z" />
+    <text x="1216" y="204" class="r">Reviewed</text>
+    <text x="1155.45" y="192" class="count">1</text>
+    <text x="1282.1" y="192" class="count">0..1</text>
+    <path class="shape " d="M 693.45 330 L 750 307 L 806.55 330 L 750 353 Z" />
+    <text x="750" y="334" class="r">Assigned to</text>
+    <text x="986.85" y="388.65960912052117" class="count">1</text>
+    <text x="746.5461538461539" y="235" class="count">N</text>
+    <path class="shape " d="M 1018.65 309 L 1059 286 L 1099.35 309 L 1059 332 Z" />
+    <text x="1059" y="313" class="r">Submits</text>
+    <text x="1068.3783783783783" y="385" class="count">1</text>
+    <text x="1052.0366972477063" y="235" class="count">N</text>
+    <path class="shape " d="M 1324.65 333 L 1365 310 L 1405.35 333 L 1365 356 Z" />
+    <text x="1365" y="337" class="r">Reviews</text>
+    <text x="1127.15" y="389.2920454545455" class="count">1</text>
+    <text x="1358.2105263157894" y="235" class="count">N</text>
+  </g>
+  <g transform="translate(0 2193)">
+    <rect x="25" width="1470" height="297" rx="11" class="frame" />
+    <text x="47" y="36" class="section">5. Workflow tracking and deadlines</text>
+    <text x="47" y="61" class="subtitle">Audit and reminder records use workflow identifiers and references to connect with compliance or grievance activity.</text>
+    <path class="edge" d="M 179.07999999999998 181 L 127 150" />
+    <path class="edge" d="M 220 181 L 220 126" />
+    <path class="edge" d="M 260.92 181 L 313 150" />
+    <path class="edge" d="M 704.08 181 L 652 150" />
+    <path class="edge" d="M 745 181 L 745 126" />
+    <path class="edge" d="M 785.92 181 L 838 150" />
+    <path class="edge" d="M 1229.08 181 L 1177 150" />
+    <path class="edge" d="M 1270 181 L 1270 126" />
+    <path class="edge" d="M 1310.92 181 L 1363 150" />
+    <rect class="shape" x="114.7" y="181" width="210.6" height="42" />
+    <text x="220" y="207" class="n">Workflow Deadline Policies</text>
+    <ellipse class="shape" cx="127" cy="135" rx="25" ry="15" />
+    <text x="127" y="139" class="a" text-decoration="underline">ID</text>
+    <ellipse class="shape" cx="220" cy="111" rx="42.42" ry="15" />
+    <text x="220" y="115" class="a">Time zone</text>
+    <ellipse class="shape" cx="313" cy="135" rx="52.56" ry="15" />
+    <text x="313" y="139" class="a">Target hours</text>
+    <rect class="shape" x="664.55" y="181" width="160.9" height="42" />
+    <text x="745" y="207" class="n">Deadline Deliveries</text>
+    <ellipse class="shape" cx="652" cy="135" rx="25" ry="15" />
+    <text x="652" y="139" class="a" text-decoration="underline">ID</text>
+    <ellipse class="shape" cx="745" cy="111" rx="25.52" ry="15" />
+    <text x="745" y="115" class="a">Kind</text>
+    <ellipse class="shape" cx="838" cy="135" rx="42.42" ry="15" />
+    <text x="838" y="139" class="a">Reference</text>
+    <rect class="shape" x="1182.45" y="181" width="175.1" height="42" />
+    <text x="1270" y="207" class="n">Workflow Audit Events</text>
+    <ellipse class="shape" cx="1177" cy="135" rx="25" ry="15" />
+    <text x="1177" y="139" class="a" text-decoration="underline">ID</text>
+    <ellipse class="shape" cx="1270" cy="111" rx="39.04" ry="15" />
+    <text x="1270" y="115" class="a">Actor ID</text>
+    <ellipse class="shape" cx="1363" cy="135" rx="42.42" ry="15" />
+    <text x="1363" y="139" class="a">Reference</text>
+  </g>
+  <text x="27" y="2514" class="footer">Cardinalities show maximum participation unless a range is given. Repeated entities refer to the same table.</text>
+</svg>

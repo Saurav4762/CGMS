@@ -1,4 +1,5 @@
 using System.Net;
+using System.Net.NetworkInformation;
 using System.Security.Cryptography;
 using CGMS.Application.Common.Interfaces;
 using CGMS.Domain.Entities;
@@ -11,6 +12,8 @@ namespace CGMS.API.Demo;
 public sealed class DemoWorkspace
 {
     internal const string DatabaseName = "cgms_college_demo";
+    internal const int ApiPort = 15040;
+    internal const int FrontendPort = 5176;
     internal const string StudentId = "GM-DEMO-0007";
     internal const string StudentEmail = "student.demo@gm.test";
     internal static readonly DemoAccount[] Accounts =
@@ -39,6 +42,18 @@ public sealed class DemoWorkspace
         var connection = new NpgsqlConnectionStringBuilder(connectionString);
         if (connection.Database != DatabaseName || !IsLocalHost(connection.Host))
             throw new InvalidOperationException($"Demo mode requires the local {DatabaseName} database.");
+
+        if (IPGlobalProperties.GetIPGlobalProperties().GetActiveTcpListeners().Any(listener => listener.Port == ApiPort))
+            throw new InvalidOperationException($"The demo API port {ApiPort} is already in use. Stop the existing demo before starting another.");
+    }
+
+    internal static string UseLocalDatabase(string connectionString)
+    {
+        var connection = new NpgsqlConnectionStringBuilder(connectionString);
+        if (!IsLocalHost(connection.Host))
+            throw new InvalidOperationException("The Viva Demo requires a local PostgreSQL connection.");
+        connection.Database = DatabaseName;
+        return connection.ConnectionString;
     }
 
     internal bool Allows(HttpContext context) => Enabled && IsLocalHost(context.Request.Host.Host) &&

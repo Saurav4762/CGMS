@@ -29,10 +29,12 @@ if (string.IsNullOrWhiteSpace(connectionString))
     throw new InvalidOperationException("Configure ConnectionStrings:Cgms with the CGMS PostgreSQL connection string.");
 }
 builder.Services.AddApplication();
-var demo = new DemoWorkspace(builder.Environment.IsDevelopment() && builder.Configuration.GetValue<bool>("DemoWorkspace:Enabled"),
-    connectionString);
+var demoEnabled = builder.Environment.IsDevelopment() && builder.Configuration.GetValue<bool>("DemoWorkspace:Enabled");
+if (demoEnabled && builder.Configuration.GetValue<bool>("DemoWorkspace:UseLocalDatabase"))
+    connectionString = DemoWorkspace.UseLocalDatabase(connectionString);
+var demo = new DemoWorkspace(demoEnabled, connectionString);
 if (demo.Enabled)
-    builder.WebHost.ConfigureKestrel(options => options.Listen(System.Net.IPAddress.Loopback, 15040));
+    builder.WebHost.ConfigureKestrel(options => options.Listen(System.Net.IPAddress.Loopback, DemoWorkspace.ApiPort));
 builder.Services.AddSingleton(demo);
 builder.Services.AddInfrastructure(connectionString);
 builder.Services.AddDeadlineEmail(builder.Configuration.GetSection("DeadlineEmail"));
