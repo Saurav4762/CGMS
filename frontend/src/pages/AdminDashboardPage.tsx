@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { createDepartment, getDirectory, inviteStaff, roleLabel } from '../features/admin/api'
+import { createDepartment, getDirectory, inviteStaff, revokeRole, roleLabel, setStaffActive } from '../features/admin/api'
 import type { AdminDirectory, ManagedDepartment, ManagedUser, RoleGrant } from '../features/admin/api'
 import { FormDialog } from '../shared/FormDialog'
 import { DepartmentDirectory } from '../features/admin/DepartmentDirectory'
@@ -21,7 +21,8 @@ type AdminDashboardProps = {
   account: Account; onSignedOut: () => void; onOpenCompliance?: () => void;
   onOpenTasks?: () => void; onOpenGrievances?: () => void; onOpenIntake?: () => void
 }
-type Editor = { mode: 'invite-staff' | 'create-department' } | { mode: 'assign' | 'department'; user: ManagedUser }
+type Editor = { mode: 'invite-staff' | 'create-department' } | { mode: 'assign' | 'department' | 'active'; user: ManagedUser }
+  | { mode: 'revoke'; user: ManagedUser; grant: RoleGrant }
 
 const adminSections: readonly AdminSection[] = ['users', 'departments', 'student-roster', 'grievance-categories', 'workflow-deadlines', 'reporting', 'audit']
 
@@ -157,6 +158,8 @@ export function AdminDashboardPage({
           <UserDirectory users={users ?? []} total={directory.users.length} departments={directory.departments}
             search={search} departmentFilter={departmentFilter} onSearch={setSearch} onDepartmentFilter={setDepartmentFilter}
             onAssignRole={openRoleEditor}
+            onChangeActive={(user) => { setNotice(null); setEditor({ mode: 'active', user }) }}
+            onRevokeRole={(user, grant) => { setNotice(null); setEditor({ mode: 'revoke', user, grant }) }}
             onChangeDepartment={(user) => { setNotice(null); setEditor({ mode: 'department', user }) }} />
           <StaffInvitations revision={attempt} refresh={refreshDirectory} />
         </>
@@ -200,6 +203,29 @@ export function AdminDashboardPage({
         <UserDialog mode="assign" user={editor.user} roles={directory.roles} departments={directory.departments}
           onAssigned={addRole} onClose={() => setEditor(null)} />
       )}
+      {editor?.mode === 'revoke' && <FormDialog title="Remove role" submitLabel="Remove role"
+        description={`Remove ${roleLabel(editor.grant.name)} for ${editor.user.displayName} at ${editor.grant.departmentId
+          ? directory?.departments.find(department => department.id === editor.grant.departmentId)?.name ?? 'this department'
+          : 'organization-wide scope'}?`}
+        onClose={() => setEditor(null)} onSubmit={async () => {
+          const grant = await revokeRole(editor.user.id, editor.grant)
+          setDirectory(current => current && { ...current, users: current.users.map(user => user.id === editor.user.id
+            ? { ...user, roles: user.roles.filter(role => role.roleId !== grant.roleId || role.departmentId !== grant.departmentId) }
+            : user) })
+          setNotice({ message: 'Removed the role assignment.' })
+        }} />}
+      {editor?.mode === 'active' && <FormDialog
+        title={editor.user.isActive ? 'Deactivate staff' : 'Reactivate staff'}
+        submitLabel={editor.user.isActive ? 'Deactivate staff' : 'Reactivate staff'}
+        description={editor.user.isActive
+          ? `${editor.user.displayName} will lose access. Their roles and history will be kept. Reassign any open tasks that need attention.`
+          : `${editor.user.displayName} will regain access with their saved roles.`}
+        onClose={() => setEditor(null)} onSubmit={async () => {
+          const result = await setStaffActive(editor.user.id, !editor.user.isActive)
+          setDirectory(current => current && { ...current, users: current.users.map(user => user.id === result.userId
+            ? { ...user, isActive: result.isActive } : user) })
+          setNotice({ message: result.isActive ? 'Staff account reactivated.' : 'Staff account deactivated.' })
+        }} />}
       </>}
     </AdminLayout>
   )

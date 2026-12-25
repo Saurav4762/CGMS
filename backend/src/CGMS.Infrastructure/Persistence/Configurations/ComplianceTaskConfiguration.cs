@@ -10,6 +10,7 @@ internal sealed class ComplianceTaskConfiguration : IEntityTypeConfiguration<Com
     {
         entity.Property(task => task.Status).HasConversion<string>().HasMaxLength(32).IsConcurrencyToken();
         entity.Property(task => task.ProgressNote).HasMaxLength(2000).IsConcurrencyToken();
+        entity.Property(task => task.OwnerId).IsConcurrencyToken();
         entity.HasIndex(task => new { task.OwnerId, task.DueDate });
         entity.HasOne<ComplianceObligation>()
             .WithMany()

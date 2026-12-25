@@ -1,4 +1,5 @@
 using CGMS.Application.Features.Authentication;
+using CGMS.Application.Features.Audit;
 using System.Data;
 using System.Text.Json.Serialization;
 using CGMS.Application.Common.Models;
@@ -9,7 +10,7 @@ using static CGMS.Application.Common.Models.WorkflowResult;
 
 namespace CGMS.Application.Features.Administration;
 
-public sealed class AdministrationService(IWorkflowStore database)
+public sealed class AdministrationService(IWorkflowStore database, WorkflowAuditService audit)
 {
     public async Task<WorkflowResult> GetRoles(CancellationToken cancellationToken) =>
         Success(await database.Query<Role>().AsNoTracking().OrderBy(role => role.Name)
@@ -176,6 +177,61 @@ public sealed class AdministrationService(IWorkflowStore database)
         CancellationToken cancellationToken) => departmentId is null
         || await database.Query<Department>().AnyAsync(department => department.Id == departmentId, cancellationToken);
 
+    public async Task<WorkflowResult> SetStaffActiveAsync(RoleScope actor, Guid userId, SetStaffActiveRequest request,
+        CancellationToken cancellationToken)
+    {
+        var user = await CollegeDirectoryUsers(database).SingleOrDefaultAsync(item => item.Id == userId, cancellationToken);
+        if (user is null) return Missing("That user no longer exists.");
+        if (userId == actor.UserId || await HasAdministratorRoleAsync(userId, cancellationToken)) return Denied();
+
+        if (user.IsActive != request.IsActive)
+        {
+            user.IsActive = request.IsActive;
+            audit.Record(actor, "administration", request.IsActive ? "Staff reactivated" : "Staff deactivated",
+                "Staff", user.Id.ToString(), new("Staff", user.DisplayName),
+                new("Status", request.IsActive ? "Active" : "Inactive", request.IsActive ? "Inactive" : "Active"));
+            await database.SaveChangesAsync(cancellationToken);
+        }
+
+        return Success(new { UserId = user.Id, user.IsActive });
+    }
+
+    public async Task<WorkflowResult> RevokeRoleAsync(RoleScope actor, Guid userId, RevokeRoleRequest request,
+        CancellationToken cancellationToken)
+    {
+        var user = await CollegeDirectoryUsers(database).SingleOrDefaultAsync(item => item.Id == userId, cancellationToken);
+        if (user is null) return Missing("That user no longer exists.");
+        var role = await database.Query<Role>().SingleOrDefaultAsync(item => item.Id == request.RoleId, cancellationToken);
+        if (role is null) return Invalid("Choose a valid role.");
+        if (role.Name is RoleNames.SuperAdmin or RoleNames.SystemAdministrator) return Denied();
+
+        var grant = await database.Query<UserRole>().SingleOrDefaultAsync(item => item.UserId == userId &&
+            item.RoleId == request.RoleId && item.DepartmentId == request.DepartmentId, cancellationToken);
+        if (grant is not null)
+        {
+            database.Remove(grant);
+            audit.Record(actor, "administration", "Staff role removed", "Staff", user.Id.ToString(),
+                new("Staff", user.DisplayName), new("Role", role.Name),
+                new("Scope", request.DepartmentId?.ToString() ?? "Organization-wide"));
+            try
+            {
+                await database.SaveChangesAsync(cancellationToken);
+            }
+            catch (PersistenceException exception) when (exception.Error == PersistenceError.ConcurrentWrite)
+            {
+                return Conflict("This role assignment changed. Refresh the user directory.");
+            }
+        }
+
+        return Success(new AdminGrant(role.Id, role.Name, request.DepartmentId));
+    }
+
+    private Task<bool> HasAdministratorRoleAsync(Guid userId, CancellationToken cancellationToken) =>
+        (from grant in database.Query<UserRole>()
+         join role in database.Query<Role>() on grant.RoleId equals role.Id
+         where grant.UserId == userId && role.Name == RoleNames.SystemAdministrator
+         select grant.Id).AnyAsync(cancellationToken);
+
     public async Task<WorkflowResult> SetEscalationContactAsync(Guid departmentId, EscalationContactRequest request,
         CancellationToken cancellationToken)
     {
@@ -209,6 +265,8 @@ public sealed class AdministrationService(IWorkflowStore database)
     public sealed record EscalationContactRequest([property: JsonRequired] string? Name, [property: JsonRequired] string? Email);
     public sealed record SetDepartmentRequest([property: JsonRequired] Guid? DepartmentId);
     public sealed record AssignRoleRequest(Guid RoleId, Guid? DepartmentId);
+    public sealed record RevokeRoleRequest(Guid RoleId, [property: JsonRequired] Guid? DepartmentId);
+    public sealed record SetStaffActiveRequest([property: JsonRequired] bool IsActive);
     private sealed record AdminDepartment(Guid Id, string Name, string? EscalationContactName, string? EscalationContactEmail);
     private sealed record AdminUser(Guid Id, string DisplayName, string Email, bool IsActive, Guid? DepartmentId, List<AdminGrant> Roles);
     private sealed record AdminGrant(Guid RoleId, string Name, Guid? DepartmentId);

@@ -40,7 +40,7 @@ public sealed class WorkflowAuditService(IWorkflowStore database)
     public async Task<WorkflowResult> ReadAsync(string? workflow, string? reference, long? before,
         CancellationToken cancellationToken, bool latest = false, string? status = null)
     {
-        if (workflow is not (null or "" or "compliance" or "grievance") || before is <= 0 || reference?.Length > 50)
+        if (workflow is not (null or "" or "compliance" or "grievance" or "administration") || before is <= 0 || reference?.Length > 50)
             return Invalid("Choose a valid workflow, reference, and page.");
 
         var query = database.Query<WorkflowAuditEvent>().AsNoTracking();

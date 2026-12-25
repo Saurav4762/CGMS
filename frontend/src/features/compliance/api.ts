@@ -45,3 +45,9 @@ export async function assignTask(obligationId: string, ownerId: string, dueDate:
     await writeWithCsrf(`${compliancePath}/obligations/${obligationId}/tasks`, { ownerId, dueDate }),
   )
 }
+
+export async function reassignTask(obligationId: string, taskId: string, ownerId: string) {
+  return readResponse<Pick<ComplianceTask, 'ownerId' | 'ownerName'>>(
+    await writeWithCsrf(`${compliancePath}/obligations/${obligationId}/tasks/${taskId}/owner`, { ownerId }, 'PUT'),
+  )
+}

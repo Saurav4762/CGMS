@@ -112,3 +112,12 @@ export async function assignRole(userId: string, roleId: string, departmentId: s
 export function roleLabel(name: string) {
   return name.replace(/([a-z])([A-Z])/g, '$1 $2')
 }
+export async function revokeRole(userId: string, grant: RoleGrant) {
+  return readResponse<RoleGrant>(await writeWithCsrf(`${adminPath}/users/${userId}/roles/revoke`, {
+    roleId: grant.roleId, departmentId: grant.departmentId,
+  }))
+}
+
+export async function setStaffActive(userId: string, isActive: boolean) {
+  return readResponse<{ userId: string; isActive: boolean }>(await writeWithCsrf(`${adminPath}/users/${userId}/active`, { isActive }, 'PUT'))
+}

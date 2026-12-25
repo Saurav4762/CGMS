@@ -1,12 +1,13 @@
 import { useEffect, useRef, useState } from 'react'
 import type { Account } from '../features/auth/api'
-import { getRegister } from '../features/compliance/api'
+import { getRegister, reassignTask } from '../features/compliance/api'
 import type { ComplianceTask, Obligation, Register } from '../features/compliance/api'
 import { ObligationDetails } from '../features/compliance/ObligationDetails'
 import { ObligationDialog } from '../features/compliance/ObligationDialog'
 import { ComplianceDetailJump } from '../features/compliance/TaskOverview'
 import { ComplianceNavigation } from '../widgets/ComplianceNavigation'
 import { WorkspaceLayout } from '../widgets/WorkspaceLayout'
+import { FormDialog } from '../shared/FormDialog'
 import './compliance-register.css'
 
 type ComplianceRegisterProps = {
@@ -24,6 +25,7 @@ export function ComplianceRegisterPage({
   const [departmentFilter, setDepartmentFilter] = useState('')
   const [selectedId, setSelectedId] = useState('')
   const [editor, setEditor] = useState<'create' | 'assign' | null>(null)
+  const [reassigning, setReassigning] = useState<{ obligationId: string; task: ComplianceTask } | null>(null)
   const [notice, setNotice] = useState('')
   const heading = useRef<HTMLHeadingElement>(null)
 
@@ -142,13 +144,31 @@ export function ComplianceRegisterPage({
             )}
           </section>
           {selected && <ObligationDetails obligation={selected} canAssign={assignees.length > 0}
-            onAssign={() => { setNotice(''); setEditor('assign') }} onOpenReviewQueue={onOpenReviewQueue} />}
+            onAssign={() => { setNotice(''); setEditor('assign') }} onOpenReviewQueue={onOpenReviewQueue}
+            onReassign={(task) => { setNotice(''); setReassigning({ obligationId: selected.id, task }) }} />}
         </div>
       )}
       {editor === 'create' && register && <ObligationDialog mode="create" departments={register.departments}
         selectedDepartment={departmentFilter} onCreated={addObligation} onClose={() => setEditor(null)} />}
       {editor === 'assign' && selected && <ObligationDialog mode="assign" obligation={selected} assignees={assignees}
         onAssigned={addTask} onClose={() => setEditor(null)} />}
+      {reassigning && <FormDialog title="Reassign task" submitLabel="Reassign task"
+        description={`Current owner: ${reassigning.task.ownerName}. The due date, progress and evidence stay with the task.`}
+        onClose={() => setReassigning(null)} onSubmit={async (fields) => {
+          const owner = await reassignTask(reassigning.obligationId, reassigning.task.id, String(fields.get('ownerId') ?? ''))
+          setRegister(current => current && { ...current, obligations: current.obligations.map(obligation =>
+            obligation.id === reassigning.obligationId ? { ...obligation, tasks: obligation.tasks.map(task =>
+              task.id === reassigning.task.id ? { ...task, ...owner } : task) } : obligation) })
+          setNotice(`Reassigned the task to ${owner.ownerName}.`)
+        }}>
+        <div className="field"><label htmlFor="replacement-owner">New owner</label>
+          <select id="replacement-owner" name="ownerId" required>
+            <option value="">Choose a Compliance Owner</option>
+            {assignees.filter(user => user.id !== reassigning.task.ownerId).map(user =>
+              <option key={user.id} value={user.id}>{user.displayName} · {user.email}</option>)}
+          </select>
+        </div>
+      </FormDialog>}
     </WorkspaceLayout>
   )
 }
