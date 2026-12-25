@@ -9,12 +9,14 @@ internal sealed class AccountSession(AccountAuthenticationService authentication
     IWebHostEnvironment environment) : CookieAuthenticationEvents
 {
     internal static readonly TimeSpan IdleTimeout = TimeSpan.FromMinutes(5);
-    private static readonly string DevelopmentRunId = Guid.NewGuid().ToString("N");
+    internal static readonly string DevelopmentRunId = Guid.NewGuid().ToString("N");
+    internal const string NavigationSessionItem = "cgms:navigation-session";
     private const string DevelopmentRunItem = "cgms:development-run";
     private const string UniversitySession = "cgms:university-session";
 
     public override Task SigningIn(CookieSigningInContext context)
     {
+        context.Properties.Items[NavigationSessionItem] = Guid.NewGuid().ToString("N");
         if (environment.IsDevelopment())
             context.Properties.Items[DevelopmentRunItem] = DevelopmentRunId;
         return Task.CompletedTask;
@@ -41,6 +43,7 @@ internal sealed class AccountSession(AccountAuthenticationService authentication
         var university = context.Principal?.HasClaim(UniversitySession, "true") == true;
         if (context.Properties.IssuedUtc is { } issuedAt && context.Properties.ExpiresUtc is { } expiresAt &&
             expiresAt - issuedAt <= IdleTimeout &&
+            context.Properties.Items.ContainsKey(NavigationSessionItem) &&
             (!environment.IsDevelopment() ||
              context.Properties.Items.TryGetValue(DevelopmentRunItem, out var runId) && runId == DevelopmentRunId) &&
             (!university || universitySignIn.Enabled) &&

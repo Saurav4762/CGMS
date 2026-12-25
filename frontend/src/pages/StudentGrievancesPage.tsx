@@ -1,6 +1,7 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import { getFilerWorkspace, studentGrievancesPath } from '../features/grievances/api'
+import { useSessionTimeout } from '../features/auth/useSessionTimeout'
 import type { FilerWorkspace } from '../features/grievances/api'
 import { GrievanceStatusBadge } from '../features/grievances/GrievanceCaseHeader'
 import { GrievanceCaseDetails } from '../features/grievances/GrievanceCaseDetails'
@@ -8,6 +9,8 @@ import { readJsonResponse, writeWithCsrf } from '../shared/api'
 import { AccessLayout } from '../widgets/AccessLayout'
 import { GrievanceSubmissionPage } from './GrievanceSubmissionPage'
 import './grievances.css'
+
+const studentSessionChannel = 'cgms-student-session'
 
 export function StudentGrievancesPage({ onExit }: { onExit: () => void }) {
   const [workspace, setWorkspace] = useState<FilerWorkspace | null>(null)
@@ -21,9 +24,40 @@ export function StudentGrievancesPage({ onExit }: { onExit: () => void }) {
   const [notice, setNotice] = useState('')
   const [error, setError] = useState('')
   const [revision, setRevision] = useState(0)
+  const workspaceRequest = useRef<AbortController | null>(null)
+  const channel = useRef<BroadcastChannel | null>(null)
+
+  const showVerification = useCallback(() => {
+    workspaceRequest.current?.abort()
+    setWorkspace(null)
+    setLoading(false)
+    setAwaiting(false)
+    setStudentId('')
+    setCode('')
+    setSelected('')
+    setSubmitting(false)
+    setNotice('Student session ended.')
+    setError('')
+  }, [])
+
+  useSessionTimeout(workspace !== null, showVerification, studentGrievancesPath)
+
+  useEffect(() => {
+    if (typeof BroadcastChannel === 'undefined') return
+    const events = new BroadcastChannel(studentSessionChannel)
+    channel.current = events
+    events.onmessage = (event) => {
+      if (event.data === 'signed-out') showVerification()
+    }
+    return () => {
+      events.close()
+      channel.current = null
+    }
+  }, [showVerification])
 
   useEffect(() => {
     const controller = new AbortController()
+    workspaceRequest.current = controller
     fetch(studentGrievancesPath, { cache: 'no-store', signal: controller.signal })
       .then((response) => response.status === 401 ? null : readJsonResponse<FilerWorkspace>(response, 'Verify your student email to continue.'))
       .then((result) => {
@@ -35,7 +69,10 @@ export function StudentGrievancesPage({ onExit }: { onExit: () => void }) {
         if (!controller.signal.aborted) setError(failure instanceof Error ? failure.message : 'Couldn’t load student grievances.')
       })
       .finally(() => { if (!controller.signal.aborted) setLoading(false) })
-    return () => controller.abort()
+    return () => {
+      controller.abort()
+      if (workspaceRequest.current === controller) workspaceRequest.current = null
+    }
   }, [revision])
 
   async function verify(event: FormEvent<HTMLFormElement>) {
@@ -48,8 +85,11 @@ export function StudentGrievancesPage({ onExit }: { onExit: () => void }) {
       if (awaiting) {
         const response = await writeWithCsrf(studentGrievancesPath + '/verify-code', { studentId, code })
         if (!response.ok) await readJsonResponse(response, 'Couldn’t verify your email.')
-        const data = await getFilerWorkspace(new AbortController().signal, studentGrievancesPath)
-        setWorkspace(data)
+        const controller = new AbortController()
+        workspaceRequest.current?.abort()
+        workspaceRequest.current = controller
+        const data = await getFilerWorkspace(controller.signal, studentGrievancesPath)
+        if (!controller.signal.aborted) setWorkspace(data)
         setCode('')
       } else {
         const result = await readJsonResponse<{ message: string }>(
@@ -59,6 +99,7 @@ export function StudentGrievancesPage({ onExit }: { onExit: () => void }) {
         setAwaiting(true)
       }
     } catch (failure) {
+      if (failure instanceof DOMException && failure.name === 'AbortError') return
       setError(failure instanceof Error ? failure.message : 'Couldn’t verify your student ID.')
     } finally { setBusy(false) }
   }
@@ -69,13 +110,8 @@ export function StudentGrievancesPage({ onExit }: { onExit: () => void }) {
     try {
       const response = await writeWithCsrf(studentGrievancesPath + '/sign-out')
       if (!response.ok) await readJsonResponse(response, 'Couldn’t end the student session.')
-      setWorkspace(null)
-      setAwaiting(false)
-      setStudentId('')
-      setSelected('')
-      setSubmitting(false)
-      setNotice('')
-      setError('')
+      showVerification()
+      channel.current?.postMessage('signed-out')
     } catch (failure) {
       setError(failure instanceof Error ? failure.message : 'Couldn’t end the student session.')
     } finally { setBusy(false) }
@@ -99,7 +135,7 @@ export function StudentGrievancesPage({ onExit }: { onExit: () => void }) {
           {awaiting && <button className="secondary-button" type="button" disabled={busy} onClick={() => {
             setAwaiting(false); setCode(''); setNotice(''); setError('')
           }}>Request another code or change ID</button>}
-          <button className="secondary-button" type="button" onClick={onExit}>Back to staff sign in</button>
+          <button className="secondary-button" type="button" onClick={onExit}>Return to staff portal</button>
         </form>
       )}
     </AccessLayout>

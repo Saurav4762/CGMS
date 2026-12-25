@@ -492,4 +492,3 @@ appsettings.Development.json
 
 # Build output (only needed if you used Directory.Build.props)
 artifacts/
-Migrations/

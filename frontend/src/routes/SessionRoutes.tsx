@@ -18,21 +18,27 @@ import { SignInPage } from '../pages/SignInPage'
 import { SuperAdminPage } from '../pages/SuperAdminPage'
 import { AccessLayout } from '../widgets/AccessLayout'
 import { WorkspaceAccountContext, WorkspaceNavigationContext } from '../widgets/WorkspaceNavigationContext'
+import { clearTabNavigation, readTabSelection, rememberTabSelection } from '../shared/tabNavigation'
 
 type Session = { status: 'loading' | 'unavailable' | 'signed-out' }
   | { status: 'signed-in'; account: Account }
+
+const workspaces = ['admin', 'compliance', 'review', 'tasks', 'grievances', 'intake', 'cases', 'grievance-review', 'grievance-closure'] as const
+type Workspace = typeof workspaces[number]
 
 export function SessionRoutes() {
   const [session, setSession] = useState<Session>({ status: 'loading' })
   const [attempt, setAttempt] = useState(0)
   const [expired, setExpired] = useState(false)
-  const [workspace, setWorkspace] = useState<'admin' | 'compliance' | 'review' | 'tasks' | 'grievances' | 'intake' | 'cases' | 'grievance-review' | 'grievance-closure'>('admin')
+  const [workspace, setWorkspace] = useState<Workspace>('admin')
+  const navigationSessionId = session.status === 'signed-in' ? session.account.navigationSessionId : null
 
   useEffect(() => {
     const controller = new AbortController()
     getAccount(controller.signal).then(
       (account) => {
         if (!controller.signal.aborted) {
+          if (account) setWorkspace(readTabSelection(account.navigationSessionId, 'workspace', workspaces, 'admin'))
           setSession(account ? { status: 'signed-in', account } : { status: 'signed-out' })
         }
       },
@@ -50,16 +56,22 @@ export function SessionRoutes() {
   }
 
   const expireSession = useCallback(() => {
+    if (navigationSessionId) clearTabNavigation(navigationSessionId)
     setWorkspace('admin')
     setExpired(true)
     setSession({ status: 'signed-out' })
-  }, [])
+  }, [navigationSessionId])
   useSessionTimeout(session.status === 'signed-in', expireSession)
 
   if (session.status === 'signed-in') {
     const { account } = session
     const withAccount = (content: ReactNode) => <WorkspaceAccountContext.Provider value={account}>{content}</WorkspaceAccountContext.Provider>
+    const selectWorkspace = (next: Workspace) => {
+      rememberTabSelection(account.navigationSessionId, 'workspace', next)
+      setWorkspace(next)
+    }
     const onSignedOut = () => {
+      clearTabNavigation(account.navigationSessionId)
       setWorkspace('admin')
       setSession({ status: 'signed-out' })
     }
@@ -73,11 +85,11 @@ export function SessionRoutes() {
     const canTriage = account.roles.some((grant) => grant.role === 'GrievanceIntakeOfficer')
     const investigatesCases = account.roles.some((grant) => grant.role === 'CaseOfficer')
     const reviewsGrievances = account.roles.some((grant) => grant.role === 'GrievanceReviewer')
-    const openAdmin = isAdmin ? () => setWorkspace('admin') : undefined
-    const openRegister = () => setWorkspace('compliance')
-    const openTasks = ownsTasks ? () => setWorkspace('tasks') : undefined
-    const openGrievances = canFile ? () => setWorkspace('grievances') : undefined
-    const openIntake = canTriage ? () => setWorkspace('intake') : undefined
+    const openAdmin = isAdmin ? () => selectWorkspace('admin') : undefined
+    const openRegister = () => selectWorkspace('compliance')
+    const openTasks = ownsTasks ? () => selectWorkspace('tasks') : undefined
+    const openGrievances = canFile ? () => selectWorkspace('grievances') : undefined
+    const openIntake = canTriage ? () => selectWorkspace('intake') : undefined
     const staffNavigation = <>
         {openAdmin && <WorkspaceNavButton onClick={openAdmin}>Administration</WorkspaceNavButton>}
         {managesCompliance && <WorkspaceNavButton onClick={openRegister}>Obligation register</WorkspaceNavButton>}
@@ -86,11 +98,11 @@ export function SessionRoutes() {
         {openIntake && <WorkspaceNavButton onClick={openIntake}>Intake queue</WorkspaceNavButton>}
     </>
     const assignedCasesLink = investigatesCases
-      ? <WorkspaceNavButton onClick={() => setWorkspace('cases')}>Assigned cases</WorkspaceNavButton> : null
+      ? <WorkspaceNavButton onClick={() => selectWorkspace('cases')}>Assigned cases</WorkspaceNavButton> : null
     const grievanceReviewLink = reviewsGrievances
-      ? <WorkspaceNavButton onClick={() => setWorkspace('grievance-review')}>Grievance review queue</WorkspaceNavButton> : null
+      ? <WorkspaceNavButton onClick={() => selectWorkspace('grievance-review')}>Grievance review queue</WorkspaceNavButton> : null
     const grievanceClosureLink = reviewsGrievances
-      ? <WorkspaceNavButton onClick={() => setWorkspace('grievance-closure')}>Grievance closure</WorkspaceNavButton> : null
+      ? <WorkspaceNavButton onClick={() => selectWorkspace('grievance-closure')}>Grievance closure</WorkspaceNavButton> : null
     const hasOtherWorkspace = isAdmin || managesCompliance || ownsTasks || canFile || canTriage
     if (reviewsGrievances && workspace === 'grievance-closure') {
       return withAccount(<GrievanceClosurePage account={account} onSignedOut={onSignedOut}
@@ -127,7 +139,7 @@ export function SessionRoutes() {
       }
       if (managesCompliance && (!isAdmin || workspace === 'compliance')) {
         return <ComplianceRegisterPage account={account} onSignedOut={onSignedOut}
-          onOpenAdmin={openAdmin} onOpenTasks={openTasks} onOpenReviewQueue={() => setWorkspace('review')}
+          onOpenAdmin={openAdmin} onOpenTasks={openTasks} onOpenReviewQueue={() => selectWorkspace('review')}
           onOpenGrievances={openGrievances} onOpenIntake={openIntake} />
       }
       if (isAdmin) {

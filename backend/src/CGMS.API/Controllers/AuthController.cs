@@ -83,7 +83,12 @@ public sealed class AuthController(IAntiforgery antiforgery, AccountAuthenticati
     public async Task<IActionResult> GetCurrentUser(CancellationToken cancellationToken)
     {
         var id = Guid.Parse(User.FindFirstValue(ClaimTypes.NameIdentifier)!);
-        return Ok(await authentication.GetCurrentAccountAsync(id, User.Identity!.Name!, User.FindFirstValue(ClaimTypes.Email),
-            cancellationToken, User.IsInRole(RoleNames.SuperAdmin)));
+        var ticket = await HttpContext.AuthenticateAsync();
+        if (ticket.Properties is null ||
+            !ticket.Properties.Items.TryGetValue(AccountSession.NavigationSessionItem, out var navigationSessionId) ||
+            navigationSessionId is null) return Unauthorized();
+        var account = await authentication.GetCurrentAccountAsync(id, User.Identity!.Name!, User.FindFirstValue(ClaimTypes.Email),
+            cancellationToken, User.IsInRole(RoleNames.SuperAdmin));
+        return Ok(new { account.Id, account.DisplayName, account.Email, account.Roles, NavigationSessionId = navigationSessionId });
     }
 }
