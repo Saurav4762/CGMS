@@ -8,6 +8,7 @@ import './audit.css'
 const statuses = {
   grievance: Object.entries(grievanceLabels).filter(([value]) => value !== 'Open'),
   compliance: Object.entries({ ObligationCreated: 'Obligation created', ...taskStatusLabels }),
+  administration: [],
 }
 
 const emptyFilter: AuditFilter = { workflow: '', reference: '', status: '' }
@@ -140,11 +141,12 @@ export function AuditLog({ caseReference, historyWorkflow = 'grievance' }: { cas
               <option value="">All workflows</option>
               <option value="compliance">Compliance</option>
               <option value="grievance">Grievance</option>
+              <option value="administration">Administration</option>
             </select>
           </div>
           <div className="directory-department-filter">
             <label htmlFor="audit-status">Status</label>
-            <select id="audit-status" value={filter.status} disabled={!filter.workflow}
+            <select id="audit-status" value={filter.status} disabled={!filter.workflow || filter.workflow === 'administration'}
               onChange={(event) => apply({ ...filter, status: event.target.value })}>
               <option value="">{filter.workflow ? 'All statuses' : 'Select workflow first'}</option>
               {filter.workflow && statuses[filter.workflow].map(([value, label]) => (

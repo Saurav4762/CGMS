@@ -1,8 +1,10 @@
+using System.Security.Claims;
 using CGMS.API.Security;
 using CGMS.Application.Features.Administration;
 using CGMS.Application.Features.Audit;
 using CGMS.Application.Features.Deadlines;
 using CGMS.Application.Features.Reporting;
+using CGMS.Application.Common.Models;
 using CGMS.Domain.Entities;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -105,4 +107,21 @@ public sealed class AdminController(AdministrationService service, GrievanceCate
     public async Task<IActionResult> AssignRoleAsync(Guid userId, AssignRoleRequest request,
         CancellationToken cancellationToken) =>
         Respond(await service.AssignRoleAsync(userId, request, cancellationToken));
+
+    [HttpPost("users/{userId:guid}/roles/revoke")]
+    [RequestSizeLimit(8_192)]
+    [ValidateCsrf]
+    public async Task<IActionResult> RevokeRoleAsync(Guid userId, RevokeRoleRequest request,
+        CancellationToken cancellationToken) =>
+        Respond(await service.RevokeRoleAsync(AdministratorActor(), userId, request, cancellationToken));
+
+    [HttpPut("users/{userId:guid}/active")]
+    [RequestSizeLimit(8_192)]
+    [ValidateCsrf]
+    public async Task<IActionResult> SetStaffActiveAsync(Guid userId, SetStaffActiveRequest request,
+        CancellationToken cancellationToken) =>
+        Respond(await service.SetStaffActiveAsync(AdministratorActor(), userId, request, cancellationToken));
+
+    private RoleScope AdministratorActor() =>
+        new(Guid.Parse(User.FindFirstValue(ClaimTypes.NameIdentifier)!), User.Identity!.Name!, true, []);
 }

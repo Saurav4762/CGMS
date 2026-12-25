@@ -122,6 +122,28 @@ The invitation expires after 24 hours, works once, and replaces any outstanding 
 
 Grant two staff members the Compliance Manager and Compliance Owner roles for Library. As manager, create an obligation and assign a task due in two days. As owner, open **My Tasks**, update progress and submit a small text file. As manager, review the evidence and approve it. Verify **Completed** in My Tasks and filter the audit log by **Compliance** and **Completed**.
 
+Assignment requires an active Compliance Owner with access to the obligation's
+department. Use **Reassign** in the register to transfer an open task and keep its
+due date, progress and evidence. Grievance reviewers can only decide proposals
+written by another officer. Under **User management**, use **View roles** to remove
+a role assignment or the row menu to deactivate or reactivate staff. These access
+changes appear under **Administration** in the audit log.
+
+## Automated checks
+
+GitHub Actions runs backend tests against a disposable PostgreSQL service and
+runs frontend lint and build. To run the backend tests locally, set
+`CGMS_TEST_POSTGRES` to a local connection string targeting the `postgres`
+database with a role that can create databases. Use environment variables or
+local secrets for credentials. The suite creates and drops a uniquely named
+test database.
+
+```powershell
+dotnet test backend/CGMS.slnx
+npm.cmd --prefix frontend run lint
+npm.cmd --prefix frontend run build
+```
+
 ## Troubleshooting
 
 | Symptom | What to check |

@@ -1,6 +1,6 @@
 import { readJsonResponse } from '../../shared/api'
 
-export type AuditWorkflow = 'compliance' | 'grievance'
+export type AuditWorkflow = 'compliance' | 'grievance' | 'administration'
 export type AuditFilter = { workflow: AuditWorkflow | ''; reference: string; status: string }
 type AuditChange = { field: string; newValue: string | null; previousValue: string | null }
 type AuditEvent = {

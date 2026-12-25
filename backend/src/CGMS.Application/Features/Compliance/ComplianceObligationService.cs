@@ -16,10 +16,14 @@ public sealed class ComplianceObligationService(IWorkflowStore database, Workflo
             .Where(department => scope.OrganizationWide || scope.DepartmentIds.Contains(department.Id))
             .OrderBy(department => department.Name)
             .Select(department => new { department.Id, department.Name }).ToArrayAsync(cancellationToken);
-        var assignees = await EligibleAssignees(database).AsNoTracking()
-            .Where(user => scope.OrganizationWide || scope.DepartmentIds.Contains(user.DepartmentId!.Value))
-            .OrderBy(user => user.DisplayName).ThenBy(user => user.Email)
-            .Select(user => new { user.Id, user.DisplayName, user.Email, user.DepartmentId }).ToArrayAsync(cancellationToken);
+        var ownerGrants = OwnerGrants();
+        var assignees = await (from department in database.Query<Department>()
+            where scope.OrganizationWide || scope.DepartmentIds.Contains(department.Id)
+            from user in ActiveUsers().AsNoTracking()
+            where ownerGrants.Any(grant => grant.UserId == user.Id &&
+                (grant.DepartmentId == null || grant.DepartmentId == department.Id))
+            orderby user.DisplayName, user.Email, department.Id
+            select new { user.Id, user.DisplayName, user.Email, DepartmentId = department.Id }).ToArrayAsync(cancellationToken);
         var obligations = await ReadObligations(database, InScopeObligations(database, scope)).ToArrayAsync(cancellationToken);
         return Success(new { Departments = departments, Assignees = assignees, Obligations = obligations });
     }
@@ -64,8 +68,21 @@ public sealed class ComplianceObligationService(IWorkflowStore database, Workflo
             .Where(evidence => evidence.Id == evidenceId && evidence.TaskId == taskId && authorizedTasks.Contains(evidence.TaskId)), cancellationToken);
     }
 
-    private static IQueryable<User> EligibleAssignees(IWorkflowStore database) =>
-        database.Query<User>().Where(user => user.IsActive && user.PasswordHash != null && user.DepartmentId != null);
+    private IQueryable<UserRole> OwnerGrants() =>
+        from grant in database.Query<UserRole>()
+        join role in database.Query<Role>() on grant.RoleId equals role.Id
+        where role.Name == RoleNames.ComplianceOwner
+        select grant;
+
+    private IQueryable<User> ActiveUsers() =>
+        database.Query<User>().Where(user => user.IsActive && user.PasswordHash != null);
+
+    private IQueryable<User> EligibleOwners(Guid departmentId)
+    {
+        var grants = OwnerGrants();
+        return ActiveUsers().Where(user => grants.Any(grant => grant.UserId == user.Id &&
+            (grant.DepartmentId == null || grant.DepartmentId == departmentId)));
+    }
 
     public async Task<WorkflowResult> CreateObligationAsync(RoleScope scope, CreateObligationRequest request,
         CancellationToken cancellationToken)
@@ -138,12 +155,12 @@ public sealed class ComplianceObligationService(IWorkflowStore database, Workflo
             return Invalid("Enter a valid due date.");
         }
 
-        var owner = await EligibleAssignees(database)
-            .Where(user => user.Id == request.OwnerId && user.DepartmentId == departmentId)
+        var owner = await EligibleOwners(departmentId.Value)
+            .Where(user => user.Id == request.OwnerId)
             .Select(user => new { user.Id, user.DisplayName }).SingleOrDefaultAsync(cancellationToken);
         if (owner is null)
         {
-            return Invalid("Choose an active user from the obligation’s department.");
+            return Invalid("Choose an active Compliance Owner with access to the obligation’s department.");
         }
 
         var task = new ComplianceTask { ObligationId = obligationId, OwnerId = owner.Id, DueDate = dueDate };
@@ -165,9 +182,47 @@ public sealed class ComplianceObligationService(IWorkflowStore database, Workflo
         return Created(new TaskDetails(task.Id, task.OwnerId, owner.DisplayName, task.DueDate, task.Status, null, []));
     }
 
+    public async Task<WorkflowResult> ReassignTaskAsync(RoleScope scope, Guid obligationId, Guid taskId,
+        ReassignTaskRequest request, CancellationToken cancellationToken)
+    {
+        await using var transaction = await database.BeginTransactionAsync(cancellationToken);
+        var tasks = from item in database.Query<ComplianceTask>()
+                    join obligation in InScopeObligations(database, scope) on item.ObligationId equals obligation.Id
+                    where item.Id == taskId && obligation.Id == obligationId
+                    select item;
+        var task = await tasks.AsNoTracking().SingleOrDefaultAsync(cancellationToken);
+        if (task is null) return Missing("The task is unavailable.");
+        if (task.Status == ComplianceTaskStatus.Completed) return Conflict("A completed task cannot be reassigned.");
+
+        var departmentId = await InScopeObligations(database, scope).Where(item => item.Id == obligationId)
+            .Select(item => item.DepartmentId).SingleAsync(cancellationToken);
+        var eligibleOwners = EligibleOwners(departmentId);
+        var owner = await eligibleOwners.SingleOrDefaultAsync(user => user.Id == request.OwnerId, cancellationToken);
+        if (owner is null) return Invalid("Choose an active Compliance Owner with access to the obligation’s department.");
+        if (task.OwnerId == owner.Id) return Success(new { OwnerId = owner.Id, OwnerName = owner.DisplayName });
+
+        try
+        {
+            var reassigned = await database.SetComplianceTaskOwnerAsync(tasks.Where(item =>
+                item.OwnerId == task.OwnerId && item.Status != ComplianceTaskStatus.Completed &&
+                eligibleOwners.Any(user => user.Id == owner.Id)), owner.Id, cancellationToken);
+            if (reassigned == 0) return Conflict("The task or owner changed. Refresh and try again.");
+            audit.ComplianceTask(scope, "Task reassigned", task.Id,
+                new("Owner ID", owner.Id.ToString(), task.OwnerId.ToString()), new("Owner", owner.DisplayName));
+            await database.SaveChangesAsync(cancellationToken);
+            await transaction.CommitAsync(cancellationToken);
+            return Success(new { OwnerId = owner.Id, OwnerName = owner.DisplayName });
+        }
+        catch (PersistenceException exception) when (exception.Error is PersistenceError.MissingReference or PersistenceError.ConcurrentWrite)
+        {
+            return Conflict("The task or owner changed. Refresh and try again.");
+        }
+    }
+
     public sealed record CreateObligationRequest(Guid DepartmentId, string? Title, string? Description,
         string? SourceReference);
     public sealed record AssignTaskRequest(Guid OwnerId, DateOnly? DueDate);
+    public sealed record ReassignTaskRequest(Guid OwnerId);
     private sealed record ObligationDetails(Guid Id, Guid DepartmentId, string Title, string Description,
         string? SourceReference, List<TaskDetails> Tasks);
     private sealed record TaskDetails(Guid Id, Guid OwnerId, string OwnerName, DateOnly DueDate,

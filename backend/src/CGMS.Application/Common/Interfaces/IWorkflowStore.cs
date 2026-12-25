@@ -13,6 +13,7 @@ public interface IWorkflowStore
         IsolationLevel isolation = IsolationLevel.ReadCommitted);
 
     Task<bool> DepartmentNameExistsAsync(string name, CancellationToken cancellationToken);
+    Task<int> SetComplianceTaskOwnerAsync(IQueryable<ComplianceTask> tasks, Guid ownerId, CancellationToken cancellationToken);
     Task<int> SetGrievanceStatusAsync(IQueryable<Grievance> cases, GrievanceStatus status, CancellationToken cancellationToken);
     Task<int> CategorizeGrievancesAsync(IQueryable<Grievance> cases, string category, Guid? departmentId,
         CancellationToken cancellationToken);

@@ -39,4 +39,11 @@ public sealed class ComplianceController(ComplianceObligationService service) : 
     public async Task<IActionResult> AssignTaskAsync(Guid obligationId, AssignTaskRequest request,
         CancellationToken cancellationToken) =>
         Respond(await service.AssignTaskAsync(Scope, obligationId, request, cancellationToken));
+
+    [HttpPut("obligations/{obligationId:guid}/tasks/{taskId:guid}/owner")]
+    [RequestSizeLimit(8_192)]
+    [ValidateCsrf]
+    public async Task<IActionResult> ReassignTaskAsync(Guid obligationId, Guid taskId, ReassignTaskRequest request,
+        CancellationToken cancellationToken) =>
+        Respond(await service.ReassignTaskAsync(Scope, obligationId, taskId, request, cancellationToken));
 }

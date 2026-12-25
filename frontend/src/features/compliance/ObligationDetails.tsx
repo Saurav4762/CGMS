@@ -1,5 +1,5 @@
 import { Fragment } from 'react'
-import type { Obligation } from './api'
+import type { ComplianceTask, Obligation } from './api'
 import { EvidenceList } from './EvidenceList'
 import { ComplianceNextAction, TaskDueDate, TaskStatusBadge } from './TaskOverview'
 
@@ -7,13 +7,14 @@ type ObligationDetailsProps = {
   obligation: Obligation
   canAssign: boolean
   onAssign: () => void
+  onReassign: (task: ComplianceTask) => void
   onOpenReviewQueue: () => void
 }
 
-export function ObligationDetails({ obligation, canAssign, onAssign, onOpenReviewQueue }: ObligationDetailsProps) {
+export function ObligationDetails({ obligation, canAssign, onAssign, onReassign, onOpenReviewQueue }: ObligationDetailsProps) {
   const awaitsReview = obligation.tasks.some((task) => task.status === 'AwaitingReview')
   const nextAction = awaitsReview ? 'Evidence is ready to review.' : canAssign ? 'Assign a task to set its owner and due date.'
-    : 'Add an active user to this department to assign tasks.'
+    : 'Grant an active user Compliance Owner access to assign tasks in this department.'
 
   return (
     <section id="selected-obligation" tabIndex={-1} className="directory-card obligation-details" aria-labelledby="obligation-details-title">
@@ -30,7 +31,7 @@ export function ObligationDetails({ obligation, canAssign, onAssign, onOpenRevie
       {obligation.tasks.length === 0 ? <p className="obligation-task-note">No tasks assigned yet.</p> : (
         <div className="directory-table-wrap" role="region" aria-label="Assigned tasks" tabIndex={0}>
           <table className="directory-table obligation-task-table">
-            <thead><tr><th scope="col">Assignee</th><th scope="col">Due date</th><th scope="col">Status</th></tr></thead>
+            <thead><tr><th scope="col">Assignee</th><th scope="col">Due date</th><th scope="col">Status</th><th scope="col">Actions</th></tr></thead>
             <tbody>
               {obligation.tasks.map((task) => (
                 <Fragment key={task.id}>
@@ -38,10 +39,12 @@ export function ObligationDetails({ obligation, canAssign, onAssign, onOpenRevie
                     <th scope="row">{task.ownerName}</th>
                     <td><TaskDueDate date={task.dueDate} status={task.status} /></td>
                     <td><TaskStatusBadge status={task.status} /></td>
+                    <td>{task.status !== 'Completed' && <button type="button" className="secondary-button"
+                      disabled={!canAssign} onClick={() => onReassign(task)}>Reassign</button>}</td>
                   </tr>
                   {(task.progressNote || task.evidence.length > 0) && (
                     <tr>
-                      <td className="register-task-evidence" colSpan={3}>
+                      <td className="register-task-evidence" colSpan={4}>
                         <details>
                           <summary>Progress and evidence for {task.ownerName}</summary>
                           {task.progressNote && <p className="obligation-description">{task.progressNote}</p>}

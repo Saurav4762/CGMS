@@ -2,7 +2,7 @@ import { Ellipsis } from 'lucide-react'
 import { useEffect, useId, useRef, useState } from 'react'
 import { ActionMenu } from '../../shared/ActionMenu'
 import { roleLabel } from './api'
-import type { CatalogEntry, ManagedUser } from './api'
+import type { CatalogEntry, ManagedUser, RoleGrant } from './api'
 
 type UserDirectoryProps = {
   users: ManagedUser[]
@@ -14,19 +14,21 @@ type UserDirectoryProps = {
   onDepartmentFilter: (value: string) => void
   onAssignRole: (user: ManagedUser) => void
   onChangeDepartment: (user: ManagedUser) => void
+  onChangeActive: (user: ManagedUser) => void
+  onRevokeRole: (user: ManagedUser, grant: RoleGrant) => void
 }
 
 export function UserDirectory({
   users, total, departments, search, departmentFilter, onSearch, onDepartmentFilter, onAssignRole, onChangeDepartment,
+  onChangeActive, onRevokeRole,
 }: UserDirectoryProps) {
   const departmentNames = new Map(departments.map(({ id, name }) => [id, name]))
   const [selectedUserId, setSelectedUserId] = useState<string | null>(null)
   const selectedUser = users.find((user) => user.id === selectedUserId)
-  const assignments = new Map<string, string[]>()
+  const assignments = new Map<string, RoleGrant[]>()
   for (const grant of selectedUser?.roles ?? []) {
-    const scope = grant.departmentId ? departmentNames.get(grant.departmentId) ?? 'Department' : 'Organization-wide'
     const scopes = assignments.get(grant.name) ?? []
-    scopes.push(scope)
+    scopes.push(grant)
     assignments.set(grant.name, scopes)
   }
   const dialog = useRef<HTMLDialogElement>(null)
@@ -91,6 +93,9 @@ export function UserDirectory({
                       actions={[
                         { label: 'Assign role', onSelect: () => onAssignRole(user) },
                         { label: 'Change department', onSelect: () => onChangeDepartment(user) },
+                        ...(!user.roles.some(grant => grant.name === 'SystemAdministrator') ? [
+                          { label: user.isActive ? 'Deactivate staff' : 'Reactivate staff', onSelect: () => onChangeActive(user) },
+                        ] : []),
                       ]} />
                   </td>
                 </tr>
@@ -109,8 +114,13 @@ export function UserDirectory({
           {[...assignments.entries()].map(([role, scopes]) => (
             <section key={role}>
               <h3>{roleLabel(role)}</h3>
-              <ul>{scopes.sort((first, second) => first.localeCompare(second)).map((scope, index) =>
-                <li key={`${index}:${scope}`}>{scope}</li>)}</ul>
+              <ul>{scopes.map(grant => (
+                <li key={grant.departmentId ?? 'global'}>
+                  {grant.departmentId ? departmentNames.get(grant.departmentId) ?? 'Department' : 'Organization-wide'}
+                  {role !== 'SystemAdministrator' && selectedUser && <button type="button" className="secondary-button"
+                    onClick={() => { dialog.current?.close(); onRevokeRole(selectedUser, grant) }}>Remove role</button>}
+                </li>
+              ))}</ul>
             </section>
           ))}
         </div>

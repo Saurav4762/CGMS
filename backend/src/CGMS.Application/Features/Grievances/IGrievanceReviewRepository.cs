@@ -9,7 +9,6 @@ public interface IGrievanceReviewRepository
     Task<GrievanceReviewItem?> FindPendingReviewAsync(RoleScope scope, string reference, CancellationToken cancellationToken);
     Task<GrievanceReviewDetail?> ReadCurrentDetailAsync(RoleScope scope, string reference, GrievanceReviewItem review,
         CancellationToken cancellationToken);
-    Task<bool> CaseExistsAsync(RoleScope scope, string reference, CancellationToken cancellationToken);
     Task<int> SetStatusForCurrentProposalAsync(RoleScope scope, string reference, Guid proposalId, GrievanceStatus status,
         CancellationToken cancellationToken);
     void AddReview(GrievanceOutcomeReview review);

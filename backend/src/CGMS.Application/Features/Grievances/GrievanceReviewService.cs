@@ -36,7 +36,9 @@ public sealed class GrievanceReviewService(IGrievanceReviewRepository reviews, I
             return Invalid("Select a proposal and use up to 4,000 characters for feedback. Feedback is required when requesting changes.");
         }
 
-        if (!await reviews.CaseExistsAsync(scope, reference, cancellationToken)) return Unavailable();
+        var pending = await reviews.FindPendingReviewAsync(scope, reference, cancellationToken);
+        if (pending is null) return Unavailable();
+        if (pending.ProposalId != request.ProposalId) return Changed();
 
         var status = request.Approve ? GrievanceStatus.Resolved : GrievanceStatus.Investigating;
         await using var transaction = await database.BeginTransactionAsync(cancellationToken);

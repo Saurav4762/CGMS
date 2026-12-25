@@ -28,6 +28,10 @@ internal sealed class EfWorkflowStore(CgmsDbContext database) : IWorkflowStore
             department => EF.Functions.ILike(department.Name, pattern, @"\"), cancellationToken));
     }
 
+    public Task<int> SetComplianceTaskOwnerAsync(IQueryable<ComplianceTask> tasks, Guid ownerId,
+        CancellationToken cancellationToken) => ExecuteAsync(() =>
+        tasks.ExecuteUpdateAsync(setters => setters.SetProperty(task => task.OwnerId, ownerId), cancellationToken));
+
     public Task<int> SetGrievanceStatusAsync(IQueryable<Grievance> cases, GrievanceStatus status,
         CancellationToken cancellationToken) => ExecuteAsync(() =>
         cases.ExecuteUpdateAsync(setters => setters.SetProperty(item => item.Status, status), cancellationToken));

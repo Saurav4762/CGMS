@@ -5,4 +5,7 @@
     <Project Path="src/CGMS.Domain/CGMS.Domain.csproj" />
     <Project Path="src/CGMS.Infrastructure/CGMS.Infrastructure.csproj" />
   </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/CGMS.Tests/CGMS.Tests.csproj" />
+  </Folder>
 </Solution>
