@@ -1,7 +1,7 @@
 import { readJsonResponse, writeWithCsrf } from '../../shared/api'
 import type { GrievanceTargets } from './GrievanceTargetDate'
 
-export type IntakeStatus = 'Submitted' | 'Acknowledged'
+export type IntakeStatus = 'Submitted' | 'Acknowledged' | 'Assigned' | 'Investigating'
 export type IntakeCase = {
   reference: string
   subject: string
@@ -17,6 +17,7 @@ export type IntakeQueue = {
   allowsUnassigned: boolean
 }
 export type IntakeDetails = {
+  assignmentId: string | null
   categoryReviewed: boolean
   case: IntakeCase
   description: string
@@ -55,9 +56,9 @@ export async function categorizeCase(item: IntakeCase, category: string, departm
   )
 }
 
-export async function assignCase(item: IntakeCase, officerId: string) {
-  return readJsonResponse<{ officerName: string; status: 'Assigned' }>(
-    await writeWithCsrf(`${casePath(item.reference)}/assignment`, { officerId, departmentId: item.departmentId }),
+export async function assignCase(item: IntakeCase, officerId: string, assignmentId: string | null) {
+  return readJsonResponse<{ officerName: string; status: IntakeStatus }>(
+    await writeWithCsrf(`${casePath(item.reference)}/assignment`, { officerId, assignmentId, departmentId: item.departmentId }),
     accessDenied,
   )
 }

@@ -54,6 +54,12 @@ public sealed class AdministrationService(IWorkflowStore database, WorkflowAudit
         from user in users.AsNoTracking()
         orderby user.DisplayName, user.Email
         select new AdminUser(user.Id, user.DisplayName, user.Email, user.IsActive, user.DepartmentId,
+            database.Query<ComplianceTask>().Count(t => t.OwnerId == user.Id && t.CompletedAt == null),
+            (from a in database.Query<GrievanceAssignment>()
+             join g in database.Query<Grievance>() on a.GrievanceId equals g.Id
+             where a.AssigneeId == user.Id && a.EndedAt == null && a.Kind == GrievanceAssignmentKind.CaseOfficer &&
+                (g.Status == GrievanceStatus.Assigned || g.Status == GrievanceStatus.Investigating)
+             select a.Id).Count(),
             (from grant in database.Query<UserRole>()
              join role in database.Query<Role>() on grant.RoleId equals role.Id
              where grant.UserId == user.Id
@@ -270,6 +276,6 @@ public sealed class AdministrationService(IWorkflowStore database, WorkflowAudit
     public sealed record RevokeRoleRequest(Guid RoleId, [property: JsonRequired] Guid? DepartmentId);
     public sealed record SetStaffActiveRequest([property: JsonRequired] bool IsActive);
     private sealed record AdminDepartment(Guid Id, string Name, string? EscalationContactName, string? EscalationContactEmail);
-    private sealed record AdminUser(Guid Id, string DisplayName, string Email, bool IsActive, Guid? DepartmentId, List<AdminGrant> Roles);
+    private sealed record AdminUser(Guid Id, string DisplayName, string Email, bool IsActive, Guid? DepartmentId, int OpenTasks, int OpenCases, List<AdminGrant> Roles);
     private sealed record AdminGrant(Guid RoleId, string Name, Guid? DepartmentId);
 }
