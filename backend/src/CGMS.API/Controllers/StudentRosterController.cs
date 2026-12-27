@@ -12,6 +12,9 @@ namespace CGMS.API.Controllers;
 [ResponseCache(NoStore = true)]
 public sealed class StudentRosterController(StudentRosterService roster) : WorkflowController
 {
+    private CGMS.Application.Common.Models.RoleScope Actor =>
+        new(Guid.Parse(User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)!.Value), User.Identity!.Name!, true, []);
+
     [HttpGet]
     public async Task<IActionResult> List(CancellationToken cancellationToken) =>
         Respond(await roster.ListAsync(cancellationToken));
@@ -29,12 +32,12 @@ public sealed class StudentRosterController(StudentRosterService roster) : Workf
     [ValidateCsrf]
     [RequestSizeLimit(8_192)]
     public async Task<IActionResult> Edit(Guid id, StudentRosterService.CreateRequest request, CancellationToken token) =>
-        Respond(await roster.ChangeAsync(id, request, token));
+        Respond(await roster.ChangeAsync(Actor, id, request, token));
 
     [HttpPost("{id:guid}/remove")]
     [ValidateCsrf]
     public async Task<IActionResult> Remove(Guid id, CancellationToken token) =>
-        Respond(await roster.ChangeAsync(id, null, token));
+        Respond(await roster.ChangeAsync(Actor, id, null, token));
 
     [HttpPost]
     [ValidateCsrf]

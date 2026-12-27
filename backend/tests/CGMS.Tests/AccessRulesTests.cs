@@ -273,13 +273,21 @@ public sealed class AccessRulesTests(PostgresFixture fixture) : IClassFixture<Po
         db.Add(new Grievance { StudentRosterEntryId = row.Id, Subject = "Library", Description = "Record",
             Reference = $"GRV-{Guid.NewGuid():N}".ToUpperInvariant(), DepartmentId = department.Id });
         await db.SaveChangesAsync();
+        var actor = ForDepartment(NewUser(db, department.Id), department);
+        await db.SaveChangesAsync();
         var roster = scope.ServiceProvider.GetRequiredService<StudentRosterService>();
-        Assert.Equal(WorkflowOutcome.Succeeded, (await roster.ChangeAsync(row.Id,
+        Assert.Equal(WorkflowOutcome.Succeeded, (await roster.ChangeAsync(actor, row.Id,
             new("0009", "Updated", "changed@example.test", "BIT"), default)).Outcome);
         Assert.Null(row.SessionId);
         Assert.Null(row.CodeHash);
         Assert.Equal("Updated", row.DisplayName);
-        Assert.Equal(WorkflowOutcome.Succeeded, (await roster.ChangeAsync(row.Id, null, default)).Outcome);
+        Assert.Equal(WorkflowOutcome.Succeeded, (await roster.ChangeAsync(actor, row.Id, null, default)).Outcome);
+        var events = await db.WorkflowAuditEvents.Where(e => e.ActorId == actor.UserId &&
+            e.Workflow == "administration" && e.Reference == row.Id.ToString()).ToListAsync();
+        var edit = Assert.Single(events, e => e.Action == "Student roster entry edited");
+        Assert.Contains("student@example.test", edit.Changes);
+        Assert.Contains("changed@example.test", edit.Changes);
+        Assert.Single(events, e => e.Action == "Student archived");
         Assert.DoesNotContain("0009", Json(await roster.ListAsync(default)).GetRawText());
         Assert.True(await db.Grievances.AnyAsync(g => g.StudentRosterEntryId == row.Id));
     }
