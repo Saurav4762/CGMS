@@ -1,0 +1,6 @@
+/outputs/
+/portfolio/
+/backend/src/.vscode/
+.env
+*.pem
+*.zip
