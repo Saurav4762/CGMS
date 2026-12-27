@@ -26,7 +26,7 @@ export function ObligationDialog(props: ObligationDialogProps) {
         </div>
         <div className="field">
           <label htmlFor="task-due-date">Due date</label>
-          <input id="task-due-date" name="dueDate" type="date" required />
+          <input id="task-due-date" name="dueDate" type="date" min={new Date().toISOString().slice(0, 10)} required />
         </div>
       </FormDialog>
     )
