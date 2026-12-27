@@ -150,6 +150,98 @@ public sealed class AccessRulesTests(PostgresFixture fixture) : IClassFixture<Po
             item.Reference == member.Id.ToString() && item.Workflow == "administration" && item.ActorId == admin.Id));
     }
 
+    [Theory]
+    [InlineData(GrievanceStatus.Assigned, false)]
+    [InlineData(GrievanceStatus.Investigating, true)]
+    public async Task IntakeRequiresConfirmationAndCanReplaceAnOfficer(GrievanceStatus status, bool removeGrant)
+    {
+        await using var scope = fixture.NewScope();
+        var db = scope.ServiceProvider.GetRequiredService<CgmsDbContext>();
+        var dept = NewDepartment(db);
+        var actor = NewUser(db, dept.Id);
+        var original = NewUser(db, dept.Id);
+        var replacement = NewUser(db, dept.Id);
+        var grantId = await GrantAsync(db, original, RoleNames.CaseOfficer, dept.Id);
+        await GrantAsync(db, replacement, RoleNames.CaseOfficer, dept.Id);
+        var category = new GrievanceCategory { Name = dept.Name, NormalizedName = dept.Name.ToUpperInvariant(), DepartmentId = dept.Id };
+        var item = new Grievance { DepartmentId = dept.Id, FilerId = actor.Id, Status = GrievanceStatus.Acknowledged,
+            Reference = $"GRV-{Guid.NewGuid():N}".ToUpperInvariant(), Subject = "Test", Description = "Library", Category = dept.Name };
+        db.AddRange(category, item);
+        await db.SaveChangesAsync();
+        var intake = scope.ServiceProvider.GetRequiredService<GrievanceIntakeService>();
+        var staff = ForDepartment(actor, dept);
+        var reference = item.Reference;
+        var initial = new GrievanceIntakeService.AssignRequest(original.Id, dept.Id);
+        Assert.Equal(WorkflowOutcome.Conflict, (await intake.AssignAsync(staff, reference, initial, default)).Outcome);
+        Assert.Equal(WorkflowOutcome.Succeeded, (await intake.CategorizeAsync(staff, reference,
+            new(dept.Name, dept.Id, dept.Id, dept.Name), default)).Outcome);
+        Assert.Equal(WorkflowOutcome.Succeeded, (await intake.AssignAsync(staff, reference, initial, default)).Outcome);
+        await db.Entry(item).ReloadAsync();
+        item.Status = status;
+        var admin = scope.ServiceProvider.GetRequiredService<AdministrationService>();
+        var directory = Json(await admin.GetUser(original.Id, default));
+        Assert.Equal(1, directory.GetProperty("openCases").GetInt32());
+        if (removeGrant)
+            Assert.Equal(WorkflowOutcome.Succeeded, (await admin.RevokeRoleAsync(staff, original.Id, new(grantId, dept.Id), default)).Outcome);
+        else
+            Assert.Equal(WorkflowOutcome.Succeeded, (await admin.SetStaffActiveAsync(staff, original.Id, new(false), default)).Outcome);
+        var detail = Json(await intake.GetCaseAsync(staff, reference, default));
+        var assignmentId = detail.GetProperty("assignmentId").GetGuid();
+        var change = new GrievanceIntakeService.AssignRequest(replacement.Id, dept.Id, assignmentId);
+        Assert.Equal(WorkflowOutcome.Succeeded, (await intake.AssignAsync(staff, reference, change, default)).Outcome);
+        Assert.Equal(WorkflowOutcome.Conflict, (await intake.AssignAsync(staff, reference, change, default)).Outcome);
+        var history = await db.GrievanceAssignments.AsNoTracking().Where(a => a.GrievanceId == item.Id).ToArrayAsync();
+        Assert.Equal(2, history.Length);
+        Assert.Equal(replacement.Id, Assert.Single(history, a => a.EndedAt == null).AssigneeId);
+        Assert.True(await db.WorkflowAuditEvents.AnyAsync(e => e.Reference == reference && e.Action == "Case officer reassigned"));
+        await db.Entry(item).ReloadAsync();
+        Assert.Equal(status, item.Status);
+    }
+
+    [Fact]
+    public async Task DormantAuditorCannotBeGrantedAndOrdinaryGrantsAreAudited()
+    {
+        await using var scope = fixture.NewScope();
+        var db = scope.ServiceProvider.GetRequiredService<CgmsDbContext>();
+        var department = NewDepartment(db);
+        var actor = ForDepartment(NewUser(db, department.Id), department);
+        var staff = NewUser(db, department.Id);
+        await db.SaveChangesAsync();
+        var admin = scope.ServiceProvider.GetRequiredService<AdministrationService>();
+        var auditor = await db.Roles.SingleAsync(r => r.Name == RoleNames.Auditor);
+        var owner = await db.Roles.SingleAsync(r => r.Name == RoleNames.ComplianceOwner);
+        Assert.DoesNotContain(auditor.Name, Json(await admin.GetRoles(default)).GetRawText());
+        Assert.Equal(WorkflowOutcome.Denied, (await admin.AssignRoleAsync(actor, staff.Id, new(auditor.Id, department.Id), default)).Outcome);
+        Assert.Equal(WorkflowOutcome.Missing, (await admin.RevokeRoleAsync(actor, staff.Id, new(owner.Id, department.Id), default)).Outcome);
+        Assert.Equal(WorkflowOutcome.Succeeded, (await admin.AssignRoleAsync(actor, staff.Id, new(owner.Id, department.Id), default)).Outcome);
+        Assert.True(await db.WorkflowAuditEvents.AnyAsync(e => e.ActorId == actor.UserId &&
+            e.Reference == staff.Id.ToString() && e.Action == "Staff role granted"));
+    }
+
+    [Fact]
+    public async Task RosterEditsRevokeAccessAndRemovalRetainsHistory()
+    {
+        await using var scope = fixture.NewScope();
+        var db = scope.ServiceProvider.GetRequiredService<CgmsDbContext>();
+        var department = NewDepartment(db);
+        var row = new StudentRosterEntry { Id = Guid.NewGuid(), DisplayName = "Original", StudentNumber = "0009",
+            Email = "student@example.test", NormalizedEmail = "STUDENT@EXAMPLE.TEST", DepartmentId = department.Id,
+            SessionId = Guid.NewGuid(), CodeHash = "pending" };
+        db.Add(row);
+        db.Add(new Grievance { StudentRosterEntryId = row.Id, Subject = "Library", Description = "Record",
+            Reference = $"GRV-{Guid.NewGuid():N}".ToUpperInvariant(), DepartmentId = department.Id });
+        await db.SaveChangesAsync();
+        var roster = scope.ServiceProvider.GetRequiredService<StudentRosterService>();
+        Assert.Equal(WorkflowOutcome.Succeeded, (await roster.ChangeAsync(row.Id,
+            new("0009", "Updated", "changed@example.test", "BIT"), default)).Outcome);
+        Assert.Null(row.SessionId);
+        Assert.Null(row.CodeHash);
+        Assert.Equal("Updated", row.DisplayName);
+        Assert.Equal(WorkflowOutcome.Succeeded, (await roster.ChangeAsync(row.Id, null, default)).Outcome);
+        Assert.DoesNotContain("0009", Json(await roster.ListAsync(default)).GetRawText());
+        Assert.True(await db.Grievances.AnyAsync(g => g.StudentRosterEntryId == row.Id));
+    }
+
     [Fact]
     public void TrackedApplicationSettingsHaveNoDatabasePassword()
     {
