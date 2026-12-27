@@ -25,22 +25,19 @@ public sealed class StudentVerificationService(IWorkflowStore database, IPasswor
             await mail.SendCodeAsync(student.Email, code, cancellationToken);
     }
 
-    public async Task<(Guid StudentId, Guid SessionId)?> VerifyAsync(string studentNumber, string code, CancellationToken cancellationToken)
+    public async Task<(Guid StudentId, Guid SessionId)?> VerifyAsync(string studentNumber, string code, Func<DateTimeOffset, bool> allowAttempt, CancellationToken cancellationToken)
     {
         var student = await FindAsync(studentNumber, cancellationToken);
         if (student is null || student.CodeHash is null ||
-            student.CodeRequestedAt <= clock.GetUtcNow().AddMinutes(-10) || student.FailedAttempts >= 5)
+            student.CodeRequestedAt is not { } issued || issued <= clock.GetUtcNow().AddMinutes(-10) || !allowAttempt(issued))
             return null;
 
-        var matches = hashes.Verify(student.CodeHash, code);
-        if (matches)
-        {
-            student.CodeHash = null;
-            student.SessionId = Guid.NewGuid();
-            student.SessionLastSeenAt = clock.GetUtcNow();
-        }
-        else student.FailedAttempts++;
-        return await TrySaveAsync(student, cancellationToken) && matches
+        // A wrong guess consumes only the caller's allowance, never the student's code.
+        if (!hashes.Verify(student.CodeHash, code)) return null;
+        student.CodeHash = null;
+        student.SessionId = Guid.NewGuid();
+        student.SessionLastSeenAt = clock.GetUtcNow();
+        return await TrySaveAsync(student, cancellationToken)
             ? (student.Id, student.SessionId!.Value) : null;
     }
 

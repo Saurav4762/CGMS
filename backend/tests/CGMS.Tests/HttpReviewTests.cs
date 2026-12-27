@@ -6,6 +6,7 @@ using CGMS.Application.Common.Interfaces;
 using CGMS.Domain.Entities;
 using CGMS.Infrastructure.Persistence;
 using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Extensions.DependencyInjection;
 using Xunit;
@@ -25,6 +26,21 @@ public sealed class HttpReviewTests(PostgresFixture fixture) : IClassFixture<Pos
     private readonly Inbox inbox = new();
     private WebApplicationFactory<AuthController>? host;
 
+    // Only installed inside TestServer. Production never trusts a caller-supplied test address.
+    private sealed class TestAddress : IStartupFilter
+    {
+        public Action<IApplicationBuilder> Configure(Action<IApplicationBuilder> next) => app =>
+        {
+            app.Use(async (context, proceed) =>
+            {
+                if (IPAddress.TryParse(context.Request.Headers["X-Test-Address"].ToString(), out var address))
+                    context.Connection.RemoteIpAddress = address;
+                await proceed();
+            });
+            next(app);
+        };
+    }
+
     private HttpClient Client(bool cookies = true)
     {
         host ??= new WebApplicationFactory<AuthController>().WithWebHostBuilder(builder =>
@@ -32,7 +48,7 @@ public sealed class HttpReviewTests(PostgresFixture fixture) : IClassFixture<Pos
             builder.UseEnvironment("Testing");
             builder.UseSetting("ConnectionStrings:Cgms", fixture.ConnectionString);
             builder.UseSetting("StudentGrievances:Enabled", "true");
-            builder.ConfigureServices(services => services.AddSingleton<IStudentVerificationMailer>(inbox).AddSingleton<TimeProvider>(clock));
+            builder.ConfigureServices(services => services.AddSingleton<IStartupFilter, TestAddress>().AddSingleton<IStudentVerificationMailer>(inbox).AddSingleton<TimeProvider>(clock));
         });
         return host.CreateClient(new() { BaseAddress = new Uri("https://localhost"), HandleCookies = cookies });
     }
@@ -81,7 +97,7 @@ public sealed class HttpReviewTests(PostgresFixture fixture) : IClassFixture<Pos
     }
 
     [Fact]
-    public async Task FifthWrongCodeLocksOutEvenTheCorrectCode()
+    public async Task FiveFailuresBlockOnlyThatSourceForTheCurrentCode()
     {
         using var client = Client();
         var studentId = (await SeedStudent()).StudentNumber;
@@ -91,6 +107,9 @@ public sealed class HttpReviewTests(PostgresFixture fixture) : IClassFixture<Pos
         for (int i = 0; i < 5; i++)
             Assert.Equal(HttpStatusCode.BadRequest, (await Post(client, Student + "/verify-code", new { studentId, code = wrong })).StatusCode);
         Assert.Equal(HttpStatusCode.BadRequest, (await Post(client, Student + "/verify-code", new { studentId, code = correct })).StatusCode);
+        using var other = Client();
+        other.DefaultRequestHeaders.Add("X-Test-Address", "192.0.2.9");
+        Assert.Equal(HttpStatusCode.NoContent, (await Post(other, Student + "/verify-code", new { studentId, code = correct })).StatusCode);
     }
 
     [Fact]
@@ -105,9 +124,29 @@ public sealed class HttpReviewTests(PostgresFixture fixture) : IClassFixture<Pos
             Assert.Contains(i == 0 ? "minute" : "recently", await response.Content.ReadAsStringAsync());
         }
         Assert.Single(inbox.Codes);
-        Assert.Equal(HttpStatusCode.TooManyRequests, (await Post(client, Student + "/request-code", new { studentId })).StatusCode);
+        (await Post(client, Student + "/request-code", new { studentId })).EnsureSuccessStatusCode();
+        Assert.Single(inbox.Codes);
         (await Post(client, Student + "/request-code", new { studentId = (await SeedStudent()).StudentNumber })).EnsureSuccessStatusCode();
         Assert.Equal(2, inbox.Codes.Count);
+    }
+
+    [Fact]
+    public async Task ExhaustedSendAllowanceDoesNotBlockAnotherAddress()
+    {
+        using var first = Client();
+        using var second = Client();
+        first.DefaultRequestHeaders.Add("X-Test-Address", "192.0.2.5");
+        second.DefaultRequestHeaders.Add("X-Test-Address", "192.0.2.6");
+        var studentId = (await SeedStudent()).StudentNumber;
+        for (var i = 0; i < 8; i++)
+        {
+            (await Post(first, Student + "/request-code", new { studentId })).EnsureSuccessStatusCode();
+            clock.Now = clock.Now.AddSeconds(61);
+        }
+        Assert.Equal(8, inbox.Codes.Count);
+        Assert.Equal(HttpStatusCode.TooManyRequests, (await Post(first, Student + "/request-code", new { studentId })).StatusCode);
+        (await Post(second, Student + "/request-code", new { studentId })).EnsureSuccessStatusCode();
+        Assert.Equal(9, inbox.Codes.Count);
     }
 
     private async Task<string> SeedCase(StudentRosterEntry owner)

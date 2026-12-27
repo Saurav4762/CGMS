@@ -1,5 +1,4 @@
 using System.Security.Cryptography;
-using System.Threading.RateLimiting;
 using Microsoft.Extensions.Caching.Memory;
 using CGMS.API.Security;
 using CGMS.Application.Common.Models;
@@ -20,10 +19,24 @@ namespace CGMS.API.Controllers;
 public sealed class StudentGrievancesController(StudentVerificationService verification, GrievanceSubmissionService submissions,
     IDataProtectionProvider protection, IHostEnvironment environment, IConfiguration config, IMemoryCache cache, TimeProvider clock) : WorkflowController
 {
-    // Idle partitions are reclaimed by the framework. Unknown IDs use the same quota.
-    private static readonly PartitionedRateLimiter<string> RequestsById =
-        PartitionedRateLimiter.Create<string, string>(id => RateLimitPartition.GetFixedWindowLimiter(id,
-            _ => new FixedWindowRateLimiterOptions { PermitLimit = 8, Window = TimeSpan.FromMinutes(10) }));
+    private string Address => HttpContext.Connection.RemoteIpAddress?.ToString() ?? "unknown";
+
+    // Reserve quota before any asynchronous work. One process owns this cache.
+    private static readonly object QuotaLock = new();
+    private sealed record Window(DateTimeOffset Until, int Count);
+
+    private bool Take(object key, int limit, TimeSpan period)
+    {
+        lock (QuotaLock)
+        {
+            var now = clock.GetUtcNow();
+            if (!cache.TryGetValue<Window>(key, out var window) || window is null || window.Until <= now)
+                window = new(now + period, 0);
+            if (window.Count >= limit) return false;
+            cache.Set(key, window with { Count = window.Count + 1 }, period);
+            return true;
+        }
+    }
 
     internal const string CodeRequestLimit = "StudentCodeRequest";
     internal const string CodeAttemptLimit = "StudentCodeAttempt";
@@ -45,17 +58,19 @@ public sealed class StudentGrievancesController(StudentVerificationService verif
         if (studentNumber is null) return BadRequest(new { Error = "Enter your college-issued student ID (up to 64 characters)." });
         if (!verification.IsEnabled) return StatusCode(503, new { Error = "Student verification email is not configured." });
 
-        using var lease = RequestsById.AttemptAcquire(studentNumber);
-        if (!lease.IsAcquired) return StatusCode(429, new { Error = "Too many requests. Try again in ten minutes." });
-
-        // Clear any previous roster session before starting a new verification.
         await RevokeAsync();
-        // Cache requests for both known and unknown IDs to avoid exposing roster membership.
+        // Identical cooldown responses for known and unknown IDs. Repeats do not spend quota.
         var key = (CodeRequestLimit, studentNumber);
-        if (cache.TryGetValue(key, out _))
-            return Accepted(new { Message = "A code was requested recently. Check your email for the previous code or wait one minute before resending." });
+        lock (QuotaLock)
+        {
+            var now = clock.GetUtcNow();
+            if (cache.TryGetValue<DateTimeOffset>(key, out var until) && until > now)
+                return Accepted(new { Message = "A code was requested recently. Check your email for the previous code or wait one minute before resending." });
+            if (!Take((CodeRequestLimit, studentNumber, Address), 8, TimeSpan.FromMinutes(10)))
+                return StatusCode(429, new { Error = "Too many requests. Try again in ten minutes." });
+            cache.Set(key, now.AddMinutes(1), TimeSpan.FromMinutes(1));
+        }
         await verification.RequestCodeAsync(studentNumber, cancellationToken);
-        cache.Set(key, true, TimeSpan.FromMinutes(1));
         return Accepted(new { Message = "If the ID is registered, check your school email. Requests within one minute use the same code." });
     }
 
@@ -71,7 +86,8 @@ public sealed class StudentGrievancesController(StudentVerificationService verif
             request.Code is not { Length: 6 } code || !code.All(char.IsAsciiDigit))
             return BadRequest(new { Error = "Enter your college-issued student ID and six-digit code." });
 
-        var studentId = await verification.VerifyAsync(studentNumber, code, cancellationToken);
+        var studentId = await verification.VerifyAsync(studentNumber, code,
+            issued => Take((CodeAttemptLimit, studentNumber, Address, issued), 5, TimeSpan.FromMinutes(10)), cancellationToken);
         if (studentId is null) return BadRequest(new { Error = "The verification code is invalid or expired. Request a new one if needed." });
 
         WriteSession(new Ticket(studentId.Value.StudentId, studentId.Value.SessionId, clock.GetUtcNow().AddHours(1)));
