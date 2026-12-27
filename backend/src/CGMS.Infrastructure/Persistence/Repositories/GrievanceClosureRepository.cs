@@ -11,7 +11,7 @@ internal sealed class GrievanceClosureRepository(IWorkflowStore database) : IGri
     public Task<GrievanceClosureItem[]> GetQueueAsync(RoleScope scope, CancellationToken cancellationToken)
     {
         var cases = database.GrievancesInScope(scope).AsNoTracking();
-        var queue = from approved in Approved(cases)
+        var queue = from approved in Approved(cases, scope.UserId)
                     join department in database.Query<Department>() on approved.Case.DepartmentId equals department.Id into departments
                     from department in departments.DefaultIfEmpty()
                     orderby approved.Review.ReviewedAt, approved.Case.Reference
@@ -25,7 +25,7 @@ internal sealed class GrievanceClosureRepository(IWorkflowStore database) : IGri
         CancellationToken cancellationToken)
     {
         var cases = database.FindGrievanceInScope(scope, reference).AsNoTracking();
-        var detail = from approved in Approved(cases)
+        var detail = from approved in Approved(cases, scope.UserId)
                      join department in database.Query<Department>() on approved.Case.DepartmentId equals department.Id into departments
                      from department in departments.DefaultIfEmpty()
                      join publication in database.Query<GrievanceOutcomePublication>()
@@ -43,7 +43,7 @@ internal sealed class GrievanceClosureRepository(IWorkflowStore database) : IGri
     public Task<int> ReservePublicationAsync(RoleScope scope, string reference, Guid reviewId, CancellationToken cancellationToken)
     {
         var cases = database.FindGrievanceInScope(scope, reference);
-        var approved = Approved(cases).Where(item => item.Review.Id == reviewId);
+        var approved = Approved(cases, scope.UserId).Where(item => item.Review.Id == reviewId);
         // The conditional update locks the case row for the caller's publication transaction.
         return database.SetGrievanceStatusAsync(cases.Where(item => item.Status == GrievanceStatus.Resolved &&
                 approved.Any(outcome => outcome.Case.Id == item.Id) &&
@@ -55,7 +55,7 @@ internal sealed class GrievanceClosureRepository(IWorkflowStore database) : IGri
         DateTimeOffset closedAt, CancellationToken cancellationToken)
     {
         var cases = database.FindGrievanceInScope(scope, reference);
-        var approved = Approved(cases).Where(item => item.Review.Id == reviewId);
+        var approved = Approved(cases, scope.UserId).Where(item => item.Review.Id == reviewId);
         var publication = OpenPublication(caseId, reviewId);
         return database.CloseGrievancesAsync(cases.Where(item => item.Status == GrievanceStatus.Resolved &&
             approved.Any(outcome => outcome.Case.Id == item.Id) && publication.Any()), closedAt, cancellationToken);
@@ -70,13 +70,13 @@ internal sealed class GrievanceClosureRepository(IWorkflowStore database) : IGri
         database.Query<GrievanceOutcomePublication>()
             .Where(item => item.GrievanceId == caseId && item.ReviewId == reviewId && item.ClosedById == null);
 
-    private IQueryable<ApprovedOutcome> Approved(IQueryable<Grievance> cases) =>
+    private IQueryable<ApprovedOutcome> Approved(IQueryable<Grievance> cases, Guid actorId) =>
         from item in cases
         where item.Status == GrievanceStatus.Resolved
         from proposal in database.Query<GrievanceOutcomeProposal>().Where(proposal => proposal.GrievanceId == item.Id)
             .OrderByDescending(proposal => proposal.SubmittedAt).ThenByDescending(proposal => proposal.Id).Take(1)
         join review in database.Query<GrievanceOutcomeReview>() on proposal.Id equals review.ProposalId
-        where review.Approved
+        where review.Approved && proposal.ProposedById != actorId
         select new ApprovedOutcome { Case = item, Proposal = proposal, Review = review };
 
     private sealed class ApprovedOutcome

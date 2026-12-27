@@ -61,6 +61,15 @@ public sealed class AccessRulesTests(PostgresFixture fixture) : IClassFixture<Po
             (await service.DecideAsync(ForDepartment(reviewer, department), grievance.Reference, decision, default)).Outcome);
         var saved = await db.Set<GrievanceOutcomeReview>().SingleAsync(item => item.ProposalId == proposal.Id);
         Assert.Equal(reviewer.Id, saved.ReviewerId);
+        var closure = scope.ServiceProvider.GetRequiredService<GrievanceClosureService>();
+        var independent = ForDepartment(reviewer, department);
+        var reference = grievance.Reference;
+        Assert.DoesNotContain(reference, Json(await closure.GetQueueAsync(authorScope, default)).GetRawText());
+        Assert.Equal(WorkflowOutcome.Missing, (await closure.GetCaseAsync(authorScope, reference, default)).Outcome);
+        Assert.NotEqual(WorkflowOutcome.Succeeded, (await closure.ShareAsync(authorScope, reference, new(saved.Id, "Rejected"), default)).Outcome);
+        Assert.Equal(WorkflowOutcome.Succeeded, (await closure.ShareAsync(independent, reference, new(saved.Id, proposal.Text), default)).Outcome);
+        Assert.NotEqual(WorkflowOutcome.Succeeded, (await closure.CloseAsync(authorScope, reference, new(saved.Id), default)).Outcome);
+        Assert.Equal(WorkflowOutcome.Succeeded, (await closure.CloseAsync(independent, reference, new(saved.Id), default)).Outcome);
     }
 
     [Fact]
