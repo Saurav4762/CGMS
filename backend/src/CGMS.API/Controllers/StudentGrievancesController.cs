@@ -1,5 +1,6 @@
 using System.Security.Cryptography;
 using System.Threading.RateLimiting;
+using Microsoft.Extensions.Caching.Memory;
 using CGMS.API.Security;
 using CGMS.Application.Common.Models;
 using CGMS.Application.Features.Authentication;
@@ -17,7 +18,7 @@ namespace CGMS.API.Controllers;
 [Route("api/student-grievances")]
 [ResponseCache(NoStore = true)]
 public sealed class StudentGrievancesController(StudentVerificationService verification, GrievanceSubmissionService submissions,
-    IDataProtectionProvider protection, IHostEnvironment environment, IConfiguration config) : WorkflowController
+    IDataProtectionProvider protection, IHostEnvironment environment, IConfiguration config, IMemoryCache cache, TimeProvider clock) : WorkflowController
 {
     // Idle partitions are reclaimed by the framework. Unknown IDs use the same quota.
     private static readonly PartitionedRateLimiter<string> RequestsById =
@@ -49,8 +50,13 @@ public sealed class StudentGrievancesController(StudentVerificationService verif
 
         // Clear any previous roster session before starting a new verification.
         await RevokeAsync();
+        // Cache requests for both known and unknown IDs to avoid exposing roster membership.
+        var key = (CodeRequestLimit, studentNumber);
+        if (cache.TryGetValue(key, out _))
+            return Accepted(new { Message = "A code was requested recently. Check your email for the previous code or wait one minute before resending." });
         await verification.RequestCodeAsync(studentNumber, cancellationToken);
-        return Accepted(new { Message = "If the ID is registered, check your school email. If you requested a code within the last minute, use that code. No second email is sent during that minute." });
+        cache.Set(key, true, TimeSpan.FromMinutes(1));
+        return Accepted(new { Message = "If the ID is registered, check your school email. Requests within one minute use the same code." });
     }
 
     [HttpPost("verify-code")]
@@ -68,7 +74,7 @@ public sealed class StudentGrievancesController(StudentVerificationService verif
         var studentId = await verification.VerifyAsync(studentNumber, code, cancellationToken);
         if (studentId is null) return BadRequest(new { Error = "The verification code is invalid or expired. Request a new one if needed." });
 
-        WriteSession(new Ticket(studentId.Value.StudentId, studentId.Value.SessionId, DateTimeOffset.UtcNow.AddHours(1)));
+        WriteSession(new Ticket(studentId.Value.StudentId, studentId.Value.SessionId, clock.GetUtcNow().AddHours(1)));
         return NoContent();
     }
 
@@ -79,7 +85,7 @@ public sealed class StudentGrievancesController(StudentVerificationService verif
         var session = await ReadSessionAsync(cancellationToken);
         return session is null ? Unauthorized() : Ok(new
         {
-            ExpiresInMs = Math.Max(0, (session.Value.ExpiresAt - DateTimeOffset.UtcNow).TotalMilliseconds)
+            ExpiresInMs = Math.Max(0, (session.Value.ExpiresAt - clock.GetUtcNow()).TotalMilliseconds)
         });
     }
 
@@ -152,7 +158,7 @@ public sealed class StudentGrievancesController(StudentVerificationService verif
         {
             var value = _sessionProtector.Unprotect(session, out expiresAt);
             var ticket = System.Text.Json.JsonSerializer.Deserialize<Ticket>(value);
-            return ticket?.Deadline > DateTimeOffset.UtcNow ? ticket : null;
+            return ticket?.Deadline > clock.GetUtcNow() ? ticket : null;
         }
         catch (CryptographicException) { return null; }
     }
@@ -166,7 +172,7 @@ public sealed class StudentGrievancesController(StudentVerificationService verif
 
     private void WriteSession(Ticket ticket)
     {
-        var remaining = ticket.Deadline - DateTimeOffset.UtcNow;
+        var remaining = ticket.Deadline - clock.GetUtcNow();
         if (remaining <= TimeSpan.Zero) return;
         var options = SessionCookie();
         options.MaxAge = remaining < AccountSession.IdleTimeout ? remaining : AccountSession.IdleTimeout;

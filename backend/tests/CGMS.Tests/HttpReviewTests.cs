@@ -15,6 +15,13 @@ namespace CGMS.Tests;
 public sealed class HttpReviewTests(PostgresFixture fixture) : IClassFixture<PostgresFixture>, IDisposable
 {
     private const string Student = "/api/student-grievances";
+    private sealed class TestClock : TimeProvider
+    {
+        public DateTimeOffset Now { get; set; } = DateTimeOffset.UtcNow;
+        public override DateTimeOffset GetUtcNow() => Now;
+    }
+
+    private readonly TestClock clock = new();
     private readonly Inbox inbox = new();
     private WebApplicationFactory<AuthController>? host;
 
@@ -25,7 +32,7 @@ public sealed class HttpReviewTests(PostgresFixture fixture) : IClassFixture<Pos
             builder.UseEnvironment("Testing");
             builder.UseSetting("ConnectionStrings:Cgms", fixture.ConnectionString);
             builder.UseSetting("StudentGrievances:Enabled", "true");
-            builder.ConfigureServices(services => services.AddSingleton<IStudentVerificationMailer>(inbox));
+            builder.ConfigureServices(services => services.AddSingleton<IStudentVerificationMailer>(inbox).AddSingleton<TimeProvider>(clock));
         });
         return host.CreateClient(new() { BaseAddress = new Uri("https://localhost"), HandleCookies = cookies });
     }
@@ -95,7 +102,7 @@ public sealed class HttpReviewTests(PostgresFixture fixture) : IClassFixture<Pos
         {
             var response = await Post(client, Student + "/request-code", new { studentId });
             Assert.Equal(HttpStatusCode.Accepted, response.StatusCode);
-            Assert.Contains("minute", await response.Content.ReadAsStringAsync());
+            Assert.Contains(i == 0 ? "minute" : "recently", await response.Content.ReadAsStringAsync());
         }
         Assert.Single(inbox.Codes);
         Assert.Equal(HttpStatusCode.TooManyRequests, (await Post(client, Student + "/request-code", new { studentId })).StatusCode);
@@ -133,6 +140,19 @@ public sealed class HttpReviewTests(PostgresFixture fixture) : IClassFixture<Pos
         Assert.Equal(HttpStatusCode.NotFound, (await client.GetAsync(Student + "/" + other)).StatusCode);
         (await Post(client, Student + "/sign-out", new { })).EnsureSuccessStatusCode();
         Assert.Equal(HttpStatusCode.Unauthorized, (await prior.GetAsync(Student + "/session")).StatusCode);
+    }
+
+    [Fact]
+    public async Task ActivityCannotExtendTheAbsoluteStudentDeadline()
+    {
+        using var client = Client();
+        var studentId = (await SeedStudent()).StudentNumber;
+        (await Post(client, Student + "/request-code", new { studentId })).EnsureSuccessStatusCode();
+        (await Post(client, Student + "/verify-code", new { studentId, code = Assert.Single(inbox.Codes) })).EnsureSuccessStatusCode();
+        clock.Now = clock.Now.AddMinutes(59);
+        (await Post(client, Student + "/activity", new { })).EnsureSuccessStatusCode();
+        clock.Now = clock.Now.AddMinutes(1);
+        Assert.Equal(HttpStatusCode.Unauthorized, (await client.GetAsync(Student + "/session")).StatusCode);
     }
 
     [Fact]
