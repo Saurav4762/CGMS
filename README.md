@@ -165,4 +165,3 @@ npm.cmd --prefix frontend run build
 | [React frontend](frontend/src) | TypeScript pages, feature components and API clients |
 
 From the repository root, run `dotnet build backend/CGMS.slnx`, `npm.cmd --prefix frontend run build` and `npm.cmd --prefix frontend run lint` to check a change.
-
