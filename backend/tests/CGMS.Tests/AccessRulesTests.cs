@@ -292,6 +292,12 @@ public sealed class AccessRulesTests(PostgresFixture fixture) : IClassFixture<Po
         Assert.Single(events, e => e.Action == "Student archived");
         Assert.DoesNotContain("0009", Json(await roster.ListAsync(default)).GetRawText());
         Assert.True(await db.Grievances.AnyAsync(g => g.StudentRosterEntryId == row.Id));
+        Assert.Contains("0009", Json(await roster.ListAsync(default, true)).GetRawText());
+        Assert.Equal(WorkflowOutcome.Succeeded, (await roster.RestoreAsync(actor, row.Id, default)).Outcome);
+        Assert.Null(row.SessionId);
+        Assert.Null(row.CodeHash);
+        Assert.True(await db.WorkflowAuditEvents.AnyAsync(e => e.Action == "Student restored" && e.Reference == row.Id.ToString()));
+        Assert.Equal(WorkflowOutcome.Missing, (await roster.RestoreAsync(actor, row.Id, default)).Outcome);
     }
 
     [Fact]

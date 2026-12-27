@@ -12,8 +12,8 @@ public sealed class StudentRosterService(IWorkflowStore database, WorkflowAuditS
 {
     public static IReadOnlyList<string> Faculties { get; } = Array.AsReadOnly(new[] { "BCA-IT", "MCA-IT", "BBA", "MBA", "BIT" });
 
-    public async Task<WorkflowResult> ListAsync(CancellationToken cancellationToken) =>
-        Success(await database.Query<StudentRosterEntry>().AsNoTracking().Where(s => !s.Archived).OrderBy(student => student.StudentNumber)
+    public async Task<WorkflowResult> ListAsync(CancellationToken cancellationToken, bool archived = false) =>
+        Success(await database.Query<StudentRosterEntry>().AsNoTracking().Where(s => s.Archived == archived).OrderBy(student => student.StudentNumber)
             .Select(student => new { student.Id, student.StudentNumber, student.DisplayName, student.Email, student.Faculty })
             .ToArrayAsync(cancellationToken));
 
@@ -130,6 +130,22 @@ public sealed class StudentRosterService(IWorkflowStore database, WorkflowAuditS
             return Conflict("The student changed. Refresh and try again.");
         }
         return Success(new { row.Id, row.StudentNumber, row.DisplayName, row.Email, row.Faculty });
+    }
+
+    public async Task<WorkflowResult> RestoreAsync(RoleScope actor, Guid id, CancellationToken token)
+    {
+        var row = await database.Query<StudentRosterEntry>().SingleOrDefaultAsync(s => s.Id == id && s.Archived, token);
+        if (row is null) return Missing("No archived entry found.");
+        row.Archived = false;
+        row.VerificationVersion = Guid.NewGuid();
+        audit.Record(actor, "administration", "Student restored", "Student", id.ToString(),
+            new WorkflowAuditService.Change("Student ID", row.StudentNumber));
+        try { await database.SaveChangesAsync(token); }
+        catch (PersistenceException e) when (e.Error == PersistenceError.ConcurrentWrite)
+        {
+            return Conflict("The entry changed. Refresh the roster.");
+        }
+        return Success(new { row.Id });
     }
 
     public sealed record CreateRequest(string? StudentNumber, string? DisplayName, string? Email, string? Faculty);

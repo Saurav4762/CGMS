@@ -16,8 +16,13 @@ public sealed class StudentRosterController(StudentRosterService roster) : Workf
         new(Guid.Parse(User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)!.Value), User.Identity!.Name!, true, []);
 
     [HttpGet]
-    public async Task<IActionResult> List(CancellationToken cancellationToken) =>
-        Respond(await roster.ListAsync(cancellationToken));
+    public async Task<IActionResult> List(CancellationToken cancellationToken, [FromQuery] bool archived = false) =>
+        Respond(await roster.ListAsync(cancellationToken, archived));
+
+    [HttpPost("{id:guid}/restore")]
+    [ValidateCsrf]
+    public async Task<IActionResult> Restore(Guid id, CancellationToken token) =>
+        Respond(await roster.RestoreAsync(Actor, id, token));
 
     [HttpGet("faculties")]
     public IActionResult ListFaculties() => Ok(StudentRosterService.Faculties);

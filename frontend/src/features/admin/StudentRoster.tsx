@@ -18,6 +18,8 @@ export function StudentRoster() {
   const [importing, setImporting] = useState(false)
   const [editing, setEditing] = useState<Entry | boolean>(false)
   const [removing, setRemoving] = useState<Entry | null>(null)
+  const [archived, setArchived] = useState(false)
+  const [restoring, setRestoring] = useState<Entry | null>(null)
   const current = typeof editing === 'object' ? editing : null
   const [revision, setRevision] = useState(0)
 
@@ -26,7 +28,7 @@ export function StudentRoster() {
     const controller = new AbortController()
     const init = { cache: 'no-store' as const, signal: controller.signal }
     Promise.all([
-      fetch('/api/admin/student-roster', init).then((response) => readJsonResponse<Entry[]>(response, denied)),
+      fetch('/api/admin/student-roster?archived=' + archived, init).then((response) => readJsonResponse<Entry[]>(response, denied)),
       fetch('/api/admin/student-roster/faculties', init).then((response) => readJsonResponse<string[]>(response, denied)),
     ]).then(([list, availableFaculties]) => {
       if (controller.signal.aborted) return
@@ -37,7 +39,7 @@ export function StudentRoster() {
       if (!controller.signal.aborted) setError(failure instanceof Error ? failure.message : 'Couldn’t load the student roster.')
     })
     return () => controller.abort()
-  }, [revision])
+  }, [revision, archived])
 
   async function exportRoster() {
     setExporting(true)
@@ -62,12 +64,18 @@ export function StudentRoster() {
       <header className="directory-heading">
         <div><h1 ref={heading} tabIndex={-1}>Student roster</h1><p>Register college-issued student IDs for grievance submission and tracking.</p></div>
         <div className="directory-actions">
-          <button className="secondary-button" type="button" disabled={students === null || exporting}
+          <button type="button" className="secondary-button" onClick={() => {
+            setStudents(null)
+            setQuery('')
+            setNotice('')
+            setArchived(!archived)
+          }}>{archived ? 'View active students' : 'View archived students'}</button>
+          {!archived && <><button className="secondary-button" type="button" disabled={students === null || exporting}
             onClick={exportRoster}>{exporting ? 'Exporting…' : 'Export to Excel'}</button>
           <button className="secondary-button" type="button" disabled={!faculties.length}
             onClick={() => setImporting(true)}>Import Excel</button>
           <button className="primary-button" type="button" disabled={!faculties.length}
-            onClick={() => setEditing(true)}>Add student</button>
+            onClick={() => setEditing(true)}>Add student</button></>}
         </div>
       </header>
       {exportError && <p className="notice" role="alert">{exportError}</p>}
@@ -78,7 +86,7 @@ export function StudentRoster() {
       {students === null ? !error && <p className="directory-state" role="status">Loading student roster…</p> : (
         <section className="directory-card" aria-labelledby="roster-list-heading">
           <div className="directory-tools">
-            <div><h2 id="roster-list-heading">Registered students</h2><p>{visible?.length ?? 0} of {students.length}</p></div>
+            <div><h2 id="roster-list-heading">{archived ? 'Archived students' : 'Registered students'}</h2><p>{visible?.length ?? 0} of {students.length}</p></div>
             <label className="directory-search">
               <span className="sr-only">Search student roster</span>
               <input type="search" placeholder="Search ID, name, email, or faculty" value={query} onChange={(event) => setQuery(event.target.value)} />
@@ -90,8 +98,9 @@ export function StudentRoster() {
                 <thead><tr><th scope="col">Student ID</th><th scope="col">Name</th><th scope="col">Email</th><th scope="col">Faculty</th><th scope="col">Actions</th></tr></thead>
                 <tbody>{visible.map((student) => <tr key={student.studentNumber}>
                   <th scope="row">{student.studentNumber}</th><td>{student.displayName}</td><td>{student.email}</td><td>{student.faculty ?? 'Not assigned'}</td>
-                  <td><button type="button" className="secondary-button" onClick={() => setEditing(student)}>Edit</button>
-                    <button type="button" className="secondary-button" onClick={() => setRemoving(student)}>Remove</button></td>
+                  <td>{archived ? <button type="button" className="secondary-button"
+                    onClick={() => setRestoring(student)}>Restore</button> : <><button type="button" className="secondary-button" onClick={() => setEditing(student)}>Edit</button>
+                    <button type="button" className="secondary-button" onClick={() => setRemoving(student)}>Remove</button></>}</td>
                 </tr>)}</tbody>
               </table>
             </div>
@@ -121,6 +130,13 @@ export function StudentRoster() {
           <input type="file" id="roster-file" name="workbook" accept=".xlsx" required />
         </div>
       </FormDialog>}
+      {restoring && <FormDialog title="Restore student" submitLabel="Restore" onClose={() => setRestoring(null)}
+        description={restoring.displayName + ' will be able to verify again using ' + restoring.email + '.'}
+        onSubmit={async () => {
+          await readJsonResponse(await writeWithCsrf('/api/admin/student-roster/' + restoring.id + '/restore'), denied)
+          setNotice('Student restored. A new verification code is required.')
+          setRevision(value => value + 1)
+        }}><p>Confirm the registered address before restoring access to case history.</p></FormDialog>}
       {removing && <FormDialog title="Remove student" submitLabel="Remove" onClose={() => setRemoving(null)}
         description={removing.displayName + ' will lose access. Their case history and identifiers will be retained.'}
         onSubmit={async () => {
