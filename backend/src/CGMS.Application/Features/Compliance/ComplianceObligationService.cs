@@ -150,7 +150,7 @@ public sealed class ComplianceObligationService(IWorkflowStore database, Workflo
             return Missing("The obligation is unavailable.");
         }
 
-        if (request.DueDate is not DateOnly dueDate || dueDate == DateOnly.MinValue || dueDate == DateOnly.MaxValue)
+        if (request.DueDate is not DateOnly dueDate || dueDate < DateOnly.FromDateTime(DateTime.UtcNow) || dueDate == DateOnly.MaxValue)
         {
             return Invalid("Enter a valid due date.");
         }

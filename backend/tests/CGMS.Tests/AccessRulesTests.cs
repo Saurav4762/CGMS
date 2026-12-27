@@ -99,6 +99,8 @@ public sealed class AccessRulesTests(PostgresFixture fixture) : IClassFixture<Po
 
         var service = scope.ServiceProvider.GetRequiredService<ComplianceObligationService>();
         var role = ForDepartment(manager, department);
+        Assert.Equal(WorkflowOutcome.Invalid, (await service.AssignTaskAsync(role, obligation.Id,
+            new(scopedOwner.Id, dueDate.AddDays(-3)), default)).Outcome);
         var register = Json(await service.GetRegisterAsync(role, default));
         var assignees = register.GetProperty("assignees").EnumerateArray().Select(item => item.GetProperty("id").GetGuid());
         Assert.Equal(new[] { scopedOwner.Id, globalOwner.Id }.Order(), assignees.Order());
