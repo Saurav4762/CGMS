@@ -1,4 +1,5 @@
 using System.Security.Cryptography;
+using System.Threading.RateLimiting;
 using CGMS.API.Security;
 using CGMS.Application.Common.Models;
 using CGMS.Application.Features.Authentication;
@@ -18,6 +19,11 @@ namespace CGMS.API.Controllers;
 public sealed class StudentGrievancesController(StudentVerificationService verification, GrievanceSubmissionService submissions,
     IDataProtectionProvider protection, IHostEnvironment environment, IConfiguration config) : WorkflowController
 {
+    // Idle partitions are reclaimed by the framework. Unknown IDs use the same quota.
+    private static readonly PartitionedRateLimiter<string> RequestsById =
+        PartitionedRateLimiter.Create<string, string>(id => RateLimitPartition.GetFixedWindowLimiter(id,
+            _ => new FixedWindowRateLimiterOptions { PermitLimit = 8, Window = TimeSpan.FromMinutes(10) }));
+
     internal const string CodeRequestLimit = "StudentCodeRequest";
     internal const string CodeAttemptLimit = "StudentCodeAttempt";
     private const string CookieName = "CGMS.StudentVerification";
@@ -37,6 +43,9 @@ public sealed class StudentGrievancesController(StudentVerificationService verif
         var studentNumber = StudentRosterEntry.NormalizeStudentNumber(request.StudentId);
         if (studentNumber is null) return BadRequest(new { Error = "Enter your college-issued student ID (up to 64 characters)." });
         if (!verification.IsEnabled) return StatusCode(503, new { Error = "Student verification email is not configured." });
+
+        using var lease = RequestsById.AttemptAcquire(studentNumber);
+        if (!lease.IsAcquired) return StatusCode(429, new { Error = "Too many requests. Try again in ten minutes." });
 
         // Clear any previous roster session before starting a new verification.
         await RevokeAsync();
