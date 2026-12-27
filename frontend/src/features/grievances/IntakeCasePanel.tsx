@@ -80,7 +80,7 @@ export function IntakeCasePanel({ reference, departments, categories, allowsUnas
           {needsReview ? 'Review category' : item.category ? 'Change category or department' : 'Categorize'}
         </button>
         {!submitted && <button className={categorizeNext ? 'secondary-button' : 'primary-button'} type="button"
-          onClick={() => setEditor('assign')} disabled={details.officers.length === 0}>Assign officer</button>}
+          onClick={() => setEditor('assign')} disabled={!details.categoryReviewed || details.officers.length === 0}>Assign officer</button>}
       </GrievanceNextAction>
       {error && <p className="notice grievance-action-notice" role="alert">{error}</p>}
       {categories.length === 0 && <p className="field-hint grievance-action-notice">Ask a System Administrator to add an active grievance category.</p>}

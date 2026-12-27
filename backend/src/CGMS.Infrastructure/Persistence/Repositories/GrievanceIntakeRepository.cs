@@ -83,7 +83,10 @@ internal sealed class GrievanceIntakeRepository(IWorkflowStore database) : IGrie
     {
         var eligible = EligibleOfficers(departmentId).Where(user => user.Id == officerId);
         return database.SetGrievanceStatusAsync(FindCase(scope, reference).Where(item =>
-                item.Status == GrievanceStatus.Acknowledged && item.DepartmentId == departmentId && eligible.Any()),
+                item.Status == GrievanceStatus.Acknowledged && item.DepartmentId == departmentId && eligible.Any() &&
+                database.Query<WorkflowAuditEvent>().Any(entry => entry.Workflow == "grievance" &&
+                    entry.Reference == item.Reference &&
+                    (entry.Action == "Grievance categorized" || entry.Action == "Category confirmed"))),
             GrievanceStatus.Assigned, cancellationToken);
     }
 
