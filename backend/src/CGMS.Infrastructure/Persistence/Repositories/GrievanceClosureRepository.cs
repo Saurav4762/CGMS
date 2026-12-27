@@ -38,7 +38,8 @@ internal sealed class GrievanceClosureRepository(IWorkflowStore database) : IGri
     }
 
     public Task<Guid?> FindCaseIdAsync(RoleScope scope, string reference, CancellationToken cancellationToken) =>
-        database.FindGrievanceInScope(scope, reference).Select(item => (Guid?)item.Id).SingleOrDefaultAsync(cancellationToken);
+        Approved(database.FindGrievanceInScope(scope, reference), scope.UserId)
+            .Select(item => (Guid?)item.Case.Id).SingleOrDefaultAsync(cancellationToken);
 
     public Task<int> ReservePublicationAsync(RoleScope scope, string reference, Guid reviewId, CancellationToken cancellationToken)
     {
