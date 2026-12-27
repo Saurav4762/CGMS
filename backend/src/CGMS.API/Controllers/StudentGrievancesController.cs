@@ -50,7 +50,7 @@ public sealed class StudentGrievancesController(StudentVerificationService verif
         // Clear any previous roster session before starting a new verification.
         await RevokeAsync();
         await verification.RequestCodeAsync(studentNumber, cancellationToken);
-        return Accepted(new { Message = "If the ID is on the roster, check the email registered with your school." });
+        return Accepted(new { Message = "If the ID is registered, check your school email. If you requested a code within the last minute, use that code. No second email is sent during that minute." });
     }
 
     [HttpPost("verify-code")]
