@@ -46,7 +46,7 @@ public sealed class StudentVerificationService(IWorkflowStore database, IPasswor
     public async Task<RoleScope?> GetScopeAsync(Guid studentId, Guid sessionId, CancellationToken cancellationToken)
     {
         var student = await database.Query<StudentRosterEntry>().AsNoTracking().SingleOrDefaultAsync(
-            item => item.Id == studentId && item.SessionId == sessionId, cancellationToken);
+            item => !item.Archived && item.Id == studentId && item.SessionId == sessionId, cancellationToken);
         return student is null ? null : new(student.Id, student.DisplayName, false, [student.DepartmentId]);
     }
 
@@ -55,7 +55,7 @@ public sealed class StudentVerificationService(IWorkflowStore database, IPasswor
             .ExecuteUpdateAsync(set => set.SetProperty(s => s.SessionId, (Guid?)null), cancellationToken);
 
     private Task<StudentRosterEntry?> FindAsync(string studentNumber, CancellationToken cancellationToken) =>
-        database.Query<StudentRosterEntry>().SingleOrDefaultAsync(item => item.StudentNumber == studentNumber, cancellationToken);
+        database.Query<StudentRosterEntry>().SingleOrDefaultAsync(item => !item.Archived && item.StudentNumber == studentNumber, cancellationToken);
 
     private async Task<bool> TrySaveAsync(StudentRosterEntry student, CancellationToken cancellationToken)
     {

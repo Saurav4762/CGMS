@@ -563,6 +563,9 @@ namespace CGMS.Infrastructure.Persistence.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("uuid");
 
+                    b.Property<bool>("Archived")
+                        .HasColumnType("boolean");
+
                     b.Property<string>("CodeHash")
                         .HasMaxLength(256)
                         .HasColumnType("character varying(256)");

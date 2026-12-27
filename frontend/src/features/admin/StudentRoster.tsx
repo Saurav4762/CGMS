@@ -2,7 +2,8 @@ import { useEffect, useRef, useState } from 'react'
 import { FormDialog } from '../../shared/FormDialog'
 import { readJsonResponse, writeWithCsrf } from '../../shared/api'
 
-import type { Entry } from './rosterExcel'
+import type { Entry as RosterFields } from './rosterExcel'
+type Entry = RosterFields & { id: string }
 const denied = 'You need System Administrator access to manage the student roster.'
 
 export function StudentRoster() {
@@ -15,7 +16,9 @@ export function StudentRoster() {
   const [exporting, setExporting] = useState(false)
   const [exportError, setExportError] = useState('')
   const [importing, setImporting] = useState(false)
-  const [editing, setEditing] = useState(false)
+  const [editing, setEditing] = useState<Entry | boolean>(false)
+  const [removing, setRemoving] = useState<Entry | null>(null)
+  const current = typeof editing === 'object' ? editing : null
   const [revision, setRevision] = useState(0)
 
   useEffect(() => { heading.current?.focus() }, [])
@@ -84,9 +87,11 @@ export function StudentRoster() {
           {!visible?.length ? <p className="directory-state">{match ? 'No matching students.' : 'No students on the roster yet.'}</p> : (
             <div className="directory-table-wrap" role="region" aria-label="Registered students table" tabIndex={0}>
               <table className="directory-table department-table">
-                <thead><tr><th scope="col">Student ID</th><th scope="col">Name</th><th scope="col">Email</th><th scope="col">Faculty</th></tr></thead>
+                <thead><tr><th scope="col">Student ID</th><th scope="col">Name</th><th scope="col">Email</th><th scope="col">Faculty</th><th scope="col">Actions</th></tr></thead>
                 <tbody>{visible.map((student) => <tr key={student.studentNumber}>
                   <th scope="row">{student.studentNumber}</th><td>{student.displayName}</td><td>{student.email}</td><td>{student.faculty ?? 'Not assigned'}</td>
+                  <td><button type="button" className="secondary-button" onClick={() => setEditing(student)}>Edit</button>
+                    <button type="button" className="secondary-button" onClick={() => setRemoving(student)}>Remove</button></td>
                 </tr>)}</tbody>
               </table>
             </div>
@@ -116,26 +121,33 @@ export function StudentRoster() {
           <input type="file" id="roster-file" name="workbook" accept=".xlsx" required />
         </div>
       </FormDialog>}
-      {editing && <FormDialog title="Add student" submitLabel="Add student" onClose={() => setEditing(false)}
+      {removing && <FormDialog title="Remove student" submitLabel="Remove" onClose={() => setRemoving(null)}
+        description={removing.displayName + ' will lose access. Their case history and identifiers will be retained.'}
+        onSubmit={async () => {
+          await readJsonResponse(await writeWithCsrf('/api/admin/student-roster/' + removing.id + '/remove'), denied)
+          setNotice('Student removed from active roster.')
+          setRevision(value => value + 1)
+        }}><p>Confirm removal of {removing.studentNumber}.</p></FormDialog>}
+      {editing && <FormDialog title={current ? 'Edit student' : 'Add student'} submitLabel={current ? 'Save changes' : 'Add student'} onClose={() => setEditing(false)}
         onSubmit={async (fields) => {
-          const saved = await readJsonResponse<Entry>(await writeWithCsrf('/api/admin/student-roster', {
+          const saved = await readJsonResponse<Entry>(await writeWithCsrf('/api/admin/student-roster' + (current ? '/' + current.id : ''), {
             displayName: String(fields.get('displayName') ?? ''),
             studentNumber: String(fields.get('studentNumber') ?? ''),
             email: String(fields.get('email') ?? ''),
             faculty: String(fields.get('faculty') ?? ''),
-          }), denied)
-          setStudents((current) => [...(current ?? []), saved].sort((a, b) => a.studentNumber.localeCompare(b.studentNumber)))
+          }, current ? 'PUT' : 'POST'), denied)
+          setStudents((current) => [...(current ?? []).filter(row => row.id !== saved.id), saved].sort((a, b) => a.studentNumber.localeCompare(b.studentNumber)))
           setQuery('')
-          setNotice(saved.displayName + ' added with student ID ' + saved.studentNumber + '.')
+          setNotice(saved.displayName + ' saved with student ID ' + saved.studentNumber + '.')
         }}>
         <div className="field"><label htmlFor="roster-student-number">College-issued student ID</label>
-          <input id="roster-student-number" name="studentNumber" maxLength={64} required /></div>
+          <input id="roster-student-number" name="studentNumber" defaultValue={current?.studentNumber ?? ''} maxLength={64} required /></div>
         <div className="field"><label htmlFor="roster-name">Student name</label>
-          <input id="roster-name" name="displayName" maxLength={200} required /></div>
+          <input id="roster-name" name="displayName" defaultValue={current?.displayName ?? ''} maxLength={200} required /></div>
         <div className="field"><label htmlFor="roster-email">Registered email</label>
-          <input id="roster-email" name="email" type="email" maxLength={254} required /></div>
+          <input id="roster-email" name="email" defaultValue={current?.email ?? ''} type="email" maxLength={254} required /></div>
         <div className="field"><label htmlFor="roster-faculty">Faculty</label>
-          <select id="roster-faculty" name="faculty" required>
+          <select id="roster-faculty" name="faculty" defaultValue={current?.faculty ?? ''} required>
             <option value="">Choose a faculty</option>
             {faculties.map((faculty) => <option key={faculty} value={faculty}>{faculty}</option>)}
           </select>

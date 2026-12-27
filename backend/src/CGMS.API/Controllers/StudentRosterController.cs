@@ -25,6 +25,17 @@ public sealed class StudentRosterController(StudentRosterService roster) : Workf
     public async Task<IActionResult> Import(StudentRosterService.CreateRequest[] rows, CancellationToken cancellationToken) =>
         Respond(await roster.ImportAsync(rows, cancellationToken));
 
+    [HttpPut("{id:guid}")]
+    [ValidateCsrf]
+    [RequestSizeLimit(8_192)]
+    public async Task<IActionResult> Edit(Guid id, StudentRosterService.CreateRequest request, CancellationToken token) =>
+        Respond(await roster.ChangeAsync(id, request, token));
+
+    [HttpPost("{id:guid}/remove")]
+    [ValidateCsrf]
+    public async Task<IActionResult> Remove(Guid id, CancellationToken token) =>
+        Respond(await roster.ChangeAsync(id, null, token));
+
     [HttpPost]
     [ValidateCsrf]
     [RequestSizeLimit(8_192)]

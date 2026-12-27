@@ -12,8 +12,8 @@ public sealed class StudentRosterService(IWorkflowStore database)
     public static IReadOnlyList<string> Faculties { get; } = Array.AsReadOnly(new[] { "BCA-IT", "MCA-IT", "BBA", "MBA", "BIT" });
 
     public async Task<WorkflowResult> ListAsync(CancellationToken cancellationToken) =>
-        Success(await database.Query<StudentRosterEntry>().AsNoTracking().OrderBy(student => student.StudentNumber)
-            .Select(student => new { student.StudentNumber, student.DisplayName, student.Email, student.Faculty })
+        Success(await database.Query<StudentRosterEntry>().AsNoTracking().Where(s => !s.Archived).OrderBy(student => student.StudentNumber)
+            .Select(student => new { student.Id, student.StudentNumber, student.DisplayName, student.Email, student.Faculty })
             .ToArrayAsync(cancellationToken));
 
     public Task<WorkflowResult> AddAsync(CreateRequest request, CancellationToken cancellationToken) =>
@@ -80,7 +80,48 @@ public sealed class StudentRosterService(IWorkflowStore database)
 
         if (importing) return Success(new { Count = students.Count });
         var entity = students[0];
-        return Created(new { entity.StudentNumber, entity.DisplayName, entity.Email, entity.Faculty }, entity.StudentNumber);
+        return Created(new { entity.Id, entity.StudentNumber, entity.DisplayName, entity.Email, entity.Faculty }, entity.StudentNumber);
+    }
+
+    public async Task<WorkflowResult> ChangeAsync(Guid id, CreateRequest? request, CancellationToken token)
+    {
+        var row = await database.Query<StudentRosterEntry>().SingleOrDefaultAsync(s => s.Id == id && !s.Archived, token);
+        if (row is null) return Missing("This student is no longer on the active roster.");
+        if (request is null)
+        {
+            // Retain the original identity for case history and prevent ID reuse.
+            row.Archived = true;
+        }
+        else
+        {
+            var email = request.Email?.Trim();
+            var normalized = AccountLogin.NormalizeEmail(email);
+            var name = request.DisplayName?.Trim();
+            var faculty = Faculties.FirstOrDefault(f => f.Equals(request.Faculty?.Trim(), StringComparison.OrdinalIgnoreCase));
+            var number = StudentRosterEntry.NormalizeStudentNumber(request.StudentNumber);
+            if (normalized is null || email is null || number is null || faculty is null ||
+                name is not { Length: > 0 and <= 200 } || name.Contains('\0'))
+                return Invalid("Check the student ID, name, email and faculty.");
+            row.StudentNumber = number;
+            row.Email = email;
+            row.NormalizedEmail = normalized;
+            row.DisplayName = name;
+            row.Faculty = faculty;
+        }
+        row.SessionId = null;
+        row.CodeHash = null;
+        row.CodeRequestedAt = null;
+        row.VerificationVersion = Guid.NewGuid();
+        try { await database.SaveChangesAsync(token); }
+        catch (PersistenceException e) when (e.Error == PersistenceError.Duplicate)
+        {
+            return Conflict("That student ID or email is already reserved.");
+        }
+        catch (PersistenceException e) when (e.Error == PersistenceError.ConcurrentWrite)
+        {
+            return Conflict("The student changed. Refresh and try again.");
+        }
+        return Success(new { row.Id, row.StudentNumber, row.DisplayName, row.Email, row.Faculty });
     }
 
     public sealed record CreateRequest(string? StudentNumber, string? DisplayName, string? Email, string? Faculty);
