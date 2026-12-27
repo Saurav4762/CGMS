@@ -136,7 +136,13 @@ public sealed class GrievanceIntakeService(IGrievanceIntakeRepository intake, IW
                 if (previous is null) return CaseChanged();
             }
             else if (await intake.MarkAcknowledgedCaseAssignedAsync(scope, reference, officer.Id,
-                selected.DepartmentId, cancellationToken) == 0) return CaseChanged();
+                selected.DepartmentId, cancellationToken) == 0)
+            {
+                var currentCase = await intake.GetCaseAsync(scope, reference, cancellationToken);
+                if (currentCase is { CategoryReviewed: false, Case.Status: GrievanceStatus.Acknowledged })
+                    return Conflict("Confirm the category before assigning an officer.");
+                return CaseChanged();
+            }
             var status = replacing ? selected.Status.ToString() : "Assigned";
 
             var assignment = new GrievanceAssignment

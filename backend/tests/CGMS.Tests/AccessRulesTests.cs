@@ -214,7 +214,9 @@ public sealed class AccessRulesTests(PostgresFixture fixture) : IClassFixture<Po
         var staff = ForDepartment(actor, dept);
         var reference = item.Reference;
         var initial = new GrievanceIntakeService.AssignRequest(original.Id, dept.Id);
-        Assert.Equal(WorkflowOutcome.Conflict, (await intake.AssignAsync(staff, reference, initial, default)).Outcome);
+        var blocked = await intake.AssignAsync(staff, reference, initial, default);
+        Assert.Equal(WorkflowOutcome.Conflict, blocked.Outcome);
+        Assert.Contains("category", blocked.Error);
         Assert.Equal(WorkflowOutcome.Succeeded, (await intake.CategorizeAsync(staff, reference,
             new(dept.Name, dept.Id, dept.Id, dept.Name), default)).Outcome);
         Assert.Equal(WorkflowOutcome.Succeeded, (await intake.AssignAsync(staff, reference, initial, default)).Outcome);
