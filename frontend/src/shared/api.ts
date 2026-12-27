@@ -15,6 +15,7 @@ export async function writeWithCsrf(path: string, body?: object, method: 'POST' 
 
 export async function readJsonResponse<T>(response: Response, accessDenied: string): Promise<T> {
   if (response.ok) return response.json() as Promise<T>
+  if (response.status === 429) throw new Error('Too many requests. Please wait before trying again.')
   if (response.status === 401) throw new Error('Your session has expired. Sign out and sign in again.')
   if (response.status === 403) throw new Error(accessDenied)
 

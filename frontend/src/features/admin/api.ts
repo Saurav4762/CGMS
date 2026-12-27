@@ -18,6 +18,8 @@ export type ManagedUser = {
   email: string
   isActive: boolean
   departmentId: string | null
+  openTasks: number
+  openCases: number
   roles: RoleGrant[]
 }
 

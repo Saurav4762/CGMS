@@ -138,6 +138,7 @@ namespace CGMS.Infrastructure.Persistence.Migrations
                         .HasColumnType("uuid");
 
                     b.Property<Guid>("OwnerId")
+                        .IsConcurrencyToken()
                         .HasColumnType("uuid");
 
                     b.Property<string>("ProgressNote")
@@ -562,6 +563,9 @@ namespace CGMS.Infrastructure.Persistence.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("uuid");
 
+                    b.Property<bool>("Archived")
+                        .HasColumnType("boolean");
+
                     b.Property<string>("CodeHash")
                         .HasMaxLength(256)
                         .HasColumnType("character varying(256)");
@@ -593,6 +597,12 @@ namespace CGMS.Infrastructure.Persistence.Migrations
                         .IsRequired()
                         .HasMaxLength(254)
                         .HasColumnType("character varying(254)");
+
+                    b.Property<Guid?>("SessionId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset?>("SessionLastSeenAt")
+                        .HasColumnType("timestamp with time zone");
 
                     b.Property<string>("StudentNumber")
                         .IsRequired()

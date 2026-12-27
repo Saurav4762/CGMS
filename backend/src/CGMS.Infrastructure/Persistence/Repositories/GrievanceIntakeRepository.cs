@@ -10,7 +10,7 @@ internal sealed class GrievanceIntakeRepository(IWorkflowStore database) : IGrie
 {
     public async Task<GrievanceIntakeQueue> GetQueueAsync(RoleScope scope, CancellationToken cancellationToken)
     {
-        var cases = await Pending(InScope(scope)).AsNoTracking()
+        var cases = await Visible(InScope(scope)).AsNoTracking()
             .OrderBy(item => item.SubmittedAt).ThenBy(item => item.Reference)
             .Select(item => new IntakeSummary(item.Reference, item.Subject, item.Category, item.DepartmentId,
                 item.Status, item.SubmittedAt)).ToArrayAsync(cancellationToken);
@@ -26,22 +26,26 @@ internal sealed class GrievanceIntakeRepository(IWorkflowStore database) : IGrie
     public async Task<GrievanceIntakeDetail?> GetCaseAsync(RoleScope scope, string reference,
         CancellationToken cancellationToken)
     {
-        var item = await Pending(FindCase(scope, reference)).AsNoTracking()
+        var item = await Visible(FindCase(scope, reference)).AsNoTracking()
             .Select(grievance => new
             {
                 Summary = new IntakeSummary(grievance.Reference, grievance.Subject, grievance.Category, grievance.DepartmentId,
                     grievance.Status, grievance.SubmittedAt),
                 grievance.Description,
+                AssignmentId = database.Query<GrievanceAssignment>().Where(a => a.GrievanceId == grievance.Id &&
+                    a.Kind == GrievanceAssignmentKind.CaseOfficer && a.EndedAt == null).Select(a => (Guid?)a.Id).FirstOrDefault(),
+                OfficerId = database.Query<GrievanceAssignment>().Where(a => a.GrievanceId == grievance.Id &&
+                    a.Kind == GrievanceAssignmentKind.CaseOfficer && a.EndedAt == null).Select(a => (Guid?)a.AssigneeId).FirstOrDefault(),
                 CategoryReviewed = database.Query<WorkflowAuditEvent>().Any(entry =>
                     entry.Workflow == "grievance" && entry.Reference == grievance.Reference &&
                     (entry.Action == "Grievance categorized" || entry.Action == "Category confirmed"))
             }).SingleOrDefaultAsync(cancellationToken);
         if (item is null) return null;
 
-        var officers = await EligibleOfficers(item.Summary.DepartmentId).AsNoTracking()
+        var officers = await EligibleOfficers(item.Summary.DepartmentId).Where(u => u.Id != item.OfficerId).AsNoTracking()
             .OrderBy(user => user.DisplayName).ThenBy(user => user.Email)
             .Select(user => new IntakeOfficer(user.Id, user.DisplayName, user.Email)).ToArrayAsync(cancellationToken);
-        return new(item.Summary, item.Description, officers, item.CategoryReviewed);
+        return new(item.Summary, item.Description, officers, item.CategoryReviewed, item.AssignmentId);
     }
 
     public Task<int> AcknowledgeSubmittedAsync(RoleScope scope, string reference, CancellationToken cancellationToken) =>
@@ -83,7 +87,10 @@ internal sealed class GrievanceIntakeRepository(IWorkflowStore database) : IGrie
     {
         var eligible = EligibleOfficers(departmentId).Where(user => user.Id == officerId);
         return database.SetGrievanceStatusAsync(FindCase(scope, reference).Where(item =>
-                item.Status == GrievanceStatus.Acknowledged && item.DepartmentId == departmentId && eligible.Any()),
+                item.Status == GrievanceStatus.Acknowledged && item.DepartmentId == departmentId && eligible.Any() &&
+                database.Query<WorkflowAuditEvent>().Any(entry => entry.Workflow == "grievance" &&
+                    entry.Reference == item.Reference &&
+                    (entry.Action == "Grievance categorized" || entry.Action == "Category confirmed"))),
             GrievanceStatus.Assigned, cancellationToken);
     }
 
@@ -95,6 +102,27 @@ internal sealed class GrievanceIntakeRepository(IWorkflowStore database) : IGrie
     private IQueryable<Grievance> InScope(RoleScope scope) =>
         database.Query<Grievance>().Where(item => scope.OrganizationWide ||
             (item.DepartmentId.HasValue && scope.DepartmentIds.Contains(item.DepartmentId.Value)));
+
+    private static IQueryable<Grievance> Visible(IQueryable<Grievance> cases) =>
+        cases.Where(item => item.Status == GrievanceStatus.Submitted || item.Status == GrievanceStatus.Acknowledged ||
+            item.Status == GrievanceStatus.Assigned || item.Status == GrievanceStatus.Investigating);
+
+    public async Task<Guid?> ReplaceAsync(RoleScope scope, IntakeAssignmentCase item, Guid assignmentId,
+        Guid officerId, CancellationToken token)
+    {
+        var eligible = EligibleOfficers(item.DepartmentId).Where(user => user.Id == officerId);
+        var current = database.Query<GrievanceAssignment>().Where(a => a.Id == assignmentId &&
+            a.GrievanceId == item.Id && a.Kind == GrievanceAssignmentKind.CaseOfficer &&
+            a.EndedAt == null && a.AssigneeId != officerId);
+        // Lock the case first, then compare-and-end exactly the assignment shown to intake.
+        var locked = await database.SetGrievanceStatusAsync(InScope(scope).Where(g => g.Id == item.Id &&
+            g.Status == item.Status && g.DepartmentId == item.DepartmentId && eligible.Any()), item.Status, token);
+        if (locked != 1) return null;
+        var previous = await current.Select(a => (Guid?)a.AssigneeId).SingleOrDefaultAsync(token);
+        if (previous is null) return null;
+        var ended = await current.ExecuteUpdateAsync(set => set.SetProperty(a => a.EndedAt, DateTimeOffset.UtcNow), token);
+        return ended == 1 ? previous : null;
+    }
 
     private static IQueryable<Grievance> Pending(IQueryable<Grievance> cases) =>
         cases.Where(item => item.Status == GrievanceStatus.Submitted || item.Status == GrievanceStatus.Acknowledged);

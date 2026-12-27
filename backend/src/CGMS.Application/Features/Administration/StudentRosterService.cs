@@ -1,4 +1,5 @@
 using CGMS.Application.Common.Interfaces;
+using CGMS.Application.Features.Audit;
 using CGMS.Application.Common.Models;
 using CGMS.Application.Features.Authentication;
 using CGMS.Domain.Entities;
@@ -7,13 +8,13 @@ using static CGMS.Application.Common.Models.WorkflowResult;
 
 namespace CGMS.Application.Features.Administration;
 
-public sealed class StudentRosterService(IWorkflowStore database)
+public sealed class StudentRosterService(IWorkflowStore database, WorkflowAuditService audit)
 {
     public static IReadOnlyList<string> Faculties { get; } = Array.AsReadOnly(new[] { "BCA-IT", "MCA-IT", "BBA", "MBA", "BIT" });
 
-    public async Task<WorkflowResult> ListAsync(CancellationToken cancellationToken) =>
-        Success(await database.Query<StudentRosterEntry>().AsNoTracking().OrderBy(student => student.StudentNumber)
-            .Select(student => new { student.StudentNumber, student.DisplayName, student.Email, student.Faculty })
+    public async Task<WorkflowResult> ListAsync(CancellationToken cancellationToken, bool archived = false) =>
+        Success(await database.Query<StudentRosterEntry>().AsNoTracking().Where(s => s.Archived == archived).OrderBy(student => student.StudentNumber)
+            .Select(student => new { student.Id, student.StudentNumber, student.DisplayName, student.Email, student.Faculty })
             .ToArrayAsync(cancellationToken));
 
     public Task<WorkflowResult> AddAsync(CreateRequest request, CancellationToken cancellationToken) =>
@@ -57,9 +58,10 @@ public sealed class StudentRosterService(IWorkflowStore database)
 
         var existing = await database.Query<StudentRosterEntry>().AsNoTracking()
             .Where(item => studentNumbers.Contains(item.StudentNumber) || emails.Contains(item.NormalizedEmail))
-            .Select(item => new { item.StudentNumber, item.Email, item.NormalizedEmail }).ToArrayAsync(cancellationToken);
+            .Select(item => new { item.StudentNumber, item.Email, item.NormalizedEmail, item.Archived }).ToArrayAsync(cancellationToken);
         foreach (var entry in existing)
         {
+            if (entry.Archived) return Conflict("That student ID or email belongs to an archived student.");
             if (studentNumbers.Contains(entry.StudentNumber)) return Conflict($"Student ID {entry.StudentNumber} is already on the roster.");
             if (emails.Contains(entry.NormalizedEmail)) return Conflict($"{entry.Email} already has a student roster entry.");
         }
@@ -80,7 +82,70 @@ public sealed class StudentRosterService(IWorkflowStore database)
 
         if (importing) return Success(new { Count = students.Count });
         var entity = students[0];
-        return Created(new { entity.StudentNumber, entity.DisplayName, entity.Email, entity.Faculty }, entity.StudentNumber);
+        return Created(new { entity.Id, entity.StudentNumber, entity.DisplayName, entity.Email, entity.Faculty }, entity.StudentNumber);
+    }
+
+    public async Task<WorkflowResult> ChangeAsync(RoleScope actor, Guid id, CreateRequest? request, CancellationToken token)
+    {
+        var row = await database.Query<StudentRosterEntry>().SingleOrDefaultAsync(s => s.Id == id && !s.Archived, token);
+        if (row is null) return Missing("This student is no longer on the active roster.");
+        if (request is null)
+        {
+            // Retain the original identity for case history and prevent ID reuse.
+            audit.Record(actor, "administration", "Student archived", "Student", id.ToString(),
+                new WorkflowAuditService.Change("Student ID", row.StudentNumber));
+            row.Archived = true;
+        }
+        else
+        {
+            var email = request.Email?.Trim();
+            var normalized = AccountLogin.NormalizeEmail(email);
+            var name = request.DisplayName?.Trim();
+            var faculty = Faculties.FirstOrDefault(f => f.Equals(request.Faculty?.Trim(), StringComparison.OrdinalIgnoreCase));
+            var number = StudentRosterEntry.NormalizeStudentNumber(request.StudentNumber);
+            if (normalized is null || email is null || number is null || faculty is null ||
+                name is not { Length: > 0 and <= 200 } || name.Contains('\0'))
+                return Invalid("Check the student ID, name, email and faculty.");
+            audit.Record(actor, "administration", "Student roster entry edited", "Student", id.ToString(),
+                new("Student ID", number, row.StudentNumber), new("Name", name, row.DisplayName),
+                new("Email", email, row.Email), new("Faculty", faculty, row.Faculty));
+            row.StudentNumber = number;
+            row.Email = email;
+            row.NormalizedEmail = normalized;
+            row.DisplayName = name;
+            row.Faculty = faculty;
+        }
+        row.SessionId = null;
+        row.SessionLastSeenAt = null;
+        row.CodeHash = null;
+        row.CodeRequestedAt = null;
+        row.VerificationVersion = Guid.NewGuid();
+        try { await database.SaveChangesAsync(token); }
+        catch (PersistenceException e) when (e.Error == PersistenceError.Duplicate)
+        {
+            return Conflict("That student ID or email is already reserved.");
+        }
+        catch (PersistenceException e) when (e.Error == PersistenceError.ConcurrentWrite)
+        {
+            return Conflict("The student changed. Refresh and try again.");
+        }
+        return Success(new { row.Id, row.StudentNumber, row.DisplayName, row.Email, row.Faculty });
+    }
+
+    public async Task<WorkflowResult> RestoreAsync(RoleScope actor, Guid id, CancellationToken token)
+    {
+        var row = await database.Query<StudentRosterEntry>().SingleOrDefaultAsync(s => s.Id == id && s.Archived, token);
+        if (row is null) return Missing("No archived entry found.");
+        row.Archived = false;
+        row.VerificationVersion = Guid.NewGuid();
+        audit.Record(actor, "administration", "Student restored", "Student", id.ToString(),
+            new WorkflowAuditService.Change("Student ID", row.StudentNumber));
+        try { await database.SaveChangesAsync(token); }
+        catch (PersistenceException e) when (e.Error == PersistenceError.ConcurrentWrite)
+        {
+            return Conflict("The entry changed. Refresh the roster.");
+        }
+        return Success(new { row.Id });
     }
 
     public sealed record CreateRequest(string? StudentNumber, string? DisplayName, string? Email, string? Faculty);

@@ -7,14 +7,14 @@ using Microsoft.EntityFrameworkCore;
 
 namespace CGMS.Application.Features.Authentication;
 
-public sealed class StudentVerificationService(IWorkflowStore database, IPasswordHashService hashes, IStudentVerificationMailer mail)
+public sealed class StudentVerificationService(IWorkflowStore database, IPasswordHashService hashes, IStudentVerificationMailer mail, TimeProvider clock)
 {
     public bool IsEnabled => mail.IsEnabled;
 
     public async Task RequestCodeAsync(string studentNumber, CancellationToken cancellationToken)
     {
         var student = await FindAsync(studentNumber, cancellationToken);
-        var now = DateTimeOffset.UtcNow;
+        var now = clock.GetUtcNow();
         if (student is null || student.CodeRequestedAt > now.AddMinutes(-1)) return;
 
         var code = RandomNumberGenerator.GetInt32(1_000_000).ToString("D6", CultureInfo.InvariantCulture);
@@ -25,28 +25,44 @@ public sealed class StudentVerificationService(IWorkflowStore database, IPasswor
             await mail.SendCodeAsync(student.Email, code, cancellationToken);
     }
 
-    public async Task<Guid?> VerifyAsync(string studentNumber, string code, CancellationToken cancellationToken)
+    public async Task<(Guid StudentId, Guid SessionId)?> VerifyAsync(string studentNumber, string code, Func<DateTimeOffset, bool> allowAttempt, CancellationToken cancellationToken)
     {
         var student = await FindAsync(studentNumber, cancellationToken);
         if (student is null || student.CodeHash is null ||
-            student.CodeRequestedAt <= DateTimeOffset.UtcNow.AddMinutes(-10) || student.FailedAttempts >= 5)
+            student.CodeRequestedAt is not { } issued || issued <= clock.GetUtcNow().AddMinutes(-10) || !allowAttempt(issued))
             return null;
 
-        var matches = hashes.Verify(student.CodeHash, code);
-        if (matches) student.CodeHash = null;
-        else student.FailedAttempts++;
-        return await TrySaveAsync(student, cancellationToken) && matches ? student.Id : null;
+        // A wrong guess consumes only the caller's allowance, never the student's code.
+        if (!hashes.Verify(student.CodeHash, code)) return null;
+        student.CodeHash = null;
+        student.SessionId = Guid.NewGuid();
+        student.SessionLastSeenAt = clock.GetUtcNow();
+        return await TrySaveAsync(student, cancellationToken)
+            ? (student.Id, student.SessionId!.Value) : null;
     }
 
-    public async Task<RoleScope?> GetScopeAsync(Guid studentId, CancellationToken cancellationToken)
+    public async Task<(RoleScope Scope, DateTimeOffset IdleDeadline)?> GetSessionAsync(
+        Guid studentId, Guid sessionId, TimeSpan idle, bool touch, CancellationToken cancellationToken)
     {
-        var student = await database.Query<StudentRosterEntry>().AsNoTracking().SingleOrDefaultAsync(
-            item => item.Id == studentId, cancellationToken);
-        return student is null ? null : new(student.Id, student.DisplayName, false, [student.DepartmentId]);
+        var now = clock.GetUtcNow();
+        var active = database.Query<StudentRosterEntry>().Where(s => !s.Archived && s.Id == studentId &&
+            s.SessionId == sessionId && s.SessionLastSeenAt > now - idle);
+        // Passive session checks must never extend activity. Never revive an expired or revoked session.
+        if (touch)
+            await active.Where(s => s.SessionLastSeenAt < now).ExecuteUpdateAsync(
+                set => set.SetProperty(s => s.SessionLastSeenAt, now), cancellationToken);
+        var student = await active.AsNoTracking().SingleOrDefaultAsync(cancellationToken);
+        if (student?.SessionLastSeenAt is not { } seen) return null;
+        return (new RoleScope(student.Id, student.DisplayName, false, [student.DepartmentId]), seen + idle);
     }
+
+    public Task RevokeAsync(Guid studentId, Guid sessionId, CancellationToken cancellationToken) =>
+        database.Query<StudentRosterEntry>().Where(s => s.Id == studentId && s.SessionId == sessionId)
+            .ExecuteUpdateAsync(set => set.SetProperty(s => s.SessionId, (Guid?)null)
+                .SetProperty(s => s.SessionLastSeenAt, (DateTimeOffset?)null), cancellationToken);
 
     private Task<StudentRosterEntry?> FindAsync(string studentNumber, CancellationToken cancellationToken) =>
-        database.Query<StudentRosterEntry>().SingleOrDefaultAsync(item => item.StudentNumber == studentNumber, cancellationToken);
+        database.Query<StudentRosterEntry>().SingleOrDefaultAsync(item => !item.Archived && item.StudentNumber == studentNumber, cancellationToken);
 
     private async Task<bool> TrySaveAsync(StudentRosterEntry student, CancellationToken cancellationToken)
     {

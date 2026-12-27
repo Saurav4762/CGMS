@@ -19,5 +19,8 @@ public sealed class StudentRosterEntry
     public DateTimeOffset? CodeRequestedAt { get; set; }
     public string? CodeHash { get; set; }
     public int FailedAttempts { get; set; }
+    public bool Archived { get; set; }
+    public DateTimeOffset? SessionLastSeenAt { get; set; }
+    public Guid? SessionId { get; set; }
     public Guid VerificationVersion { get; set; } = Guid.NewGuid();
 }

@@ -11,7 +11,13 @@ export function useSessionTimeout(signedIn: boolean, onExpired: () => void, sess
     if (!signedIn) return
 
     const controller = new AbortController()
-    let expiresAt = Date.now() + idleTimeout
+    let localDeadline = Date.now() + idleTimeout
+    let expiresAt = localDeadline
+    const student = sessionPath === '/api/student-grievances'
+    function expire() {
+      if (student) void writeWithCsrf(sessionPath + '/sign-out').catch(() => undefined)
+      onExpired()
+    }
     let checkTimer: number | undefined
     let activityTimer: number | undefined
     let checking = false
@@ -25,15 +31,16 @@ export function useSessionTimeout(signedIn: boolean, onExpired: () => void, sess
 
     async function checkSession() {
       if (checking || controller.signal.aborted) return
+      if (student && Date.now() >= localDeadline) return expire()
       checking = true
       try {
         const response = await fetch(sessionPath + '/session', { cache: 'no-store', signal: controller.signal })
-        if (response.status === 401) return onExpired()
+        if (response.status === 401) return expire()
         if (!response.ok) throw new Error('Couldn’t check the session.')
         const { expiresInMs } = await response.json() as { expiresInMs: number }
-        expiresAt = Date.now() + expiresInMs
+        expiresAt = Math.min(Date.now() + expiresInMs, student ? localDeadline : Infinity)
       } catch {
-        if (!controller.signal.aborted && Date.now() >= expiresAt) return onExpired()
+        if (!controller.signal.aborted && Date.now() >= expiresAt) return expire()
       } finally {
         checking = false
       }
@@ -46,7 +53,7 @@ export function useSessionTimeout(signedIn: boolean, onExpired: () => void, sess
       try {
         const response = await writeWithCsrf(sessionPath + '/activity')
         if (controller.signal.aborted) return
-        if (response.status === 401) return onExpired()
+        if (response.status === 401) return expire()
         if (response.ok) {
           expiresAt = Date.now() + idleTimeout
           scheduleCheck()
@@ -57,6 +64,8 @@ export function useSessionTimeout(signedIn: boolean, onExpired: () => void, sess
     }
 
     function recordActivity() {
+      if (student && Date.now() >= localDeadline) return expire()
+      localDeadline = Date.now() + idleTimeout
       if (activityTimer !== undefined) return
       const delay = activityInterval - (Date.now() - lastActivitySent)
       if (delay <= 0) void sendActivity()

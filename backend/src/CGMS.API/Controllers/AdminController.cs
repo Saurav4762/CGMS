@@ -106,7 +106,7 @@ public sealed class AdminController(AdministrationService service, GrievanceCate
     [ValidateCsrf]
     public async Task<IActionResult> AssignRoleAsync(Guid userId, AssignRoleRequest request,
         CancellationToken cancellationToken) =>
-        Respond(await service.AssignRoleAsync(userId, request, cancellationToken));
+        Respond(await service.AssignRoleAsync(AdministratorActor(), userId, request, cancellationToken));
 
     [HttpPost("users/{userId:guid}/roles/revoke")]
     [RequestSizeLimit(8_192)]

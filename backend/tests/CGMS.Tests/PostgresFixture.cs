@@ -11,6 +11,7 @@ namespace CGMS.Tests;
 
 public sealed class PostgresFixture : IAsyncLifetime
 {
+    public string ConnectionString { get; private set; } = "";
     private ServiceProvider? services;
 
     public async Task InitializeAsync()
@@ -21,6 +22,7 @@ public sealed class PostgresFixture : IAsyncLifetime
             throw new InvalidOperationException("Tests require a local PostgreSQL connection to the postgres database.");
         connection.Database = $"cgms_tests_{Guid.NewGuid():N}";
 
+        ConnectionString = connection.ConnectionString;
         var configuration = new ConfigurationBuilder().Build();
         var provider = new ServiceCollection().AddLogging().AddApplication()
             .AddInfrastructure(connection.ConnectionString)

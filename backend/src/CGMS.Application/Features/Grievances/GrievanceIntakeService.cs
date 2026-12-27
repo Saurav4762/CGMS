@@ -20,7 +20,7 @@ public sealed class GrievanceIntakeService(IGrievanceIntakeRepository intake, IW
         var item = await intake.GetCaseAsync(scope, reference, cancellationToken);
         if (item is null) return CaseUnavailable();
         var targets = await deadlines.GetGrievanceTargetsAsync(item.Case.SubmittedAt, cancellationToken);
-        return Success(new { item.Case, item.Description, item.Officers, item.CategoryReviewed, Targets = targets });
+        return Success(new { item.Case, item.Description, item.Officers, item.CategoryReviewed, item.AssignmentId, Targets = targets });
     }
 
     public async Task<WorkflowResult> AcknowledgeAsync(RoleScope scope, string reference,
@@ -113,7 +113,9 @@ public sealed class GrievanceIntakeService(IGrievanceIntakeRepository intake, IW
             return CaseUnavailable();
         }
 
-        if (selected.Status != GrievanceStatus.Acknowledged || selected.DepartmentId != request.DepartmentId)
+        var replacing = selected.Status is GrievanceStatus.Assigned or GrievanceStatus.Investigating;
+        if ((!replacing && selected.Status != GrievanceStatus.Acknowledged) ||
+            replacing != request.AssignmentId.HasValue || selected.DepartmentId != request.DepartmentId)
         {
             return CaseChanged();
         }
@@ -127,12 +129,21 @@ public sealed class GrievanceIntakeService(IGrievanceIntakeRepository intake, IW
         await using var transaction = await database.BeginTransactionAsync(cancellationToken);
         try
         {
-            var updated = await intake.MarkAcknowledgedCaseAssignedAsync(scope, reference, officer.Id, selected.DepartmentId,
-                cancellationToken);
-            if (updated == 0)
+            Guid? previous = null;
+            if (request.AssignmentId is Guid current)
             {
+                previous = await intake.ReplaceAsync(scope, selected, current, officer.Id, cancellationToken);
+                if (previous is null) return CaseChanged();
+            }
+            else if (await intake.MarkAcknowledgedCaseAssignedAsync(scope, reference, officer.Id,
+                selected.DepartmentId, cancellationToken) == 0)
+            {
+                var currentCase = await intake.GetCaseAsync(scope, reference, cancellationToken);
+                if (currentCase is { CategoryReviewed: false, Case.Status: GrievanceStatus.Acknowledged })
+                    return Conflict("Confirm the category before assigning an officer.");
                 return CaseChanged();
             }
+            var status = replacing ? selected.Status.ToString() : "Assigned";
 
             var assignment = new GrievanceAssignment
             {
@@ -142,12 +153,12 @@ public sealed class GrievanceIntakeService(IGrievanceIntakeRepository intake, IW
                 Kind = GrievanceAssignmentKind.CaseOfficer
             };
             intake.AddAssignment(assignment);
-            audit.Grievance(scope, "Case officer assigned", reference,
-                new("Case officer", officer.DisplayName), new("Officer ID", officer.Id.ToString()),
-                new("Status", "Assigned", "Acknowledged"));
+            audit.Grievance(scope, replacing ? "Case officer reassigned" : "Case officer assigned", reference,
+                new("Case officer", officer.DisplayName), new("Officer ID", officer.Id.ToString(), previous?.ToString()),
+                new("Status", status, selected.Status.ToString()));
             await database.SaveChangesAsync(cancellationToken);
             await transaction.CommitAsync(cancellationToken);
-            return Success(new { OfficerName = officer.DisplayName, Status = "Assigned" });
+            return Success(new { OfficerName = officer.DisplayName, Status = status });
         }
         catch (PersistenceException exception) when (exception is
             { Error: PersistenceError.Duplicate or PersistenceError.MissingReference })
@@ -164,5 +175,5 @@ public sealed class GrievanceIntakeService(IGrievanceIntakeRepository intake, IW
 
     public sealed record CategorizeRequest(string? Category, [property: JsonRequired] Guid? DepartmentId,
         [property: JsonRequired] Guid? PreviousDepartmentId, [property: JsonRequired] string? PreviousCategory);
-    public sealed record AssignRequest(Guid OfficerId, [property: JsonRequired] Guid? DepartmentId);
+    public sealed record AssignRequest(Guid OfficerId, [property: JsonRequired] Guid? DepartmentId, Guid? AssignmentId = null);
 }

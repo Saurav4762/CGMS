@@ -94,7 +94,9 @@ public sealed class GrievanceCaseService(IWorkflowStore database, WorkflowAuditS
         var updated = await database.SetGrievanceStatusAsync(cases.Where(item => item.Id == caseId &&
                 (item.Status == GrievanceStatus.Assigned || item.Status == GrievanceStatus.Investigating)),
                 status, cancellationToken);
-        if (updated == 0)
+        // A waiting UPDATE can see an old assignment snapshot. Re-read after acquiring
+        // the case lock so a committed handover invalidates this write before it is saved.
+        if (updated == 0 || !await cases.AnyAsync(item => item.Id == caseId, cancellationToken))
         {
             return Conflict("This case changed or has been submitted for review. Refresh and try again.");
         }

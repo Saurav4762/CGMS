@@ -103,6 +103,8 @@ export function GrievanceIntakePage({
                         <option value="">All statuses</option>
                         <option value="Submitted">Submitted</option>
                         <option value="Acknowledged">Acknowledged</option>
+                        <option value="Assigned">Assigned</option>
+                        <option value="Investigating">Investigating</option>
                       </select>
                     </label>
                   </>

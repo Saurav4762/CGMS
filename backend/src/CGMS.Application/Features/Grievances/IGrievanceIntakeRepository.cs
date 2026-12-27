@@ -19,13 +19,14 @@ public interface IGrievanceIntakeRepository
     Task<IntakeAssignee?> FindEligibleAssigneeAsync(Guid officerId, Guid? departmentId, CancellationToken cancellationToken);
     Task<int> MarkAcknowledgedCaseAssignedAsync(RoleScope scope, string reference, Guid officerId, Guid? departmentId,
         CancellationToken cancellationToken);
+    Task<Guid?> ReplaceAsync(RoleScope scope, IntakeAssignmentCase item, Guid assignmentId, Guid officerId, CancellationToken token);
     void AddAssignment(GrievanceAssignment assignment);
 }
 
 public sealed record GrievanceIntakeQueue(IntakeSummary[] Cases, IntakeDepartment[] Departments, bool AllowsUnassigned,
     GrievanceCategoryOption[] Categories);
 public sealed record GrievanceCategoryOption(Guid Id, string Name, Guid? DepartmentId);
-public sealed record GrievanceIntakeDetail(IntakeSummary Case, string Description, IntakeOfficer[] Officers, bool CategoryReviewed);
+public sealed record GrievanceIntakeDetail(IntakeSummary Case, string Description, IntakeOfficer[] Officers, bool CategoryReviewed, Guid? AssignmentId);
 public sealed record IntakeSummary(string Reference, string Subject, string? Category, Guid? DepartmentId,
     [property: JsonConverter(typeof(JsonStringEnumConverter<GrievanceStatus>))] GrievanceStatus Status,
     DateTimeOffset SubmittedAt);

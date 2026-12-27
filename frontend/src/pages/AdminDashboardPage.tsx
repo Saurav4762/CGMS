@@ -218,7 +218,7 @@ export function AdminDashboardPage({
         title={editor.user.isActive ? 'Deactivate staff' : 'Reactivate staff'}
         submitLabel={editor.user.isActive ? 'Deactivate staff' : 'Reactivate staff'}
         description={editor.user.isActive
-          ? `${editor.user.displayName} will lose access. Their roles and history will be kept. Reassign any open tasks that need attention.`
+          ? `${editor.user.displayName} will lose access. Their roles and history will be kept. Review ${editor.user.openCases} open officer cases and ${editor.user.openTasks} incomplete tasks for reassignment.`
           : `${editor.user.displayName} will regain access with their saved roles.`}
         onClose={() => setEditor(null)} onSubmit={async () => {
           const result = await setStaffActive(editor.user.id, !editor.user.isActive)

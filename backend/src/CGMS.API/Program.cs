@@ -67,19 +67,21 @@ builder.Services.AddAntiforgery(options =>
         ? CookieSecurePolicy.SameAsRequest
         : CookieSecurePolicy.Always;
 });
+builder.Services.AddMemoryCache();
+builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddRateLimiter(options =>
 {
     options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
     options.AddPolicy(StudentGrievancesController.CodeRequestLimit, context => RateLimitPartition.GetFixedWindowLimiter(
         context.Connection.RemoteIpAddress?.ToString() ?? "unknown", _ => new FixedWindowRateLimiterOptions
         {
-            PermitLimit = 8,
+            PermitLimit = 240,
             Window = TimeSpan.FromMinutes(10)
         }));
     options.AddPolicy(StudentGrievancesController.CodeAttemptLimit, context => RateLimitPartition.GetFixedWindowLimiter(
         context.Connection.RemoteIpAddress?.ToString() ?? "unknown", _ => new FixedWindowRateLimiterOptions
         {
-            PermitLimit = 20,
+            PermitLimit = 300,
             Window = TimeSpan.FromMinutes(5)
         }));
     options.AddPolicy(StaffInvitationsController.AcceptanceRateLimit, context => RateLimitPartition.GetFixedWindowLimiter(

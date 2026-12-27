@@ -57,10 +57,12 @@ export function IntakeCasePanel({ reference, departments, categories, allowsUnas
   const item = details.case
   const department = departments.find((entry) => entry.id === item.departmentId)
   const activeCategory = categories.find((entry) => entry.name === item.category)
+  const reassign = !!details.assignmentId
+  const action = reassign ? 'Reassign officer' : 'Assign officer'
   const submitted = item.status === 'Submitted'
   const needsReview = activeCategory && !details.categoryReviewed
   const categorizeNext = !submitted && (!activeCategory || needsReview) && categories.length > 0
-  const nextAction = submitted ? 'Acknowledge receipt of this grievance.'
+  const nextAction = reassign ? 'Choose another eligible officer. Investigation history will be kept.' : submitted ? 'Acknowledge receipt of this grievance.'
     : needsReview ? 'Confirm the submitted category or choose a different one.'
     : categorizeNext ? 'Choose a category and check the department before assigning an officer.'
       : details.officers.length ? 'Assign a case officer to investigate.'
@@ -76,11 +78,11 @@ export function IntakeCasePanel({ reference, departments, categories, allowsUnas
           onClick={() => {
             setDestination(item.departmentId ?? '')
             setEditor('category')
-          }} disabled={acknowledging || categories.length === 0}>
+          }} disabled={reassign || acknowledging || categories.length === 0}>
           {needsReview ? 'Review category' : item.category ? 'Change category or department' : 'Categorize'}
         </button>
         {!submitted && <button className={categorizeNext ? 'secondary-button' : 'primary-button'} type="button"
-          onClick={() => setEditor('assign')} disabled={details.officers.length === 0}>Assign officer</button>}
+          onClick={() => setEditor('assign')} disabled={(!reassign && !details.categoryReviewed) || details.officers.length === 0}>{action}</button>}
       </GrievanceNextAction>
       {error && <p className="notice grievance-action-notice" role="alert">{error}</p>}
       {categories.length === 0 && <p className="field-hint grievance-action-notice">Ask a System Administrator to add an active grievance category.</p>}
@@ -128,9 +130,9 @@ export function IntakeCasePanel({ reference, departments, categories, allowsUnas
         </FormDialog>
       )}
       {editor === 'assign' && (
-        <FormDialog title="Assign case officer" submitLabel="Assign officer" description={item.reference}
+        <FormDialog title={action} submitLabel={action} description={item.reference}
           onClose={() => setEditor(null)} onSubmit={async (fields) => {
-            const result = await assignCase(item, String(fields.get('officer') ?? ''))
+            const result = await assignCase(item, String(fields.get('officer') ?? ''), details.assignmentId)
             onChanged(`Assigned ${item.reference} to ${result.officerName}.`)
           }}>
           <div className="field">

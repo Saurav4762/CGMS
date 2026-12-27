@@ -208,12 +208,10 @@ department contact details in the admin workspace.
 
 ## Grievance intake queue
 
-Grievance Intake Officers see submitted and acknowledged cases in their granted
-departments. Organization-wide officers can also triage unassigned cases.
-After acknowledgment, assign the case to an active Case Officer whose grant
-covers its department. An unassigned case can go to an organization-wide Case
-Officer. Assignment records the officer and who assigned them, then moves the
-case out of the intake queue.
+Intake officers see submitted, acknowledged, assigned and investigating cases within their grants.
+Acknowledge and confirm the category before assigning. To replace an officer, include the
+current detail response’s `assignmentId` with the replacement officer and department.
+Stale assignments return a conflict. Reassignment preserves status and logs both officers.
 
 | Request | Behavior |
 | --- | --- |
@@ -361,9 +359,9 @@ email with a one-time code to use the grievance portal.
 
 Open **Submit or track a student grievance** on the sign-in page. Enter the ID and
 the six-digit code delivered to the address recorded by the administrator. The code
-expires after 10 minutes, is single-use, and is limited to five failed attempts.
+expires after 10 minutes, is single-use, and is limited to five attempts per code and client IP.
 A successful verification opens a browser-only student session that expires
-after five minutes of inactivity. A local API restart requires a new verification code.
+after five minutes of inactivity or one hour total. Sign-out revokes the stored session. A local API restart requires a new verification code.
 Students see their own grievances and shared outcomes. New roster records use
 Student Affairs when a grievance category has no destination. Staff filers can
 continue using the signed-in grievance workspace.
@@ -379,3 +377,20 @@ uses that department for new submissions. Unmapped categories and submissions
 left for intake use the ordinary submission department rules. Intake officers
 can override the destination within their department grants. Configure intake
 and case officer coverage for each destination before using it.
+
+## Review 2 deployment notes
+
+Back up PostgreSQL and apply all pending migrations (22 total) before starting the revised API.
+Existing students must verify again. Use PUT /api/admin/student-roster/{id} to edit
+and POST /api/admin/student-roster/{id}/remove to archive. Both require an administrator
+and a CSRF token. Archive preserves case history and reserves the email and student ID.
+List archived students with GET /api/admin/student-roster?archived=true. POST
+/api/admin/student-roster/{id}/restore requires administrator access and CSRF.
+Restoration does not revive sessions. Edit, archive and restore are audited.
+Compliance due dates use the current UTC date as their lower bound (05:45 in Nepal).
+The five-minute staff timeout limits unattended access on shared computers.
+Student inactivity is enforced by SessionLastSeenAt. A one-hour ticket remains usable
+for sign-out after idle expiry. Request quotas are process-local, keyed by student
+and client address. The one-minute cooldown is free against the per-pair quota.
+Use a trusted proxy configuration and shared rate limiting before scaling out.
+The proposal author cannot review, publish or close their own outcome.
