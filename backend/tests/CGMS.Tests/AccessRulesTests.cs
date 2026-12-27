@@ -150,6 +150,48 @@ public sealed class AccessRulesTests(PostgresFixture fixture) : IClassFixture<Po
             item.Reference == member.Id.ToString() && item.Workflow == "administration" && item.ActorId == admin.Id));
     }
 
+    [Fact]
+    public async Task OfficerCannotProposeAfterWaitingForHandover()
+    {
+        await using var handover = fixture.NewScope();
+        await using var officer = fixture.NewScope();
+        var db = handover.ServiceProvider.GetRequiredService<CgmsDbContext>();
+        var writer = officer.ServiceProvider.GetRequiredService<CgmsDbContext>();
+        var dept = NewDepartment(db);
+        var old = NewUser(db, dept.Id);
+        var next = NewUser(db, dept.Id);
+        var intake = NewUser(db, dept.Id);
+        var item = new Grievance { Id = Guid.NewGuid(), FilerId = intake.Id, DepartmentId = dept.Id,
+            Reference = $"GRV-{Guid.NewGuid():N}".ToUpperInvariant(), Subject = "Library", Description = "Test",
+            Status = GrievanceStatus.Assigned };
+        var previous = new GrievanceAssignment { GrievanceId = item.Id, AssignedById = intake.Id,
+            AssigneeId = old.Id, Kind = GrievanceAssignmentKind.CaseOfficer };
+        db.AddRange(item, previous);
+        await db.SaveChangesAsync();
+        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(15));
+        var ct = timeout.Token;
+        await writer.Database.OpenConnectionAsync(ct);
+        var pid = ((NpgsqlConnection)writer.Database.GetDbConnection()).ProcessID;
+        await using var tx = await db.Database.BeginTransactionAsync(ct);
+        await db.Grievances.Where(g => g.Id == item.Id).ExecuteUpdateAsync(s => s.SetProperty(g => g.Status, item.Status), ct);
+        var service = officer.ServiceProvider.GetRequiredService<GrievanceCaseService>();
+        var pending = service.ProposeOutcomeAsync(ForDepartment(old, dept), item.Reference, new("Stale proposal"), ct);
+        // Wait for PostgreSQL to confirm the officer's UPDATE is blocked, not a timing guess.
+        while (!await db.Database.SqlQuery<bool>(
+            $"SELECT pg_backend_pid() = ANY(pg_blocking_pids({pid})) AS \"Value\"").SingleAsync(ct))
+            await Task.Delay(20, ct);
+        previous.EndedAt = DateTimeOffset.UtcNow;
+        await db.SaveChangesAsync(ct);
+        db.Add(new GrievanceAssignment { GrievanceId = item.Id, AssignedById = intake.Id,
+            AssigneeId = next.Id, Kind = GrievanceAssignmentKind.CaseOfficer });
+        await db.SaveChangesAsync(ct);
+        await tx.CommitAsync(ct);
+        Assert.Equal(WorkflowOutcome.Conflict, (await pending).Outcome);
+        await db.Entry(item).ReloadAsync(ct);
+        Assert.Equal(GrievanceStatus.Assigned, item.Status);
+        Assert.False(await db.GrievanceOutcomeProposals.AnyAsync(p => p.GrievanceId == item.Id, ct));
+    }
+
     [Theory]
     [InlineData(GrievanceStatus.Assigned, false)]
     [InlineData(GrievanceStatus.Investigating, true)]
