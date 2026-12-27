@@ -116,6 +116,7 @@ public sealed class StudentRosterService(IWorkflowStore database, WorkflowAuditS
             row.Faculty = faculty;
         }
         row.SessionId = null;
+        row.SessionLastSeenAt = null;
         row.CodeHash = null;
         row.CodeRequestedAt = null;
         row.VerificationVersion = Guid.NewGuid();

@@ -143,13 +143,50 @@ public sealed class HttpReviewTests(PostgresFixture fixture) : IClassFixture<Pos
     }
 
     [Fact]
+    public async Task IdleBrowserCanStillRevokeAnIndependentlyActiveCopy()
+    {
+        using var client = Client();
+        var studentId = (await SeedStudent()).StudentNumber;
+        (await Post(client, Student + "/request-code", new { studentId })).EnsureSuccessStatusCode();
+        var verified = await Post(client, Student + "/verify-code", new { studentId, code = Assert.Single(inbox.Codes) });
+        var cookie = verified.Headers.GetValues("Set-Cookie").Single(v => v.StartsWith("CGMS.StudentVerification="));
+        Assert.Contains("max-age=3600", cookie);
+        using var copy = Client(false);
+        copy.DefaultRequestHeaders.Add("Cookie", cookie.Split(';')[0]);
+        clock.Now = clock.Now.AddMinutes(4);
+        Assert.Equal(HttpStatusCode.OK, (await copy.GetAsync(Student)).StatusCode);
+        clock.Now = clock.Now.AddMinutes(4);
+        Assert.Equal(HttpStatusCode.OK, (await copy.GetAsync(Student)).StatusCode);
+        (await Post(client, Student + "/sign-out", new { })).EnsureSuccessStatusCode();
+        Assert.Equal(HttpStatusCode.Unauthorized, (await copy.GetAsync(Student + "/session")).StatusCode);
+    }
+
+    [Fact]
+    public async Task PassiveChecksDoNotRenewAnIdleSession()
+    {
+        using var client = Client();
+        var studentId = (await SeedStudent()).StudentNumber;
+        (await Post(client, Student + "/request-code", new { studentId })).EnsureSuccessStatusCode();
+        (await Post(client, Student + "/verify-code", new { studentId, code = Assert.Single(inbox.Codes) })).EnsureSuccessStatusCode();
+        clock.Now = clock.Now.AddMinutes(4);
+        Assert.Equal(HttpStatusCode.OK, (await client.GetAsync(Student + "/session")).StatusCode);
+        clock.Now = clock.Now.AddMinutes(1);
+        Assert.Equal(HttpStatusCode.Unauthorized, (await Post(client, Student + "/activity", new { })).StatusCode);
+    }
+
+    [Fact]
     public async Task ActivityCannotExtendTheAbsoluteStudentDeadline()
     {
         using var client = Client();
         var studentId = (await SeedStudent()).StudentNumber;
         (await Post(client, Student + "/request-code", new { studentId })).EnsureSuccessStatusCode();
         (await Post(client, Student + "/verify-code", new { studentId, code = Assert.Single(inbox.Codes) })).EnsureSuccessStatusCode();
-        clock.Now = clock.Now.AddMinutes(59);
+        for (int i = 0; i < 14; i++)
+        {
+            clock.Now = clock.Now.AddMinutes(4);
+            (await Post(client, Student + "/activity", new { })).EnsureSuccessStatusCode();
+        }
+        clock.Now = clock.Now.AddMinutes(3);
         (await Post(client, Student + "/activity", new { })).EnsureSuccessStatusCode();
         clock.Now = clock.Now.AddMinutes(1);
         Assert.Equal(HttpStatusCode.Unauthorized, (await client.GetAsync(Student + "/session")).StatusCode);

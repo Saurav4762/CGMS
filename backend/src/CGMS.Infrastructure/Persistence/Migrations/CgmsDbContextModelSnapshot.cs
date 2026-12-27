@@ -601,6 +601,9 @@ namespace CGMS.Infrastructure.Persistence.Migrations
                     b.Property<Guid?>("SessionId")
                         .HasColumnType("uuid");
 
+                    b.Property<DateTimeOffset?>("SessionLastSeenAt")
+                        .HasColumnType("timestamp with time zone");
+
                     b.Property<string>("StudentNumber")
                         .IsRequired()
                         .HasMaxLength(64)

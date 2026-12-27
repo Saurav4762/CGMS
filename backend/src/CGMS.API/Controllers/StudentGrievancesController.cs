@@ -29,7 +29,7 @@ public sealed class StudentGrievancesController(StudentVerificationService verif
     internal const string CodeAttemptLimit = "StudentCodeAttempt";
     private const string CookieName = "CGMS.StudentVerification";
     private readonly ITimeLimitedDataProtector _sessionProtector =
-        protection.CreateProtector("CGMS.StudentGrievances.Session.v3",
+        protection.CreateProtector("CGMS.StudentGrievances.Session.v4",
             environment.IsDevelopment() ? AccountSession.DevelopmentRunId : "shared").ToTimeLimitedDataProtector();
 
     private bool Enabled => config.GetValue("StudentGrievances:Enabled", environment.IsDevelopment());
@@ -134,18 +134,20 @@ public sealed class StudentGrievancesController(StudentVerificationService verif
 
     private async Task<RoleScope?> ResolveSessionAsync(CancellationToken cancellationToken)
     {
-        var session = await ReadSessionAsync(cancellationToken);
-        if (session is null) return null;
-        WriteSession(session.Value.Ticket);
-        return session.Value.Scope;
+        var session = await ReadSessionAsync(cancellationToken, touch: true);
+        return session?.Scope;
     }
 
-    private async Task<(RoleScope Scope, DateTimeOffset ExpiresAt, Ticket Ticket)?> ReadSessionAsync(CancellationToken cancellationToken)
+    private async Task<(RoleScope Scope, DateTimeOffset ExpiresAt)?> ReadSessionAsync(
+        CancellationToken cancellationToken, bool touch = false)
     {
-        var ticket = ReadTicket(out var expiresAt);
+        var ticket = ReadTicket(out _);
         if (ticket is null) return null;
-        var scope = await verification.GetScopeAsync(ticket.StudentId, ticket.SessionId, cancellationToken);
-        return scope is null ? null : (scope, expiresAt, ticket);
+        var active = await verification.GetSessionAsync(ticket.StudentId, ticket.SessionId,
+            AccountSession.IdleTimeout, touch, cancellationToken);
+        if (active is null) return null;
+        var deadline = active.Value.IdleDeadline;
+        return (active.Value.Scope, deadline < ticket.Deadline ? deadline : ticket.Deadline);
     }
 
     private sealed record Ticket(Guid StudentId, Guid SessionId, DateTimeOffset Deadline);
@@ -175,7 +177,7 @@ public sealed class StudentGrievancesController(StudentVerificationService verif
         var remaining = ticket.Deadline - clock.GetUtcNow();
         if (remaining <= TimeSpan.Zero) return;
         var options = SessionCookie();
-        options.MaxAge = remaining < AccountSession.IdleTimeout ? remaining : AccountSession.IdleTimeout;
+        options.MaxAge = remaining;
         Response.Cookies.Append(CookieName,
             _sessionProtector.Protect(System.Text.Json.JsonSerializer.Serialize(ticket), options.MaxAge.Value), options);
     }
