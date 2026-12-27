@@ -126,7 +126,7 @@ public sealed class AdministrationService(IWorkflowStore database, WorkflowAudit
         return Success(new { UserId = user.Id, user.DepartmentId });
     }
 
-    public async Task<WorkflowResult> AssignRoleAsync(Guid userId, AssignRoleRequest request,
+    public async Task<WorkflowResult> AssignRoleAsync(RoleScope actor, Guid userId, AssignRoleRequest request,
         CancellationToken cancellationToken)
     {
         if (!await CollegeDirectoryUsers(database).AnyAsync(user => user.Id == userId, cancellationToken))
@@ -151,6 +151,8 @@ public sealed class AdministrationService(IWorkflowStore database, WorkflowAudit
             return Invalid("Choose a valid department.");
         }
 
+        audit.Record(actor, "administration", "Staff role granted", "Staff", userId.ToString(),
+            new("Role", roleName), new("Scope", request.DepartmentId?.ToString() ?? "Organization-wide"));
         database.Add(new UserRole
         {
             UserId = userId, RoleId = request.RoleId, DepartmentId = request.DepartmentId
@@ -207,7 +209,7 @@ public sealed class AdministrationService(IWorkflowStore database, WorkflowAudit
 
         var grant = await database.Query<UserRole>().SingleOrDefaultAsync(item => item.UserId == userId &&
             item.RoleId == request.RoleId && item.DepartmentId == request.DepartmentId, cancellationToken);
-        if (grant is not null)
+        if (grant is null) return Missing("This role assignment no longer exists.");
         {
             database.Remove(grant);
             audit.Record(actor, "administration", "Staff role removed", "Staff", user.Id.ToString(),
