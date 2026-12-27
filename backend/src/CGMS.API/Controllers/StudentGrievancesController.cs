@@ -22,7 +22,7 @@ public sealed class StudentGrievancesController(StudentVerificationService verif
     internal const string CodeAttemptLimit = "StudentCodeAttempt";
     private const string CookieName = "CGMS.StudentVerification";
     private readonly ITimeLimitedDataProtector _sessionProtector =
-        protection.CreateProtector("CGMS.StudentGrievances.Session.v2",
+        protection.CreateProtector("CGMS.StudentGrievances.Session.v3",
             environment.IsDevelopment() ? AccountSession.DevelopmentRunId : "shared").ToTimeLimitedDataProtector();
 
     private bool Enabled => config.GetValue("StudentGrievances:Enabled", environment.IsDevelopment());
@@ -39,7 +39,7 @@ public sealed class StudentGrievancesController(StudentVerificationService verif
         if (!verification.IsEnabled) return StatusCode(503, new { Error = "Student verification email is not configured." });
 
         // Clear any previous roster session before starting a new verification.
-        Response.Cookies.Delete(CookieName, SessionCookie());
+        await RevokeAsync();
         await verification.RequestCodeAsync(studentNumber, cancellationToken);
         return Accepted(new { Message = "If the ID is on the roster, check the email registered with your school." });
     }
@@ -59,7 +59,7 @@ public sealed class StudentGrievancesController(StudentVerificationService verif
         var studentId = await verification.VerifyAsync(studentNumber, code, cancellationToken);
         if (studentId is null) return BadRequest(new { Error = "The verification code is invalid or expired. Request a new one if needed." });
 
-        WriteSession(studentId.Value);
+        WriteSession(new Ticket(studentId.Value.StudentId, studentId.Value.SessionId, DateTimeOffset.UtcNow.AddHours(1)));
         return NoContent();
     }
 
@@ -111,9 +111,9 @@ public sealed class StudentGrievancesController(StudentVerificationService verif
 
     [HttpPost("sign-out")]
     [ValidateCsrf]
-    public IActionResult SignOutStudent()
+    public async Task<IActionResult> SignOutStudent()
     {
-        Response.Cookies.Delete(CookieName, SessionCookie());
+        await RevokeAsync();
         return NoContent();
     }
 
@@ -121,28 +121,48 @@ public sealed class StudentGrievancesController(StudentVerificationService verif
     {
         var session = await ReadSessionAsync(cancellationToken);
         if (session is null) return null;
-        WriteSession(session.Value.Scope.UserId);
+        WriteSession(session.Value.Ticket);
         return session.Value.Scope;
     }
 
-    private async Task<(RoleScope Scope, DateTimeOffset ExpiresAt)?> ReadSessionAsync(CancellationToken cancellationToken)
+    private async Task<(RoleScope Scope, DateTimeOffset ExpiresAt, Ticket Ticket)?> ReadSessionAsync(CancellationToken cancellationToken)
     {
-        if (!Request.Cookies.TryGetValue(CookieName, out var session)) return null;
-        string value;
-        DateTimeOffset expiresAt;
-        try { value = _sessionProtector.Unprotect(session, out expiresAt); }
-        catch (CryptographicException) { return null; }
-        if (!Guid.TryParse(value, out var studentId)) return null;
-        var scope = await verification.GetScopeAsync(studentId, cancellationToken);
-        return scope is null ? null : (scope, expiresAt);
+        var ticket = ReadTicket(out var expiresAt);
+        if (ticket is null) return null;
+        var scope = await verification.GetScopeAsync(ticket.StudentId, ticket.SessionId, cancellationToken);
+        return scope is null ? null : (scope, expiresAt, ticket);
     }
 
-    private void WriteSession(Guid studentId)
+    private sealed record Ticket(Guid StudentId, Guid SessionId, DateTimeOffset Deadline);
+
+    private Ticket? ReadTicket(out DateTimeOffset expiresAt)
     {
+        expiresAt = default;
+        if (!Request.Cookies.TryGetValue(CookieName, out var session)) return null;
+        try
+        {
+            var value = _sessionProtector.Unprotect(session, out expiresAt);
+            var ticket = System.Text.Json.JsonSerializer.Deserialize<Ticket>(value);
+            return ticket?.Deadline > DateTimeOffset.UtcNow ? ticket : null;
+        }
+        catch (CryptographicException) { return null; }
+    }
+
+    private async Task RevokeAsync()
+    {
+        if (ReadTicket(out _) is { } ticket)
+            await verification.RevokeAsync(ticket.StudentId, ticket.SessionId, HttpContext.RequestAborted);
+        Response.Cookies.Delete(CookieName, SessionCookie());
+    }
+
+    private void WriteSession(Ticket ticket)
+    {
+        var remaining = ticket.Deadline - DateTimeOffset.UtcNow;
+        if (remaining <= TimeSpan.Zero) return;
         var options = SessionCookie();
-        options.MaxAge = AccountSession.IdleTimeout;
+        options.MaxAge = remaining < AccountSession.IdleTimeout ? remaining : AccountSession.IdleTimeout;
         Response.Cookies.Append(CookieName,
-            _sessionProtector.Protect(studentId.ToString("D"), AccountSession.IdleTimeout), options);
+            _sessionProtector.Protect(System.Text.Json.JsonSerializer.Serialize(ticket), options.MaxAge.Value), options);
     }
 
     private CookieOptions SessionCookie() => new()

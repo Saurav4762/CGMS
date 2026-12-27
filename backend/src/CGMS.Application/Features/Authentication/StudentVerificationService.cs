@@ -25,7 +25,7 @@ public sealed class StudentVerificationService(IWorkflowStore database, IPasswor
             await mail.SendCodeAsync(student.Email, code, cancellationToken);
     }
 
-    public async Task<Guid?> VerifyAsync(string studentNumber, string code, CancellationToken cancellationToken)
+    public async Task<(Guid StudentId, Guid SessionId)?> VerifyAsync(string studentNumber, string code, CancellationToken cancellationToken)
     {
         var student = await FindAsync(studentNumber, cancellationToken);
         if (student is null || student.CodeHash is null ||
@@ -33,17 +33,26 @@ public sealed class StudentVerificationService(IWorkflowStore database, IPasswor
             return null;
 
         var matches = hashes.Verify(student.CodeHash, code);
-        if (matches) student.CodeHash = null;
+        if (matches)
+        {
+            student.CodeHash = null;
+            student.SessionId = Guid.NewGuid();
+        }
         else student.FailedAttempts++;
-        return await TrySaveAsync(student, cancellationToken) && matches ? student.Id : null;
+        return await TrySaveAsync(student, cancellationToken) && matches
+            ? (student.Id, student.SessionId!.Value) : null;
     }
 
-    public async Task<RoleScope?> GetScopeAsync(Guid studentId, CancellationToken cancellationToken)
+    public async Task<RoleScope?> GetScopeAsync(Guid studentId, Guid sessionId, CancellationToken cancellationToken)
     {
         var student = await database.Query<StudentRosterEntry>().AsNoTracking().SingleOrDefaultAsync(
-            item => item.Id == studentId, cancellationToken);
+            item => item.Id == studentId && item.SessionId == sessionId, cancellationToken);
         return student is null ? null : new(student.Id, student.DisplayName, false, [student.DepartmentId]);
     }
+
+    public Task RevokeAsync(Guid studentId, Guid sessionId, CancellationToken cancellationToken) =>
+        database.Query<StudentRosterEntry>().Where(s => s.Id == studentId && s.SessionId == sessionId)
+            .ExecuteUpdateAsync(set => set.SetProperty(s => s.SessionId, (Guid?)null), cancellationToken);
 
     private Task<StudentRosterEntry?> FindAsync(string studentNumber, CancellationToken cancellationToken) =>
         database.Query<StudentRosterEntry>().SingleOrDefaultAsync(item => item.StudentNumber == studentNumber, cancellationToken);
