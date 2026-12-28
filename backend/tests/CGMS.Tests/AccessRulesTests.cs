@@ -270,7 +270,7 @@ public sealed class AccessRulesTests(PostgresFixture fixture) : IClassFixture<Po
         var department = NewDepartment(db);
         var row = new StudentRosterEntry { Id = Guid.NewGuid(), DisplayName = "Original", StudentNumber = "0009",
             Email = "student@example.test", NormalizedEmail = "STUDENT@EXAMPLE.TEST", DepartmentId = department.Id,
-            SessionId = Guid.NewGuid(), CodeHash = "pending" };
+            Faculty = "BIT", SessionId = Guid.NewGuid(), CodeHash = "pending" };
         db.Add(row);
         db.Add(new Grievance { StudentRosterEntryId = row.Id, Subject = "Library", Description = "Record",
             Reference = $"GRV-{Guid.NewGuid():N}".ToUpperInvariant(), DepartmentId = department.Id });
@@ -278,6 +278,11 @@ public sealed class AccessRulesTests(PostgresFixture fixture) : IClassFixture<Po
         var actor = ForDepartment(NewUser(db, department.Id), department);
         await db.SaveChangesAsync();
         var roster = scope.ServiceProvider.GetRequiredService<StudentRosterService>();
+        var sessionId = row.SessionId;
+        Assert.Equal(WorkflowOutcome.Succeeded, (await roster.ChangeAsync(actor, row.Id,
+            new("0009", "Original", "student@example.test", "bit"), default)).Outcome);
+        Assert.Equal(sessionId, row.SessionId);
+        Assert.Equal("pending", row.CodeHash);
         Assert.Equal(WorkflowOutcome.Succeeded, (await roster.ChangeAsync(actor, row.Id,
             new("0009", "Updated", "changed@example.test", "BIT"), default)).Outcome);
         Assert.Null(row.SessionId);
@@ -287,8 +292,15 @@ public sealed class AccessRulesTests(PostgresFixture fixture) : IClassFixture<Po
         var events = await db.WorkflowAuditEvents.Where(e => e.ActorId == actor.UserId &&
             e.Workflow == "administration" && e.Reference == row.Id.ToString()).ToListAsync();
         var edit = Assert.Single(events, e => e.Action == "Student roster entry edited");
-        Assert.Contains("student@example.test", edit.Changes);
-        Assert.Contains("changed@example.test", edit.Changes);
+        using var changes = JsonDocument.Parse(edit.Changes);
+        Assert.Collection(changes.RootElement.EnumerateArray(),
+            name => Assert.Equal("Name", name.GetProperty("field").GetString()),
+            email =>
+            {
+                Assert.Equal("Email", email.GetProperty("field").GetString());
+                Assert.Equal("student@example.test", email.GetProperty("previousValue").GetString());
+                Assert.Equal("changed@example.test", email.GetProperty("newValue").GetString());
+            });
         Assert.Single(events, e => e.Action == "Student archived");
         Assert.DoesNotContain("0009", Json(await roster.ListAsync(default)).GetRawText());
         Assert.True(await db.Grievances.AnyAsync(g => g.StudentRosterEntryId == row.Id));

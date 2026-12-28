@@ -144,6 +144,24 @@ npm.cmd --prefix frontend run lint
 npm.cmd --prefix frontend run build
 ```
 
+## Deploy behind a reverse proxy
+
+CGMS supports one trusted proxy hop. Set `ReverseProxy__KnownProxies__0` to the proxy's IP address as seen by the API. Additional entries can identify other proxy instances at the same hop. Leave this setting unset when clients connect directly. Use the CGMS allowlist for forwarding configuration.
+
+Terminate HTTPS at the proxy and restrict direct access to Kestrel to the proxy. Set `AllowedHosts` to the deployed hostname. At the proxy, replace any incoming `X-Forwarded-For` and `X-Forwarded-Proto` values with the actual client address and the original request scheme. For a public-facing Nginx instance, the relevant directives inside the proxied location include:
+
+```nginx
+proxy_set_header Host $host;
+proxy_set_header X-Forwarded-For $remote_addr;
+proxy_set_header X-Forwarded-Proto $scheme;
+```
+
+After deployment, check that the public HTTPS sign-in works without a redirect loop and that requests from different clients are rate-limited by client address. See [ASP.NET Core reverse-proxy configuration](https://learn.microsoft.com/en-us/aspnet/core/host-and-deploy/proxy-load-balancer?view=aspnetcore-10.0).
+
+### PostgreSQL credential verification
+
+Supply `ConnectionStrings__Cgms` through the deployment's secret store. If a prior credential was exposed, verify rotation on every affected PostgreSQL instance. Confirm that a new connection using the configured replacement succeeds and that a new connection using the retired credential is rejected. Record the environment and verification date without recording either credential.
+
 ## Troubleshooting
 
 | Symptom | What to check |

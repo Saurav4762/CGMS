@@ -35,6 +35,12 @@ public sealed class HttpReviewTests(PostgresFixture fixture) : IClassFixture<Pos
             {
                 if (IPAddress.TryParse(context.Request.Headers["X-Test-Address"].ToString(), out var address))
                     context.Connection.RemoteIpAddress = address;
+                context.Response.OnStarting(() =>
+                {
+                    context.Response.Headers["X-Test-Effective-Address"] = context.Connection.RemoteIpAddress?.ToString();
+                    context.Response.Headers["X-Test-Effective-Scheme"] = context.Request.Scheme;
+                    return Task.CompletedTask;
+                });
                 await proceed();
             });
             next(app);
@@ -48,6 +54,7 @@ public sealed class HttpReviewTests(PostgresFixture fixture) : IClassFixture<Pos
             builder.UseEnvironment("Testing");
             builder.UseSetting("ConnectionStrings:Cgms", fixture.ConnectionString);
             builder.UseSetting("StudentGrievances:Enabled", "true");
+            builder.UseSetting("ReverseProxy:KnownProxies:0", "192.0.2.10");
             builder.ConfigureServices(services => services.AddSingleton<IStartupFilter, TestAddress>().AddSingleton<IStudentVerificationMailer>(inbox).AddSingleton<TimeProvider>(clock));
         });
         return host.CreateClient(new() { BaseAddress = new Uri("https://localhost"), HandleCookies = cookies });
@@ -94,6 +101,26 @@ public sealed class HttpReviewTests(PostgresFixture fixture) : IClassFixture<Pos
         var result = await client.PostAsJsonAsync(Student + "/request-code", new { studentId = "0042" });
         Assert.Equal(HttpStatusCode.BadRequest, result.StatusCode);
         Assert.Empty(inbox.Codes);
+    }
+
+    [Fact]
+    public async Task ForwardedClientInformationRequiresAConfiguredProxy()
+    {
+        using var client = Client();
+        foreach (var (peer, expectedAddress, expectedScheme) in new[]
+        {
+            ("192.0.2.10", "198.51.100.20", "https"),
+            ("192.0.2.11", "192.0.2.11", "http")
+        })
+        {
+            using var request = new HttpRequestMessage(HttpMethod.Get, "http://localhost" + Student + "/session");
+            request.Headers.Add("X-Test-Address", peer);
+            request.Headers.Add("X-Forwarded-For", "198.51.100.20");
+            request.Headers.Add("X-Forwarded-Proto", "https");
+            using var response = await client.SendAsync(request);
+            Assert.Equal(expectedAddress, Assert.Single(response.Headers.GetValues("X-Test-Effective-Address")));
+            Assert.Equal(expectedScheme, Assert.Single(response.Headers.GetValues("X-Test-Effective-Scheme")));
+        }
     }
 
     [Fact]
