@@ -9,6 +9,8 @@ namespace CGMS.Application.Features.Authentication;
 
 public sealed class StudentVerificationService(IWorkflowStore database, IPasswordHashService hashes, IStudentVerificationMailer mail, TimeProvider clock)
 {
+    private const int AttemptsPerCode = 10;
+
     public bool IsEnabled => mail.IsEnabled;
 
     public async Task RequestCodeAsync(string studentNumber, CancellationToken cancellationToken)
@@ -29,10 +31,19 @@ public sealed class StudentVerificationService(IWorkflowStore database, IPasswor
     {
         var student = await FindAsync(studentNumber, cancellationToken);
         if (student is null || student.CodeHash is null ||
-            student.CodeRequestedAt is not { } issued || issued <= clock.GetUtcNow().AddMinutes(-10) || !allowAttempt(issued))
+            student.CodeRequestedAt is not { } issued || issued <= clock.GetUtcNow().AddMinutes(-10) ||
+            student.FailedAttempts >= AttemptsPerCode || !allowAttempt(issued))
             return null;
 
-        // A wrong guess consumes only the caller's allowance, never the student's code.
+        // Reserve an attempt atomically before checking the hash. The version binds it to this issuance.
+        var reserved = await database.Query<StudentRosterEntry>()
+            .Where(item => item.Id == student.Id && !item.Archived &&
+                item.VerificationVersion == student.VerificationVersion && item.CodeHash != null &&
+                item.FailedAttempts < AttemptsPerCode)
+            .ExecuteUpdateAsync(set => set.SetProperty(item => item.FailedAttempts, item => item.FailedAttempts + 1),
+                cancellationToken);
+        if (reserved == 0) return null;
+
         if (!hashes.Verify(student.CodeHash, code)) return null;
         student.CodeHash = null;
         student.SessionId = Guid.NewGuid();

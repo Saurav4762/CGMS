@@ -113,6 +113,37 @@ public sealed class HttpReviewTests(PostgresFixture fixture) : IClassFixture<Pos
     }
 
     [Fact]
+    public async Task VerificationBudgetIsSharedAcrossSourcesAndResetsWhenCodeIsReissued()
+    {
+        using var first = Client();
+        using var second = Client();
+        using var student = Client();
+        first.DefaultRequestHeaders.Add("X-Test-Address", "192.0.2.5");
+        second.DefaultRequestHeaders.Add("X-Test-Address", "192.0.2.6");
+        student.DefaultRequestHeaders.Add("X-Test-Address", "192.0.2.7");
+        var studentId = (await SeedStudent()).StudentNumber;
+        (await Post(student, Student + "/request-code", new { studentId })).EnsureSuccessStatusCode();
+        var correct = Assert.Single(inbox.Codes);
+        var wrong = correct == "000000" ? "111111" : "000000";
+
+        for (var i = 0; i < 5; i++)
+        {
+            var responses = await Task.WhenAll(
+                Post(first, Student + "/verify-code", new { studentId, code = wrong }),
+                Post(second, Student + "/verify-code", new { studentId, code = wrong }));
+            Assert.All(responses, response => Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode));
+        }
+
+        Assert.Equal(HttpStatusCode.BadRequest,
+            (await Post(student, Student + "/verify-code", new { studentId, code = correct })).StatusCode);
+        clock.Now = clock.Now.AddSeconds(61);
+        (await Post(student, Student + "/request-code", new { studentId })).EnsureSuccessStatusCode();
+        Assert.Equal(2, inbox.Codes.Count);
+        Assert.Equal(HttpStatusCode.NoContent,
+            (await Post(student, Student + "/verify-code", new { studentId, code = inbox.Codes[1] })).StatusCode);
+    }
+
+    [Fact]
     public async Task CooldownAndRateLimitDoNotBlockAnotherStudent()
     {
         using var client = Client();
