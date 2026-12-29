@@ -20,7 +20,7 @@ public sealed class GrievanceSubmissionService(IWorkflowStore database, Workflow
             .Select(item => new CaseSummary(item.Reference, item.Subject, PublicStatus(item.Status), item.SubmittedAt))
             .ToArrayAsync(cancellationToken);
         var departments = await database.Query<Department>().AsNoTracking()
-            .Where(department => scope.OrganizationWide || scope.DepartmentIds.Contains(department.Id))
+            .Where(department => isRosterStudent || scope.OrganizationWide || scope.DepartmentIds.Contains(department.Id))
             .OrderBy(department => department.Name).Select(department => new { department.Id, department.Name })
             .ToArrayAsync(cancellationToken);
         var categories = await database.Query<GrievanceCategory>().AsNoTracking()
@@ -89,7 +89,7 @@ public sealed class GrievanceSubmissionService(IWorkflowStore database, Workflow
 
         if (destination is null && request.DepartmentId is Guid departmentId)
         {
-            if (!scope.Includes(departmentId))
+            if (!isRosterStudent && !scope.Includes(departmentId))
             {
                 return Denied();
             }
@@ -101,7 +101,8 @@ public sealed class GrievanceSubmissionService(IWorkflowStore database, Workflow
         }
         else if (destination is null && !scope.OrganizationWide)
         {
-            return Invalid("Choose a department from your filer role grants.");
+            return Invalid(isRosterStudent ? "Choose a department for this grievance." :
+                "Choose a department from your filer role grants.");
         }
 
         var grievance = new Grievance

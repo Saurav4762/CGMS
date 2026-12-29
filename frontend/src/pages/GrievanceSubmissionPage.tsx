@@ -51,7 +51,9 @@ export function GrievanceSubmissionPage({ categoryRoutes, departments, allowsUna
         </div>
       </header>
       <div className="directory-card grievance-form-card">
-        {!canSubmit && <p className="notice" role="alert">Ask an administrator to assign a department to your Filer role.</p>}
+        {!canSubmit && <p className="notice" role="alert">{endpoint
+          ? 'No grievance departments are available. Contact Student Affairs.'
+          : 'Ask an administrator to assign a department to your Filer role.'}</p>}
         <form aria-label="Grievance details" onSubmit={handleSubmit}>
           <fieldset className="dialog-fields" disabled={saving || !canSubmit}>
             <div className="field">
