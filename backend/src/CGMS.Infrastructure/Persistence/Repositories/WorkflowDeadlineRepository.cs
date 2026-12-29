@@ -81,7 +81,8 @@ internal sealed class WorkflowDeadlineRepository(CgmsDbContext database) : IWork
                where (!recordId.HasValue || grievance.Id == recordId) &&
                    grievance.SubmittedAt <= cutoff && department.EscalationContactEmail != null &&
                    (acknowledgment ? grievance.Status == GrievanceStatus.Submitted :
-                       grievance.Status != GrievanceStatus.Resolved && grievance.Status != GrievanceStatus.Closed) &&
+                       grievance.Status != GrievanceStatus.Resolved && grievance.Status != GrievanceStatus.Closed &&
+                       grievance.Status != GrievanceStatus.Cancelled) &&
                    !database.DeadlineDeliveries.Any(item => item.Kind == kind && item.RecordId == grievance.Id &&
                        item.Occurrence == GrievanceOccurrence && (item.SentAt != null || item.NextAttemptAt > now))
                orderby grievance.SubmittedAt, grievance.Id

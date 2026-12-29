@@ -1,3 +1,4 @@
+import { tabFetch, tabSessionUrl } from '../shared/tabSession'
 import { useEffect, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import { signIn } from '../features/auth/api'
@@ -20,14 +21,14 @@ export function SignInPage({ onSignedIn, expired = false }: SignInPageProps) {
   useEffect(() => {
     heading.current?.focus()
     const controller = new AbortController()
-    fetch('/api/auth/university', { cache: 'no-store', signal: controller.signal })
+    tabFetch('/api/auth/university', { cache: 'no-store', signal: controller.signal })
       .then(async (response) => {
         if (!response.ok) return
         const settings = await response.json() as { enabled: boolean }
         if (!controller.signal.aborted) setUniversitySso(settings.enabled)
       }).catch(() => { /* Keep the optional university sign-in link hidden. */ })
     if (import.meta.env.DEV) {
-      fetch('/api/demo/accounts', { cache: 'no-store', signal: controller.signal })
+      tabFetch('/api/demo/accounts', { cache: 'no-store', signal: controller.signal })
         .then(async (response) => {
           if (response.ok && !controller.signal.aborted) setDemo(await response.json() as DemoAccounts)
         }).catch(() => { /* Normal sign-in is still available. */ })
@@ -98,7 +99,7 @@ export function SignInPage({ onSignedIn, expired = false }: SignInPageProps) {
           {busy ? 'Signing in…' : 'Sign in'}
         </button>
       </form>
-      {universitySso && <p className="access-assistance"><a href="/api/auth/university/sign-in">Sign in with your university account</a></p>}
+      {universitySso && <p className="access-assistance"><a href={tabSessionUrl('/api/auth/university/sign-in')}>Sign in with your university account</a></p>}
       <p className="access-assistance"><a href="#student-grievances">Submit or track a student grievance</a></p>
       {demo ? <section className="demo-accounts" aria-labelledby="demo-accounts-heading">
         <h2 id="demo-accounts-heading">Demo accounts</h2>

@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { cancelStaffInvitation, getStaffInvitations, inviteStaff } from './api'
+import { cancelStaffInvitation, getStaffInvitations, inviteStaff, roleLabel } from './api'
 import type { StaffInvitation } from './api'
 
 const date = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' })
@@ -24,7 +24,7 @@ export function StaffInvitations({ revision, refresh }: { revision: number; refr
     setError('')
     setNotice('')
     try {
-      if (action === 'resend') await inviteStaff(item.email, item.departmentId)
+      if (action === 'resend') await inviteStaff(item.email, item.departmentId, item.roleId)
       else await cancelStaffInvitation(item.id)
       setNotice(action === 'resend' ? 'Invitation sent.' : 'Invitation cancelled.')
     } catch (failure) {
@@ -39,7 +39,7 @@ export function StaffInvitations({ revision, refresh }: { revision: number; refr
     <section className="directory-card staff-invitations" aria-labelledby="staff-invitations-heading">
       <div className="directory-tools"><div>
         <h2 id="staff-invitations-heading">Staff invitations</h2>
-        <p>The department selected in the invitation is assigned when staff accept. Assign roles in the user directory.</p>
+        <p>Invited departments and roles take effect when staff accept.</p>
       </div></div>
       {error && <p className="notice staff-invitation-message" role="alert">{error}</p>}
       {notice && <p className="directory-success staff-invitation-message" role="status">{notice}</p>}
@@ -51,6 +51,7 @@ export function StaffInvitations({ revision, refresh }: { revision: number; refr
                 <div>
                   <strong>{item.email}</strong>
                   <div className="directory-email">Invited department: {item.departmentName ?? 'Unassigned'}</div>
+                  <div className="directory-email">Invited role: {item.roleName ? roleLabel(item.roleName) : 'Assign later'}</div>
                   {item.status === 'Pending' && (
                     <div className="directory-email">Link expires <time dateTime={item.expiresAt}>{date.format(new Date(item.expiresAt))}</time></div>
                   )}

@@ -20,7 +20,32 @@ public sealed class GrievanceIntakeService(IGrievanceIntakeRepository intake, IW
         var item = await intake.GetCaseAsync(scope, reference, cancellationToken);
         if (item is null) return CaseUnavailable();
         var targets = await deadlines.GetGrievanceTargetsAsync(item.Case.SubmittedAt, cancellationToken);
-        return Success(new { item.Case, item.Description, item.Officers, item.CategoryReviewed, item.AssignmentId, Targets = targets });
+        return Success(new { item.Case, item.Description, item.Officers, item.CategoryReviewed, item.AssignmentId,
+            item.CanCancel, item.CancellationReason, Targets = targets });
+    }
+
+    public async Task<WorkflowResult> CancelAsync(RoleScope scope, string reference, string? reason, CancellationToken cancellationToken)
+    {
+        var trimmed = reason?.Trim();
+        if (trimmed is not { Length: > 0 and <= 2000 } || trimmed.Contains('\0'))
+            return Invalid("Enter a cancellation reason of 1 to 2,000 characters.");
+        var item = await intake.FindCaseForAssignmentAsync(scope, reference, cancellationToken);
+        if (item is null) return CaseUnavailable();
+
+        await using var transaction = await database.BeginTransactionAsync(cancellationToken);
+        if (!await intake.CancelAsync(scope, item, trimmed, cancellationToken))
+            return Conflict("Only grievances still in intake or investigation can be cancelled. Refresh the case.");
+        audit.Grievance(scope, "Grievance cancelled", reference,
+            new("Status", "Cancelled", item.Status.ToString()), new("Cancellation reason", trimmed));
+        await database.SaveChangesAsync(cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
+        return Success(new { Status = "Cancelled" });
+    }
+
+    public async Task<WorkflowResult> GetHistoryAsync(RoleScope scope, string reference, long? before, CancellationToken cancellationToken)
+    {
+        if (!await intake.CaseExistsAsync(scope, reference, cancellationToken)) return CaseUnavailable();
+        return await audit.ReadAsync("grievance", reference, before, cancellationToken, grievanceScope: scope);
     }
 
     public async Task<WorkflowResult> AcknowledgeAsync(RoleScope scope, string reference,

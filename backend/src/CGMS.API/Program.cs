@@ -1,3 +1,4 @@
+using System.Net;
 using System.Threading.RateLimiting;
 using CGMS.API;
 using CGMS.API.Controllers;
@@ -9,9 +10,28 @@ using CGMS.Infrastructure;
 using CGMS.Infrastructure.Persistence;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.EntityFrameworkCore;
 
 var builder = WebApplication.CreateBuilder(args);
+var knownProxies = builder.Configuration.GetSection("ReverseProxy:KnownProxies").Get<string[]>() ?? [];
+if (knownProxies.Length > 0)
+{
+    builder.Services.Configure<ForwardedHeadersOptions>(options =>
+    {
+        options.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto;
+        options.ForwardLimit = 1;
+        options.RequireHeaderSymmetry = true;
+        options.KnownProxies.Clear();
+        options.KnownIPNetworks.Clear();
+        foreach (var address in knownProxies)
+        {
+            if (!IPAddress.TryParse(address, out var proxy) || proxy.Equals(IPAddress.Any) || proxy.Equals(IPAddress.IPv6Any))
+                throw new InvalidOperationException("ReverseProxy:KnownProxies must contain individual proxy IP addresses.");
+            options.KnownProxies.Add(proxy.IsIPv4MappedToIPv6 ? proxy.MapToIPv4() : proxy);
+        }
+    });
+}
 if (builder.Environment.IsDevelopment() && builder.Configuration.GetValue<bool>("CGMS_START_LOCAL_SERVICES"))
     builder.Services.AddHostedService<LocalDevelopmentServices>();
 
@@ -45,6 +65,7 @@ builder.Services.AddSingleton(universitySignIn);
 var authentication = builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationScheme)
     .AddCookie(options =>
     {
+        options.CookieManager = new TabCookieManager();
         options.Cookie.Name = demo.Enabled ? "CGMS.Demo.Session" : "CGMS.Session";
         options.Cookie.HttpOnly = true;
         options.Cookie.SameSite = SameSiteMode.Lax;
@@ -116,6 +137,8 @@ if (args.FirstOrDefault() is "create-super-admin" or "create-admin")
     return;
 }
 
+if (knownProxies.Length > 0)
+    app.UseForwardedHeaders();
 app.UseHttpsRedirection();
 
 app.UseRateLimiter();

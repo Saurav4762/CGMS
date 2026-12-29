@@ -1,3 +1,4 @@
+import { tabFetch } from '../shared/tabSession'
 import { useEffect, useState } from 'react'
 import { AccessLayout } from '../widgets/AccessLayout'
 import { readJsonResponse } from '../shared/api'
@@ -11,7 +12,7 @@ export function DemoStaffCredentialsPage() {
 
   useEffect(() => {
     const controller = new AbortController()
-    fetch('/api/demo/staff-credentials', { cache: 'no-store', signal: controller.signal })
+    tabFetch('/api/demo/staff-credentials', { cache: 'no-store', signal: controller.signal })
       .then(response => readJsonResponse<StaffCredential[]>(response, 'Demo staff credentials are available on the local demo.'))
       .then(result => { if (!controller.signal.aborted) setStaff(result) })
       .catch((failure: unknown) => {

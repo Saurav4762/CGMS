@@ -1,3 +1,4 @@
+import { tabFetch } from '../../shared/tabSession'
 import { readJsonResponse } from '../../shared/api'
 
 export type AuditWorkflow = 'compliance' | 'grievance' | 'administration'
@@ -21,6 +22,6 @@ export async function getAuditLog(filter: AuditFilter, before: number | null, si
   const query = new URLSearchParams(filter)
   if (latest) query.set('latest', 'true')
   if (before !== null) query.set('before', String(before))
-  const response = await fetch(`/api/admin/audit-log?${query}`, { cache: 'no-store', signal })
+  const response = await tabFetch(`/api/admin/audit-log?${query}`, { cache: 'no-store', signal })
   return readJsonResponse<AuditPage>(response, 'You need System Administrator access to view the audit log.')
 }

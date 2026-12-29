@@ -103,14 +103,21 @@ export function SessionRoutes() {
       ? <WorkspaceNavButton onClick={() => selectWorkspace('grievance-review')}>Grievance review queue</WorkspaceNavButton> : null
     const grievanceClosureLink = reviewsGrievances
       ? <WorkspaceNavButton onClick={() => selectWorkspace('grievance-closure')}>Grievance closure</WorkspaceNavButton> : null
+    const reviewerNavigation = (active: 'review' | 'closure') => <>
+      {staffNavigation}{assignedCasesLink}
+      <WorkspaceNavButton aria-current={active === 'review' ? 'page' : undefined}
+        onClick={() => selectWorkspace('grievance-review')}>Grievance review queue</WorkspaceNavButton>
+      <WorkspaceNavButton aria-current={active === 'closure' ? 'page' : undefined}
+        onClick={() => selectWorkspace('grievance-closure')}>Grievance closure</WorkspaceNavButton>
+    </>
     const hasOtherWorkspace = isAdmin || managesCompliance || ownsTasks || canFile || canTriage
     if (reviewsGrievances && workspace === 'grievance-closure') {
       return withAccount(<GrievanceClosurePage account={account} onSignedOut={onSignedOut}
-        navigation={<>{staffNavigation}{assignedCasesLink}{grievanceReviewLink}</>} />)
+        navigation={reviewerNavigation('closure')} />)
     }
     if (reviewsGrievances && (workspace === 'grievance-review' || (!hasOtherWorkspace && !investigatesCases))) {
       return withAccount(<GrievanceReviewPage account={account} onSignedOut={onSignedOut}
-        navigation={<>{staffNavigation}{assignedCasesLink}{grievanceClosureLink}</>} />)
+        navigation={reviewerNavigation('review')} />)
     }
     if (investigatesCases && (workspace === 'cases' || !hasOtherWorkspace)) {
       return withAccount(<CaseOfficerPage account={account} onSignedOut={onSignedOut}

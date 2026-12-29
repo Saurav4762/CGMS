@@ -106,9 +106,16 @@ public sealed class StudentRosterService(IWorkflowStore database, WorkflowAuditS
             if (normalized is null || email is null || number is null || faculty is null ||
                 name is not { Length: > 0 and <= 200 } || name.Contains('\0'))
                 return Invalid("Check the student ID, name, email and faculty.");
-            audit.Record(actor, "administration", "Student roster entry edited", "Student", id.ToString(),
+            WorkflowAuditService.Change[] fields =
+            [
                 new("Student ID", number, row.StudentNumber), new("Name", name, row.DisplayName),
-                new("Email", email, row.Email), new("Faculty", faculty, row.Faculty));
+                new("Email", email, row.Email), new("Faculty", faculty, row.Faculty)
+            ];
+            var changes = fields.Where(field => field.NewValue != field.PreviousValue).ToArray();
+            if (changes.Length == 0)
+                return Success(new { row.Id, row.StudentNumber, row.DisplayName, row.Email, row.Faculty });
+
+            audit.Record(actor, "administration", "Student roster entry edited", "Student", id.ToString(), changes);
             row.StudentNumber = number;
             row.Email = email;
             row.NormalizedEmail = normalized;

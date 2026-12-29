@@ -1,3 +1,4 @@
+import { tabFetch } from '../../shared/tabSession'
 import { readJsonResponse, writeWithCsrf } from '../../shared/api'
 
 export type TaskStatus = 'Assigned' | 'InProgress' | 'AwaitingReview' | 'ChangesRequested' | 'Completed'
@@ -33,7 +34,7 @@ function readResponse<T>(response: Response): Promise<T> {
 }
 
 export async function getRegister(signal: AbortSignal) {
-  return readResponse<Register>(await fetch(`${compliancePath}/register`, { cache: 'no-store', signal }))
+  return readResponse<Register>(await tabFetch(`${compliancePath}/register`, { cache: 'no-store', signal }))
 }
 
 export async function createObligation(form: ObligationInput) {

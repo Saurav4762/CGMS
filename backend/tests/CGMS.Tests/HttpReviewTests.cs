@@ -24,6 +24,7 @@ public sealed class HttpReviewTests(PostgresFixture fixture) : IClassFixture<Pos
 
     private readonly TestClock clock = new();
     private readonly Inbox inbox = new();
+    private readonly InvitationInbox invitations = new();
     private WebApplicationFactory<AuthController>? host;
 
     // Only installed inside TestServer. Production never trusts a caller-supplied test address.
@@ -35,6 +36,12 @@ public sealed class HttpReviewTests(PostgresFixture fixture) : IClassFixture<Pos
             {
                 if (IPAddress.TryParse(context.Request.Headers["X-Test-Address"].ToString(), out var address))
                     context.Connection.RemoteIpAddress = address;
+                context.Response.OnStarting(() =>
+                {
+                    context.Response.Headers["X-Test-Effective-Address"] = context.Connection.RemoteIpAddress?.ToString();
+                    context.Response.Headers["X-Test-Effective-Scheme"] = context.Request.Scheme;
+                    return Task.CompletedTask;
+                });
                 await proceed();
             });
             next(app);
@@ -48,7 +55,9 @@ public sealed class HttpReviewTests(PostgresFixture fixture) : IClassFixture<Pos
             builder.UseEnvironment("Testing");
             builder.UseSetting("ConnectionStrings:Cgms", fixture.ConnectionString);
             builder.UseSetting("StudentGrievances:Enabled", "true");
+            builder.UseSetting("ReverseProxy:KnownProxies:0", "192.0.2.10");
             builder.ConfigureServices(services => services.AddSingleton<IStartupFilter, TestAddress>().AddSingleton<IStudentVerificationMailer>(inbox).AddSingleton<TimeProvider>(clock));
+            builder.ConfigureServices(services => services.AddSingleton<IStaffInvitationMailer>(invitations));
         });
         return host.CreateClient(new() { BaseAddress = new Uri("https://localhost"), HandleCookies = cookies });
     }
@@ -64,6 +73,32 @@ public sealed class HttpReviewTests(PostgresFixture fixture) : IClassFixture<Pos
             Codes.Add(code);
             return Task.CompletedTask;
         }
+    }
+
+    private sealed class InvitationInbox : IStaffInvitationMailer
+    {
+        public bool IsEnabled => true;
+        public List<string> Tokens { get; } = [];
+        public Task<bool> SendAsync(string email, string token, CancellationToken cancellationToken)
+        {
+            Tokens.Add(token);
+            return Task.FromResult(true);
+        }
+    }
+
+    private async Task<(string Email, string Password, Guid RoleId)> SeedStaff(string role, Guid? departmentId = null)
+    {
+        await using var scope = fixture.NewScope();
+        var db = scope.ServiceProvider.GetRequiredService<CgmsDbContext>();
+        var email = Guid.NewGuid().ToString("N") + "@example.test";
+        var password = Guid.NewGuid().ToString();
+        var user = new User { Id = Guid.NewGuid(), DisplayName = "Test staff", Email = email,
+            NormalizedEmail = email.ToUpperInvariant(), PasswordHash = scope.ServiceProvider.GetRequiredService<IPasswordHashService>().Hash(password) };
+        var roleId = db.Roles.Single(item => item.Name == role).Id;
+        db.Add(user);
+        db.Add(new UserRole { UserId = user.Id, RoleId = roleId, DepartmentId = departmentId });
+        await db.SaveChangesAsync();
+        return (email, password, roleId);
     }
 
     private static async Task<HttpResponseMessage> Post(HttpClient client, string url, object data)
@@ -94,6 +129,26 @@ public sealed class HttpReviewTests(PostgresFixture fixture) : IClassFixture<Pos
         var result = await client.PostAsJsonAsync(Student + "/request-code", new { studentId = "0042" });
         Assert.Equal(HttpStatusCode.BadRequest, result.StatusCode);
         Assert.Empty(inbox.Codes);
+    }
+
+    [Fact]
+    public async Task ForwardedClientInformationRequiresAConfiguredProxy()
+    {
+        using var client = Client();
+        foreach (var (peer, expectedAddress, expectedScheme) in new[]
+        {
+            ("192.0.2.10", "198.51.100.20", "https"),
+            ("192.0.2.11", "192.0.2.11", "http")
+        })
+        {
+            using var request = new HttpRequestMessage(HttpMethod.Get, "http://localhost" + Student + "/session");
+            request.Headers.Add("X-Test-Address", peer);
+            request.Headers.Add("X-Forwarded-For", "198.51.100.20");
+            request.Headers.Add("X-Forwarded-Proto", "https");
+            using var response = await client.SendAsync(request);
+            Assert.Equal(expectedAddress, Assert.Single(response.Headers.GetValues("X-Test-Effective-Address")));
+            Assert.Equal(expectedScheme, Assert.Single(response.Headers.GetValues("X-Test-Effective-Scheme")));
+        }
     }
 
     [Fact]
@@ -263,24 +318,85 @@ public sealed class HttpReviewTests(PostgresFixture fixture) : IClassFixture<Pos
     }
 
     [Fact]
-    public async Task IntakeCannotReadOutsideGrantedDepartment()
+    public async Task IntakeCanCancelWithReasonAndReadOnlyScopedHistory()
     {
         var student = await SeedStudent();
         var mine = await SeedCase(student);
         var other = await SeedCase(await SeedStudent());
         using var client = Client();
-        await using var scope = fixture.NewScope();
-        var db = scope.ServiceProvider.GetRequiredService<CgmsDbContext>();
-        var email = Guid.NewGuid().ToString("N") + "@example.test";
+        var officer = await SeedStaff(RoleNames.GrievanceIntakeOfficer, student.DepartmentId);
+        (await Post(client, "/api/auth/sign-in", new { officer.Email, officer.Password })).EnsureSuccessStatusCode();
+        var ownCase = "/api/grievance-intake/" + mine;
+        var otherCase = "/api/grievance-intake/" + other;
+        Assert.Equal(HttpStatusCode.NotFound, (await client.GetAsync(otherCase + "/history")).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await Post(client, otherCase + "/cancel", new { reason = "Duplicate." })).StatusCode);
+        (await Post(client, ownCase + "/acknowledge", new { })).EnsureSuccessStatusCode();
+        Assert.Equal(HttpStatusCode.BadRequest, (await Post(client, ownCase + "/cancel", new { reason = "   " })).StatusCode);
+        (await Post(client, ownCase + "/cancel", new { reason = "Duplicate of an existing case." })).EnsureSuccessStatusCode();
+        Assert.Equal(HttpStatusCode.Conflict, (await Post(client, ownCase + "/cancel", new { reason = "Repeated." })).StatusCode);
+        var detail = await client.GetFromJsonAsync<JsonElement>(ownCase);
+        Assert.Equal("Cancelled", detail.GetProperty("case").GetProperty("status").GetString());
+        Assert.Equal("Duplicate of an existing case.", detail.GetProperty("cancellationReason").GetString());
+        Assert.False(detail.GetProperty("canCancel").GetBoolean());
+        var entries = (await client.GetFromJsonAsync<JsonElement>(ownCase + "/history")).GetProperty("events").EnumerateArray().ToArray();
+        Assert.Equal(new[] { "Grievance cancelled", "Grievance acknowledged" }, entries.Select(item => item.GetProperty("action").GetString()));
+    }
+
+    [Fact]
+    public async Task StaffSignInsAndSignOutAreIndependentWithinOneCookieJar()
+    {
+        using var client = Client();
+        var first = await SeedStaff(RoleNames.GrievanceIntakeOfficer);
+        var second = await SeedStaff(RoleNames.GrievanceReviewer);
+        var tabA = Guid.NewGuid().ToString("N");
+        var tabB = Guid.NewGuid().ToString("N");
+        void SelectTab(string id)
+        {
+            client.DefaultRequestHeaders.Remove("X-CGMS-Tab");
+            client.DefaultRequestHeaders.Add("X-CGMS-Tab", id);
+        }
+        SelectTab(tabA);
+        (await Post(client, "/api/auth/sign-in", new { first.Email, first.Password })).EnsureSuccessStatusCode();
+        SelectTab(tabB);
+        Assert.Equal(HttpStatusCode.Unauthorized, (await client.GetAsync("/api/auth/me")).StatusCode);
+        (await Post(client, "/api/auth/sign-in", new { second.Email, second.Password })).EnsureSuccessStatusCode();
+        Assert.Equal(second.Email, (await client.GetFromJsonAsync<JsonElement>("/api/auth/me")).GetProperty("email").GetString());
+        SelectTab(tabA);
+        Assert.Equal(first.Email, (await client.GetFromJsonAsync<JsonElement>("/api/auth/me")).GetProperty("email").GetString());
+        (await Post(client, "/api/auth/sign-out", new { })).EnsureSuccessStatusCode();
+        Assert.Equal(HttpStatusCode.Unauthorized, (await client.GetAsync("/api/auth/me")).StatusCode);
+        SelectTab(tabB);
+        Assert.Equal(second.Email, (await client.GetFromJsonAsync<JsonElement>("/api/auth/me")).GetProperty("email").GetString());
+    }
+
+    [Fact]
+    public async Task InvitationAssignsOnlySelectedStaffRoleAndDepartmentAtAcceptance()
+    {
+        using var admin = Client();
+        using var employee = Client();
+        var departmentId = (await SeedStudent()).DepartmentId;
+        var administrator = await SeedStaff(RoleNames.SystemAdministrator);
+        var owner = await SeedStaff(RoleNames.ComplianceOwner);
+        (await Post(admin, "/api/auth/sign-in", new { administrator.Email, administrator.Password })).EnsureSuccessStatusCode();
+
+        const string invite = "/api/admin/staff-invitations";
+        var email = $"{Guid.NewGuid():N}@example.test";
+        Assert.Equal(HttpStatusCode.BadRequest, (await Post(admin, invite, new { email, departmentId, administrator.RoleId })).StatusCode);
+        Assert.Empty(invitations.Tokens);
+        (await Post(admin, invite, new { email, departmentId, owner.RoleId })).EnsureSuccessStatusCode();
+        (await Post(admin, invite, new { email, departmentId, owner.RoleId })).EnsureSuccessStatusCode();
+        var acceptance = "/api/auth/staff-invitations/accept";
         var password = Guid.NewGuid().ToString();
-        var user = new User { Id = Guid.NewGuid(), DisplayName = "Test staff", Email = email,
-            NormalizedEmail = email.ToUpperInvariant(), PasswordHash = scope.ServiceProvider.GetRequiredService<IPasswordHashService>().Hash(password) };
-        db.Add(user);
-        db.Add(new UserRole { UserId = user.Id, RoleId = db.Roles.Single(r => r.Name == RoleNames.GrievanceIntakeOfficer).Id,
-            DepartmentId = student.DepartmentId });
-        await db.SaveChangesAsync();
-        (await Post(client, "/api/auth/sign-in", new { email, password })).EnsureSuccessStatusCode();
-        Assert.Equal(HttpStatusCode.OK, (await client.GetAsync("/api/grievance-intake/" + mine)).StatusCode);
-        Assert.Equal(HttpStatusCode.NotFound, (await client.GetAsync("/api/grievance-intake/" + other)).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await Post(employee, acceptance,
+            new { token = invitations.Tokens[0], displayName = "New employee", password })).StatusCode);
+        (await Post(employee, acceptance, new { token = invitations.Tokens[1], displayName = "New employee", password })).EnsureSuccessStatusCode();
+        (await Post(employee, "/api/auth/sign-in", new { email, password })).EnsureSuccessStatusCode();
+        var account = await employee.GetFromJsonAsync<JsonElement>("/api/auth/me");
+        var grant = Assert.Single(account.GetProperty("roles").EnumerateArray());
+        Assert.Equal(RoleNames.ComplianceOwner, grant.GetProperty("role").GetString());
+        Assert.Equal(departmentId, grant.GetProperty("departmentId").GetGuid());
+
+        var settings = await admin.GetFromJsonAsync<JsonElement>("/api/admin/workflow-deadlines");
+        Assert.Contains(settings.GetProperty("timeZones").EnumerateArray(), zone => zone.GetString() == "Asia/Kathmandu");
     }
 }

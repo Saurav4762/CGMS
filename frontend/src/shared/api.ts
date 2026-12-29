@@ -1,12 +1,13 @@
+import { tabFetch } from './tabSession'
 export async function writeWithCsrf(path: string, body?: object, method: 'POST' | 'PUT' = 'POST') {
-  const csrfResponse = await fetch('/api/auth/csrf', { cache: 'no-store' })
+  const csrfResponse = await tabFetch('/api/auth/csrf', { cache: 'no-store' })
   if (!csrfResponse.ok) throw new Error('Couldn’t start a request to CGMS.')
   const { token } = await csrfResponse.json() as { token: string }
   const headers = new Headers({ 'X-CSRF-TOKEN': token })
   const form = body instanceof FormData
   if (body && !form) headers.set('Content-Type', 'application/json')
 
-  return fetch(path, {
+  return tabFetch(path, {
     method,
     headers,
     body: form ? body : body ? JSON.stringify(body) : undefined,

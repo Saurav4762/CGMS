@@ -4,6 +4,7 @@ import { getGrievanceReview, reviewGrievance } from './grievanceReviewApi'
 import type { GrievanceReviewDetails } from './grievanceReviewApi'
 import { GrievanceTargetDate } from './GrievanceTargetDate'
 import { GrievanceCaseHeader, GrievanceNextAction } from './GrievanceCaseHeader'
+import { CaseAuditHistory } from './CaseAuditHistory'
 
 const dateFormat = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' })
 
@@ -70,6 +71,7 @@ export function GrievanceReviewPanel({ reference, onDecided }: { reference: stri
           </ul>
         </div>
       )}
+      <CaseAuditHistory endpoint="/api/grievance-reviews" reference={reference} />
       {decision && <FormDialog title={action} submitLabel={action} description={reference} onClose={() => setDecision(null)}
         onSubmit={async (fields) => {
           await reviewGrievance(item, approving, String(fields.get('feedback') ?? ''))

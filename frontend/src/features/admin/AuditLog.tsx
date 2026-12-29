@@ -23,7 +23,7 @@ function displayValue(field: string, value: string | null) {
 
 type AuditItem = AuditPage['events'][number]
 
-function AuditEventEntry({ item, onHistory }: { item: AuditItem; onHistory?: () => void }) {
+export function AuditEventEntry({ item, onHistory }: { item: AuditItem; onHistory?: () => void }) {
   const titleId = `audit-event-${item.id}`
 
   return (

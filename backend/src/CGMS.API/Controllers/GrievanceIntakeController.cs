@@ -21,6 +21,17 @@ public sealed class GrievanceIntakeController(GrievanceIntakeService service) : 
     public async Task<IActionResult> GetCaseAsync(string reference, CancellationToken cancellationToken) =>
         Respond(await service.GetCaseAsync(Scope, reference, cancellationToken));
 
+    [HttpGet("{reference}/history")]
+    [ResponseCache(NoStore = true)]
+    public async Task<IActionResult> GetHistoryAsync(string reference, long? before, CancellationToken cancellationToken) =>
+        Respond(await service.GetHistoryAsync(Scope, reference, before, cancellationToken));
+
+    [HttpPost("{reference}/cancel")]
+    [RequestSizeLimit(16_384)]
+    [ValidateCsrf]
+    public async Task<IActionResult> CancelAsync(string reference, CancelRequest request, CancellationToken cancellationToken) =>
+        Respond(await service.CancelAsync(Scope, reference, request.Reason, cancellationToken));
+
     [HttpPost("{reference}/acknowledge")]
     [RequestSizeLimit(8_192)]
     [ValidateCsrf]
@@ -40,4 +51,6 @@ public sealed class GrievanceIntakeController(GrievanceIntakeService service) : 
     public async Task<IActionResult> AssignAsync(string reference, AssignRequest request,
         CancellationToken cancellationToken) =>
         Respond(await service.AssignAsync(Scope, reference, request, cancellationToken));
+
+    public sealed record CancelRequest(string? Reason);
 }

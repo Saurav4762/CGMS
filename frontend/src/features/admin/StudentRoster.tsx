@@ -1,3 +1,4 @@
+import { tabFetch } from '../../shared/tabSession'
 import { useEffect, useRef, useState } from 'react'
 import { FormDialog } from '../../shared/FormDialog'
 import { readJsonResponse, writeWithCsrf } from '../../shared/api'
@@ -28,8 +29,8 @@ export function StudentRoster() {
     const controller = new AbortController()
     const init = { cache: 'no-store' as const, signal: controller.signal }
     Promise.all([
-      fetch('/api/admin/student-roster?archived=' + archived, init).then((response) => readJsonResponse<Entry[]>(response, denied)),
-      fetch('/api/admin/student-roster/faculties', init).then((response) => readJsonResponse<string[]>(response, denied)),
+      tabFetch('/api/admin/student-roster?archived=' + archived, init).then((response) => readJsonResponse<Entry[]>(response, denied)),
+      tabFetch('/api/admin/student-roster/faculties', init).then((response) => readJsonResponse<string[]>(response, denied)),
     ]).then(([list, availableFaculties]) => {
       if (controller.signal.aborted) return
       setStudents(list)
@@ -46,7 +47,7 @@ export function StudentRoster() {
     setExportError('')
     try {
       const { downloadRoster } = await import('./rosterExcel')
-      const response = await fetch('/api/admin/student-roster', { cache: 'no-store' })
+      const response = await tabFetch('/api/admin/student-roster', { cache: 'no-store' })
       await downloadRoster(await readJsonResponse<Entry[]>(response, denied))
     } catch (failure) {
       setExportError(failure instanceof Error ? failure.message : 'Could not export the student roster.')

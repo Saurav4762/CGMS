@@ -83,9 +83,11 @@ export function WorkflowDeadlines() {
                 </div>
                 <div className="field">
                   <label htmlFor="deadline-time-zone">Compliance calendar time zone</label>
-                  <input id="deadline-time-zone" name="timeZone" maxLength={100} defaultValue={settings.policy.timeZoneId} required
-                    aria-describedby="deadline-zone-hint" />
-                  <p id="deadline-zone-hint" className="field-hint">For example, Asia/Kathmandu or UTC.</p>
+                  <select id="deadline-time-zone" name="timeZone" defaultValue={settings.policy.timeZoneId} required
+                    aria-describedby="deadline-zone-hint">
+                    {settings.timeZones.map((zone) => <option key={zone} value={zone}>{zone}</option>)}
+                  </select>
+                  <p id="deadline-zone-hint" className="field-hint">Used to determine when compliance reminders and escalations are due.</p>
                 </div>
               </fieldset>
               <fieldset className="directory-card workflow-card workflow-fieldset" disabled={busy}>

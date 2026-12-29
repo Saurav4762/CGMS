@@ -1,3 +1,4 @@
+import { tabFetch } from '../../shared/tabSession'
 import { readJsonResponse, writeWithCsrf } from '../../shared/api'
 import type { GrievanceTargets } from './GrievanceTargetDate'
 
@@ -24,11 +25,11 @@ const root = '/api/grievance-cases'
 const denied = 'You need Case Officer access for this workspace.'
 
 export async function getAssignedCases(signal: AbortSignal) {
-  return readJsonResponse<AssignedCase[]>(await fetch(root, { signal, cache: 'no-store' }), denied)
+  return readJsonResponse<AssignedCase[]>(await tabFetch(root, { signal, cache: 'no-store' }), denied)
 }
 
 export async function getInvestigation(reference: string, signal: AbortSignal) {
-  const response = await fetch(`${root}/${encodeURIComponent(reference)}`, { signal, cache: 'no-store' })
+  const response = await tabFetch(`${root}/${encodeURIComponent(reference)}`, { signal, cache: 'no-store' })
   return readJsonResponse<CaseInvestigation>(response, denied)
 }
 

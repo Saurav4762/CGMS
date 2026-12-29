@@ -1,3 +1,4 @@
+import { tabFetch } from '../../shared/tabSession'
 import { readJsonResponse, writeWithCsrf } from '../../shared/api'
 
 export type CatalogEntry = { id: string; name: string }
@@ -8,6 +9,7 @@ export type DeadlinePolicy = {
 }
 export type DeadlineSettings = {
   policy: DeadlinePolicy
+  timeZones: string[]
   emailEnabled: boolean
   deliveries: { kind: string; reference: string; occurrence: string; attempts: number; lastAttemptAt: string; sentAt: string | null }[]
 }
@@ -36,7 +38,7 @@ function readResponse<T>(response: Response): Promise<T> {
 }
 
 async function get<T>(path: string, signal: AbortSignal) {
-  return readResponse<T>(await fetch(`${adminPath}/${path}`, { cache: 'no-store', signal }))
+  return readResponse<T>(await tabFetch(`${adminPath}/${path}`, { cache: 'no-store', signal }))
 }
 
 export async function getDirectory(signal: AbortSignal): Promise<AdminDirectory> {
@@ -53,6 +55,8 @@ export type StaffInvitation = {
   email: string
   departmentId: string | null
   departmentName: string | null
+  roleId: string | null
+  roleName: string | null
   expiresAt: string
   status: 'Pending' | 'Accepted' | 'Expired' | 'Cancelled'
 }
@@ -61,8 +65,8 @@ export function getStaffInvitations(signal: AbortSignal) {
   return get<StaffInvitation[]>('staff-invitations', signal)
 }
 
-export async function inviteStaff(email: string, departmentId: string | null) {
-  return readResponse<{ email: string }>(await writeWithCsrf(`${adminPath}/staff-invitations`, { email, departmentId }))
+export async function inviteStaff(email: string, departmentId: string | null, roleId: string | null) {
+  return readResponse<{ email: string }>(await writeWithCsrf(`${adminPath}/staff-invitations`, { email, departmentId, roleId }))
 }
 
 export async function cancelStaffInvitation(id: string) {

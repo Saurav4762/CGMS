@@ -1,3 +1,4 @@
+import { tabFetch } from '../../shared/tabSession'
 import { readJsonResponse, writeWithCsrf } from '../../shared/api'
 import type { Evidence, ReviewDetails, TaskStatus } from './api'
 
@@ -22,7 +23,7 @@ function readResponse<T>(response: Response): Promise<T> {
 }
 
 export async function getMyTasks(signal: AbortSignal) {
-  return readResponse<MyTask[]>(await fetch(tasksPath, { cache: 'no-store', signal }))
+  return readResponse<MyTask[]>(await tabFetch(tasksPath, { cache: 'no-store', signal }))
 }
 
 export async function saveProgress(taskId: string, note: string) {

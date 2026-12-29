@@ -76,6 +76,8 @@ internal sealed class UniversitySignIn
                 return;
             }
 
+            if (context.Properties?.Items.TryGetValue(TabCookieManager.TabKey, out var tab) == true)
+                context.HttpContext.Items[TabCookieManager.TabKey] = TabCookieManager.Normalize(tab);
             context.Principal = AccountSession.CreatePrincipal(account, university: true);
         };
         options.Events.OnRemoteFailure = context =>
