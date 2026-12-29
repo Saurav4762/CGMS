@@ -41,7 +41,9 @@ function StatusBreakdown({ title, rows, labels, onSelect }: {
   )
 }
 
-function ReportOverview({ report, department }: { report: AdminReport; department: string }) {
+function ReportOverview({ report, department, onShowDeadlines }: {
+  report: AdminReport; department: string; onShowDeadlines: () => void
+}) {
   const [selection, setSelection] = useState({ status: '', revision: 0 })
   const trigger = useRef<HTMLElement | null>(null)
 
@@ -68,7 +70,8 @@ function ReportOverview({ report, department }: { report: AdminReport; departmen
           </div>
           <div><dt>Due within 7 days</dt><dd>{report.deadlineSummary.dueNext7}</dd></div>
         </dl>
-        <a className="report-deadline-link" href="#report-deadlines-heading">View deadline list</a>
+        <button type="button" className="report-deadline-link" aria-haspopup="dialog"
+          onClick={onShowDeadlines}>View deadline list</button>
       </section>
       <section className="directory-card report-summary-card" aria-labelledby="report-tasks-heading">
         <h2 id="report-tasks-heading">Task progress</h2>
@@ -118,6 +121,7 @@ function DeadlineList({ report }: { report: AdminReport }) {
 
 export function ReportingDashboard() {
   const heading = useRef<HTMLHeadingElement>(null)
+  const deadlineDialog = useRef<HTMLDialogElement>(null)
   const [asOf, setAsOf] = useState(localDate)
   const [department, setDepartment] = useState('')
   const [filter, setFilter] = useState<DeadlineFilter>('all')
@@ -168,14 +172,17 @@ export function ReportingDashboard() {
         </div>
       </header>
       {error ? <p className="notice" role="alert">{error}</p> : !report ? <p className="directory-state" role="status">Loading report…</p> : (
-        <ReportOverview report={report} department={department} />
+        <ReportOverview report={report} department={department} onShowDeadlines={() => deadlineDialog.current?.showModal()} />
       )}
-      <section className="directory-card report-deadlines" aria-labelledby="report-deadlines-heading" aria-busy={!report && !error}>
+      <dialog ref={deadlineDialog} className="user-dialog report-deadlines" aria-labelledby="report-deadlines-heading">
         <div className="directory-tools">
           <div>
-            <h2 id="report-deadlines-heading" tabIndex={-1}>Deadline list</h2>
+            <h2 id="report-deadlines-heading">Deadline list</h2>
             {report && <p>Tasks awaiting owner action as of <time dateTime={report.asOf}>{formatDueDate(report.asOf)}</time>.</p>}
           </div>
+          <button type="button" className="secondary-button" onClick={() => deadlineDialog.current?.close()}>Close</button>
+        </div>
+        <div className="directory-tools report-deadline-controls">
           <div className="report-field">
             <label htmlFor="report-deadline-filter">Deadline filter</label>
             <select id="report-deadline-filter" value={filter} onChange={(event) => { setFilter(event.target.value as DeadlineFilter); setPage(1) }}>
@@ -185,7 +192,9 @@ export function ReportingDashboard() {
             </select>
           </div>
         </div>
-        {report && (report.deadlines.rows.length === 0 ? <p className="directory-state">No deadlines match this selection.</p> : (
+        {error ? <p className="notice" role="alert">{error}</p>
+          : !report ? <p className="directory-state" role="status">Loading deadlines…</p>
+          : report.deadlines.rows.length === 0 ? <p className="directory-state" role="status">No deadlines match this selection.</p> : (
           <>
             <DeadlineList report={report} />
             <div className="report-pagination">
@@ -198,8 +207,8 @@ export function ReportingDashboard() {
               </div>}
             </div>
           </>
-        ))}
-      </section>
+        )}
+      </dialog>
     </div>
   )
 }
