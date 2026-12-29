@@ -62,6 +62,18 @@ button, input, select, textarea, a {
   box-shadow: 0 0 0 3px var(--color-focus-halo);
 }
 
+@media (hover: hover) {
+  :is(button, input, select, textarea):hover:enabled {
+    border-color: var(--color-focus-ring);
+  }
+
+  /* Sidebar and list buttons can have no border. Draw the same edge without shifting their size. */
+  button:hover:enabled:not(:focus-visible) {
+    outline: 1px solid var(--color-focus-ring);
+    outline-offset: -1px;
+  }
+}
+
 .portal {
   display: grid;
   place-items: center;
@@ -222,7 +234,7 @@ button, input, select, textarea, a {
 .ghost-button, .danger-button { min-height: 40px; padding: 0 16px; border: 1px solid transparent; border-radius: var(--radius-md); background: transparent; color: var(--color-text); font-weight: 600; cursor: pointer; }
 .ghost-button:hover:enabled, .ghost-button:active:enabled { background: var(--color-table-header); }
 .danger-button { background: var(--color-danger-bg); color: var(--color-danger); }
-.danger-button:hover:enabled, .danger-button:active:enabled { border-color: var(--color-danger); }
+.danger-button:active:enabled { border-color: var(--color-danger); }
 
 .access-help {
   margin: 18px 0 0;
