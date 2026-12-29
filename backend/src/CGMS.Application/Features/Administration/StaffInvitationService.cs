@@ -19,22 +19,25 @@ public sealed class StaffInvitationService(IWorkflowStore database, IPasswordHas
         var invites = await (from invite in database.Query<StaffInvitation>().AsNoTracking()
             join department in database.Query<Department>() on invite.DepartmentId equals department.Id into departments
             from department in departments.DefaultIfEmpty()
+            join role in database.Query<Role>() on invite.RoleId equals role.Id into roles
+            from role in roles.DefaultIfEmpty()
             where !invite.GrantsSystemAdministrator
             orderby invite.ExpiresAt descending
-            select new { Invitation = invite, DepartmentName = department == null ? null : department.Name })
+            select new { Invitation = invite, DepartmentName = department == null ? null : department.Name,
+                RoleName = role == null ? null : role.Name })
             .ToArrayAsync(cancellationToken);
         var now = DateTimeOffset.UtcNow;
         return Success(invites.Select(result =>
         {
             var item = result.Invitation;
-            return new { item.Id, item.Email, item.DepartmentId, result.DepartmentName, item.ExpiresAt,
+            return new { item.Id, item.Email, item.DepartmentId, result.DepartmentName, item.RoleId, result.RoleName, item.ExpiresAt,
                 Status = item.AcceptedAt.HasValue ? "Accepted" : item.TokenHash is null ? "Cancelled" :
                     item.ExpiresAt <= now ? "Expired" : "Pending" };
         }));
     }
 
     public async Task<WorkflowResult> InviteAsync(string? email, Guid? departmentId, CancellationToken cancellationToken,
-        bool grantsSystemAdministrator = false)
+        bool grantsSystemAdministrator = false, Guid? roleId = null)
     {
         var normalized = AccountLogin.NormalizeEmail(email);
         if (normalized is null) return Invalid("Enter a valid staff email address.");
@@ -47,6 +50,8 @@ public sealed class StaffInvitationService(IWorkflowStore database, IPasswordHas
         await using var transaction = await database.BeginTransactionAsync(cancellationToken, IsolationLevel.Serializable);
         try
         {
+            if (roleId is { } role && (grantsSystemAdministrator || !await IsStaffRoleAsync(role, cancellationToken)))
+                return Invalid("Choose a role that can be assigned to staff.");
             if (await AccountExistsAsync(normalized, cancellationToken))
                 return Conflict("This email already has a CGMS account. Assign its department and roles from User management.");
 
@@ -69,6 +74,7 @@ public sealed class StaffInvitationService(IWorkflowStore database, IPasswordHas
             }
             item.GrantsSystemAdministrator = grantsSystemAdministrator;
             item.DepartmentId = departmentId;
+            item.RoleId = roleId;
             item.TokenHash = Hash(token);
             item.ExpiresAt = DateTimeOffset.UtcNow.AddHours(24);
             await database.SaveChangesAsync(cancellationToken);
@@ -140,6 +146,12 @@ public sealed class StaffInvitationService(IWorkflowStore database, IPasswordHas
                 foreach (var priorGrant in priorGrants) database.Remove(priorGrant);
                 database.Add(new UserRole { UserId = user.Id, RoleId = role.Id });
             }
+            else if (item.RoleId is { } role)
+            {
+                if (!await IsStaffRoleAsync(role, cancellationToken))
+                    return Invalid(Unavailable);
+                database.Add(new UserRole { UserId = user.Id, RoleId = role, DepartmentId = item.DepartmentId });
+            }
             await database.SaveChangesAsync(cancellationToken);
             await transaction.CommitAsync(cancellationToken);
         }
@@ -155,6 +167,10 @@ public sealed class StaffInvitationService(IWorkflowStore database, IPasswordHas
 
     private Task<bool> AccountExistsAsync(string normalized, CancellationToken cancellationToken) =>
         AccountLogin.EmailExistsAsync(database, normalized, cancellationToken);
+
+    private Task<bool> IsStaffRoleAsync(Guid roleId, CancellationToken cancellationToken) =>
+        database.Query<Role>().AnyAsync(role => role.Id == roleId && role.Name != RoleNames.SuperAdmin &&
+            role.Name != RoleNames.SystemAdministrator && role.Name != RoleNames.Auditor, cancellationToken);
 
     private static string Hash(string token) => Convert.ToHexString(SHA256.HashData(Encoding.ASCII.GetBytes(token)));
 }

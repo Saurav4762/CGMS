@@ -1,3 +1,4 @@
+import { tabFetch } from '../../shared/tabSession'
 import { readJsonResponse, writeWithCsrf } from '../../shared/api'
 import type { GrievanceTargets } from './GrievanceTargetDate'
 
@@ -23,11 +24,11 @@ const root = '/api/grievance-reviews'
 const denied = 'You need Grievance Reviewer access for this workspace.'
 
 export async function getGrievanceReviews(signal: AbortSignal) {
-  return readJsonResponse<GrievanceReviewItem[]>(await fetch(root, { signal, cache: 'no-store' }), denied)
+  return readJsonResponse<GrievanceReviewItem[]>(await tabFetch(root, { signal, cache: 'no-store' }), denied)
 }
 
 export async function getGrievanceReview(reference: string, signal: AbortSignal) {
-  const response = await fetch(`${root}/${encodeURIComponent(reference)}`, { signal, cache: 'no-store' })
+  const response = await tabFetch(`${root}/${encodeURIComponent(reference)}`, { signal, cache: 'no-store' })
   return readJsonResponse<GrievanceReviewDetails>(response, denied)
 }
 

@@ -1,3 +1,4 @@
+import { tabFetch } from '../../shared/tabSession'
 import { writeWithCsrf } from '../../shared/api'
 
 export type Account = {
@@ -11,7 +12,7 @@ export type Account = {
 const authPath = '/api/auth'
 
 export async function getAccount(signal: AbortSignal): Promise<Account | null> {
-  const response = await fetch(`${authPath}/me`, { cache: 'no-store', signal })
+  const response = await tabFetch(`${authPath}/me`, { cache: 'no-store', signal })
   if (response.status === 401) return null
   if (!response.ok) throw new Error('Couldn’t check your CGMS session.')
   return response.json() as Promise<Account>

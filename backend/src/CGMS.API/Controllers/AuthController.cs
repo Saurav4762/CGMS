@@ -35,7 +35,10 @@ public sealed class AuthController(IAntiforgery antiforgery, AccountAuthenticati
     {
         if (await schemes.GetSchemeAsync(UniversitySignIn.Scheme) is null) return NotFound();
         if (User.Identity?.IsAuthenticated == true) return LocalRedirect("/");
-        return Challenge(new AuthenticationProperties { RedirectUri = "/" }, UniversitySignIn.Scheme);
+        var properties = new AuthenticationProperties { RedirectUri = "/" };
+        if (TabCookieManager.Normalize(Request.Query[TabCookieManager.TabKey].ToString()) is { } tab)
+            properties.Items[TabCookieManager.TabKey] = tab;
+        return Challenge(properties, UniversitySignIn.Scheme);
     }
 
     [HttpPost("sign-in")]

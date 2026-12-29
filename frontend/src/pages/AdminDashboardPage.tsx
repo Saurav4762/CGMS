@@ -176,7 +176,8 @@ export function AdminDashboardPage({
       {editor?.mode === 'invite-staff' && (
         <FormDialog title="Invite staff" submitLabel="Send invitation" onClose={() => setEditor(null)}
           onSubmit={async (fields) => {
-            const sent = await inviteStaff(String(fields.get('email') ?? ''), String(fields.get('department') ?? '') || null)
+            const sent = await inviteStaff(String(fields.get('email') ?? ''), String(fields.get('department') ?? '') || null,
+              String(fields.get('role') ?? '') || null)
             setNotice({ message: "Invitation sent to " + sent.email + "." })
             refreshDirectory()
           }}>
@@ -191,7 +192,15 @@ export function AdminDashboardPage({
               {directory?.departments.map((department) =>
                 <option key={department.id} value={department.id}>{department.name}</option>)}
             </select>
-            <p className="field-hint" id="staff-invite-department-hint">Optional. Staff join this department after accepting. Assign roles in User management.</p>
+            <p className="field-hint" id="staff-invite-department-hint">Staff join this department when they accept.</p>
+          </div>
+          <div className="field">
+            <label htmlFor="staff-invite-role">Role</label>
+            <select id="staff-invite-role" name="role" aria-describedby="staff-invite-role-hint">
+              <option value="">Assign later</option>
+              {directory?.roles.map((role) => <option key={role.id} value={role.id}>{roleLabel(role.name)}</option>)}
+            </select>
+            <p className="field-hint" id="staff-invite-role-hint">The role starts when staff accept. With no department, the role applies organization-wide.</p>
           </div>
         </FormDialog>
       )}

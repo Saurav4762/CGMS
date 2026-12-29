@@ -38,12 +38,18 @@ public sealed class WorkflowAuditService(IWorkflowStore database)
         params Change[] changes) => Record(scope, "compliance", action, "Task", taskId.ToString(), changes);
 
     public async Task<WorkflowResult> ReadAsync(string? workflow, string? reference, long? before,
-        CancellationToken cancellationToken, bool latest = false, string? status = null)
+        CancellationToken cancellationToken, bool latest = false, string? status = null, RoleScope? grievanceScope = null)
     {
         if (workflow is not (null or "" or "compliance" or "grievance" or "administration") || before is <= 0 || reference?.Length > 50)
             return Invalid("Choose a valid workflow, reference, and page.");
 
         var query = database.Query<WorkflowAuditEvent>().AsNoTracking();
+        if (grievanceScope is { OrganizationWide: false } scope)
+        {
+            var visibleCases = database.Query<Grievance>().Where(item => item.DepartmentId.HasValue &&
+                scope.DepartmentIds.Contains(item.DepartmentId.Value)).Select(item => item.Reference);
+            query = query.Where(item => item.Workflow == "grievance" && item.TargetType == "Case" && visibleCases.Contains(item.Reference));
+        }
         if (!string.IsNullOrEmpty(workflow)) query = query.Where(item => item.Workflow == workflow);
         if (!string.IsNullOrWhiteSpace(reference))
         {

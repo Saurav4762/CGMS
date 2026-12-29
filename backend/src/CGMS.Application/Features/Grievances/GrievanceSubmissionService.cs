@@ -128,7 +128,7 @@ public sealed class GrievanceSubmissionService(IWorkflowStore database, Workflow
             {
                 await database.SaveChangesAsync(cancellationToken);
                 var receipt = new CaseDetails(grievance.Reference, grievance.Subject, grievance.Description,
-                    grievance.Category, PublicStatus(grievance.Status), grievance.SubmittedAt, grievance.ClosedAt, null);
+                    grievance.Category, PublicStatus(grievance.Status), grievance.SubmittedAt, grievance.ClosedAt, null, null);
                 return Created(receipt, grievance.Reference);
             }
             catch (PersistenceException exception) when (exception is
@@ -159,6 +159,7 @@ public sealed class GrievanceSubmissionService(IWorkflowStore database, Workflow
         CancellationToken cancellationToken) =>
         query.Select(item => new CaseDetails(item.Reference, item.Subject, item.Description,
             item.Category, PublicStatus(item.Status), item.SubmittedAt, item.ClosedAt,
+            item.Status == GrievanceStatus.Cancelled ? item.ClosureReason : null,
             database.Query<GrievanceOutcomePublication>().Where(publication => publication.GrievanceId == item.Id)
                 .Select(publication => new SharedOutcome(publication.Message, publication.SharedAt)).FirstOrDefault()))
             .SingleOrDefaultAsync(cancellationToken);
@@ -185,6 +186,7 @@ public sealed class GrievanceSubmissionService(IWorkflowStore database, Workflow
         GrievanceStatus.Acknowledged => "Acknowledged",
         GrievanceStatus.Resolved => "Resolved",
         GrievanceStatus.Closed => "Closed",
+        GrievanceStatus.Cancelled => "Cancelled",
         _ => "Under review"
     };
 
@@ -192,5 +194,5 @@ public sealed class GrievanceSubmissionService(IWorkflowStore database, Workflow
         Guid? DepartmentId);
     private sealed record CaseSummary(string Reference, string Subject, string Status, DateTimeOffset SubmittedAt);
     private sealed record CaseDetails(string Reference, string Subject, string Description, string? Category, string Status,
-        DateTimeOffset SubmittedAt, DateTimeOffset? ClosedAt, SharedOutcome? Outcome);
+        DateTimeOffset SubmittedAt, DateTimeOffset? ClosedAt, string? CancellationReason, SharedOutcome? Outcome);
 }

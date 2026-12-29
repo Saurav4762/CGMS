@@ -9,6 +9,7 @@ public interface IGrievanceIntakeRepository
     Task<GrievanceIntakeQueue> GetQueueAsync(RoleScope scope, CancellationToken cancellationToken);
     Task<GrievanceIntakeDetail?> GetCaseAsync(RoleScope scope, string reference, CancellationToken cancellationToken);
     Task<int> AcknowledgeSubmittedAsync(RoleScope scope, string reference, CancellationToken cancellationToken);
+    Task<bool> CancelAsync(RoleScope scope, IntakeAssignmentCase item, string reason, CancellationToken cancellationToken);
     Task<GrievanceStatus?> GetStatusAsync(RoleScope scope, string reference, CancellationToken cancellationToken);
     Task<bool> CaseExistsAsync(RoleScope scope, string reference, CancellationToken cancellationToken);
     Task<bool> DepartmentExistsAsync(Guid departmentId, CancellationToken cancellationToken);
@@ -26,7 +27,8 @@ public interface IGrievanceIntakeRepository
 public sealed record GrievanceIntakeQueue(IntakeSummary[] Cases, IntakeDepartment[] Departments, bool AllowsUnassigned,
     GrievanceCategoryOption[] Categories);
 public sealed record GrievanceCategoryOption(Guid Id, string Name, Guid? DepartmentId);
-public sealed record GrievanceIntakeDetail(IntakeSummary Case, string Description, IntakeOfficer[] Officers, bool CategoryReviewed, Guid? AssignmentId);
+public sealed record GrievanceIntakeDetail(IntakeSummary Case, string Description, IntakeOfficer[] Officers, bool CategoryReviewed,
+    Guid? AssignmentId, bool CanCancel, string? CancellationReason);
 public sealed record IntakeSummary(string Reference, string Subject, string? Category, Guid? DepartmentId,
     [property: JsonConverter(typeof(JsonStringEnumConverter<GrievanceStatus>))] GrievanceStatus Status,
     DateTimeOffset SubmittedAt);

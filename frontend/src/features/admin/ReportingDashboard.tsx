@@ -55,7 +55,7 @@ function ReportOverview({ report, department }: { report: AdminReport; departmen
   const grievanceCount = (status: string) => report.grievanceStatuses.find((row) => row.status === status)?.count ?? 0
   const resolved = grievanceCount('Resolved')
   const closed = grievanceCount('Closed')
-  const open = report.grievanceStatuses.reduce((sum, row) => sum + row.count, 0) - resolved - closed
+  const open = report.grievanceStatuses.reduce((sum, row) => sum + row.count, 0) - resolved - closed - grievanceCount('Cancelled')
 
   return (
     <>

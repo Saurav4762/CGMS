@@ -1,4 +1,3 @@
-import { WorkspaceNavButton } from '../widgets/WorkspaceNavButton'
 import { useEffect, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import type { Account } from '../features/auth/api'
@@ -41,12 +40,7 @@ export function GrievanceReviewPage({ account, navigation, onSignedOut }: {
   const selected = queue?.find((item) => item.reference === reference) ?? queue?.[0]
 
   return (
-    <WorkspaceLayout name={account.displayName} role="Grievance Reviewer" onSignedOut={onSignedOut} navigation={<>
-      {navigation}
-      <WorkspaceNavButton aria-current="page" onClick={() => heading.current?.focus()}>
-        Grievance review queue
-      </WorkspaceNavButton>
-    </>}>
+    <WorkspaceLayout name={account.displayName} role="Grievance Reviewer" onSignedOut={onSignedOut} navigation={navigation}>
       <header className="directory-heading">
         <h1 ref={heading} tabIndex={-1}>Grievance review queue</h1>
         <button className="secondary-button" type="button" onClick={() => refresh()} disabled={!queue && !error}>Refresh queue</button>

@@ -14,6 +14,12 @@ public sealed class GrievanceReviewService(IGrievanceReviewRepository reviews, I
     public async Task<WorkflowResult> GetQueueAsync(RoleScope scope, CancellationToken cancellationToken) =>
         Success(await reviews.GetQueueAsync(scope, cancellationToken));
 
+    public async Task<WorkflowResult> GetHistoryAsync(RoleScope scope, string reference, long? before, CancellationToken cancellationToken)
+    {
+        if (await reviews.FindPendingReviewAsync(scope, reference, cancellationToken) is null) return Unavailable();
+        return await audit.ReadAsync("grievance", reference, before, cancellationToken, grievanceScope: scope);
+    }
+
     public async Task<WorkflowResult> GetReviewAsync(RoleScope scope, string reference,
         CancellationToken cancellationToken)
     {

@@ -11,6 +11,7 @@ const studentNextAction: Record<CaseStatus, string> = {
   'Under review': 'Staff are working on your case. Check back here for the outcome.',
   Resolved: 'The reviewer will share the approved outcome here.',
   Closed: 'Your case is complete.',
+  Cancelled: 'Intake staff cancelled this grievance.',
 }
 
 export function GrievanceCaseDetails({ reference, endpoint }: { reference: string; endpoint?: string }) {
@@ -63,6 +64,10 @@ export function GrievanceCaseDetails({ reference, endpoint }: { reference: strin
             <h3>Shared outcome</h3>
             <p className="case-description">{details.outcome.message}</p>
             <p className="field-hint">Shared <time dateTime={details.outcome.sharedAt}>{timeFormat.format(new Date(details.outcome.sharedAt))}</time></p>
+          </div>}
+          {details.cancellationReason && <div className="grievance-detail-section">
+            <h3>Cancellation reason</h3>
+            <p className="case-description">{details.cancellationReason}</p>
           </div>}
           <div className="grievance-detail-section">
             <dl className="case-metadata">

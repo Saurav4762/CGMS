@@ -1,3 +1,4 @@
+import { tabFetch } from '../shared/tabSession'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import { getFilerWorkspace, studentGrievancesPath } from '../features/grievances/api'
@@ -58,7 +59,7 @@ export function StudentGrievancesPage({ onExit }: { onExit: () => void }) {
   useEffect(() => {
     const controller = new AbortController()
     workspaceRequest.current = controller
-    fetch(studentGrievancesPath, { cache: 'no-store', signal: controller.signal })
+    tabFetch(studentGrievancesPath, { cache: 'no-store', signal: controller.signal })
       .then((response) => response.status === 401 ? null : readJsonResponse<FilerWorkspace>(response, 'Verify your student email to continue.'))
       .then((result) => {
         if (controller.signal.aborted) return

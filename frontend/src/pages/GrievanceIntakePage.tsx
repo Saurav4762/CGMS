@@ -18,6 +18,7 @@ type IntakePageProps = {
 }
 
 const submittedDate = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium' })
+const activeStatuses = new Set<IntakeStatus>(['Submitted', 'Acknowledged', 'Assigned', 'Investigating'])
 
 export function GrievanceIntakePage({
   account, onSignedOut, onOpenAdmin, onOpenRegister, onOpenTasks, onOpenGrievances,
@@ -28,8 +29,7 @@ export function GrievanceIntakePage({
   const [attempt, setAttempt] = useState(0)
   const [notice, setNotice] = useState('')
   const [selectedReference, setSelectedReference] = useState('')
-  const [search, setSearch] = useState('')
-  const [status, setStatus] = useState<IntakeStatus | ''>('')
+  const [status, setStatus] = useState<IntakeStatus | 'active' | ''>('active')
 
   useEffect(() => { heading.current?.focus() }, [])
 
@@ -53,9 +53,8 @@ export function GrievanceIntakePage({
     setAttempt((current) => current + 1)
   }
 
-  const query = search.trim().toLowerCase()
-  const cases = queue?.cases.filter((item) => (!status || item.status === status) &&
-    (item.reference.toLowerCase().includes(query) || item.subject.toLowerCase().includes(query))) ?? []
+  const cases = queue?.cases.filter((item) => !status ||
+    (status === 'active' ? activeStatuses.has(item.status) : item.status === status)) ?? []
   const departmentNames = new Map(queue?.departments.map((department) => [department.id, department.name]))
   const selected = cases.find((item) => item.reference === selectedReference) ?? cases[0]
 
@@ -87,24 +86,24 @@ export function GrievanceIntakePage({
             <section className="directory-card" aria-labelledby="intake-list-title">
               <div className="directory-tools grievance-list-tools">
                 <div>
-                  <h2 id="intake-list-title">Open for intake</h2>
+                  <h2 id="intake-list-title">Grievance cases</h2>
                   <p>{cases.length} of {queue.cases.length} cases</p>
                 </div>
                 {queue.cases.length > 0 && (
                   <>
-                    <label className="directory-search">
-                      <span className="sr-only">Search intake cases</span>
-                      <input type="search" placeholder="Search reference or subject" value={search}
-                        onChange={(event) => setSearch(event.target.value)} />
-                    </label>
                     <label className="directory-department-filter">
                       <span className="sr-only">Filter by intake status</span>
-                      <select value={status} onChange={(event) => setStatus(event.target.value as IntakeStatus | '')}>
+                      <select value={status} onChange={(event) => setStatus(event.target.value as IntakeStatus | 'active' | '')}>
+                        <option value="active">Active intake</option>
                         <option value="">All statuses</option>
                         <option value="Submitted">Submitted</option>
                         <option value="Acknowledged">Acknowledged</option>
                         <option value="Assigned">Assigned</option>
                         <option value="Investigating">Investigating</option>
+                        <option value="AwaitingReview">Awaiting review</option>
+                        <option value="Resolved">Resolved</option>
+                        <option value="Closed">Closed</option>
+                        <option value="Cancelled">Cancelled</option>
                       </select>
                     </label>
                   </>
@@ -112,7 +111,7 @@ export function GrievanceIntakePage({
               </div>
               {selected && <GrievanceCaseJump />}
               {cases.length === 0 ? (
-                <p className="directory-state">{query || status ? 'No cases match your filters.' : 'No cases are waiting for intake.'}</p>
+                <p className="directory-state">{status ? 'No cases match this status.' : 'No grievances are available.'}</p>
               ) : (
                 <ul className="case-list">
                   {cases.map((item) => (
@@ -134,7 +133,12 @@ export function GrievanceIntakePage({
               )}
             </section>
             {selected && <IntakeCasePanel key={`${selected.reference}:${attempt}`} reference={selected.reference}
-              departments={queue.departments} categories={queue.categories} allowsUnassigned={queue.allowsUnassigned} onChanged={refresh} />}
+              departments={queue.departments} categories={queue.categories} allowsUnassigned={queue.allowsUnassigned}
+              onChanged={refresh} onCancelled={(reference) => {
+                setSelectedReference(reference)
+                setStatus('Cancelled')
+                refresh(`Cancelled ${reference}.`)
+              }} />}
           </div>
         )}
     </WorkspaceLayout>

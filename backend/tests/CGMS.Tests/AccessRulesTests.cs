@@ -55,6 +55,9 @@ public sealed class AccessRulesTests(PostgresFixture fixture) : IClassFixture<Po
         var authorScope = ForDepartment(author, department);
         Assert.DoesNotContain(grievance.Reference, Json(await service.GetQueueAsync(authorScope, default)).GetRawText());
         Assert.Equal(WorkflowOutcome.Missing, (await service.GetReviewAsync(authorScope, grievance.Reference, default)).Outcome);
+        Assert.Equal(WorkflowOutcome.Missing, (await service.GetHistoryAsync(authorScope, grievance.Reference, null, default)).Outcome);
+        Assert.Equal(WorkflowOutcome.Succeeded,
+            (await service.GetHistoryAsync(ForDepartment(reviewer, department), grievance.Reference, null, default)).Outcome);
         var decision = new GrievanceReviewService.DecisionRequest(proposal.Id, true, null);
         Assert.Equal(WorkflowOutcome.Missing, (await service.DecideAsync(authorScope, grievance.Reference, decision, default)).Outcome);
         Assert.Equal(WorkflowOutcome.Succeeded,

@@ -21,6 +21,11 @@ public sealed class GrievanceReviewController(GrievanceReviewService service) : 
     public async Task<IActionResult> GetReviewAsync(string reference, CancellationToken cancellationToken) =>
         Respond(await service.GetReviewAsync(Scope, reference, cancellationToken));
 
+    [HttpGet("{reference}/history")]
+    [ResponseCache(NoStore = true)]
+    public async Task<IActionResult> GetHistoryAsync(string reference, long? before, CancellationToken cancellationToken) =>
+        Respond(await service.GetHistoryAsync(Scope, reference, before, cancellationToken));
+
     [HttpPost("{reference}/decision")]
     [RequestSizeLimit(32_768)]
     [ValidateCsrf]

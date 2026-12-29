@@ -65,6 +65,7 @@ builder.Services.AddSingleton(universitySignIn);
 var authentication = builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationScheme)
     .AddCookie(options =>
     {
+        options.CookieManager = new TabCookieManager();
         options.Cookie.Name = demo.Enabled ? "CGMS.Demo.Session" : "CGMS.Session";
         options.Cookie.HttpOnly = true;
         options.Cookie.SameSite = SameSiteMode.Lax;

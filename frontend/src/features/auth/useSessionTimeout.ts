@@ -1,3 +1,4 @@
+import { tabFetch } from '../../shared/tabSession'
 import { useEffect } from 'react'
 import { writeWithCsrf } from '../../shared/api'
 
@@ -34,7 +35,7 @@ export function useSessionTimeout(signedIn: boolean, onExpired: () => void, sess
       if (student && Date.now() >= localDeadline) return expire()
       checking = true
       try {
-        const response = await fetch(sessionPath + '/session', { cache: 'no-store', signal: controller.signal })
+        const response = await tabFetch(sessionPath + '/session', { cache: 'no-store', signal: controller.signal })
         if (response.status === 401) return expire()
         if (!response.ok) throw new Error('Couldn’t check the session.')
         const { expiresInMs } = await response.json() as { expiresInMs: number }

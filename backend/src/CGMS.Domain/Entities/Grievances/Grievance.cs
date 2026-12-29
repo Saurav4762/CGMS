@@ -24,5 +24,6 @@ public enum GrievanceStatus
     Investigating,
     AwaitingReview,
     Resolved,
-    Closed
+    Closed,
+    Cancelled
 }

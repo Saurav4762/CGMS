@@ -1,8 +1,8 @@
 import type { ReactNode } from 'react'
 
 export function GrievanceStatusBadge({ status }: { status: string }) {
-  const variant = status === 'Closed' ? 'closed' : status === 'Resolved' ? 'resolved' : 'open'
-  return <span className={`grievance-status grievance-status-${variant}`}>{status}</span>
+  const variant = status === 'Closed' || status === 'Cancelled' ? 'closed' : status === 'Resolved' ? 'resolved' : 'open'
+  return <span className={`grievance-status grievance-status-${variant}`}>{status === 'AwaitingReview' ? 'Awaiting review' : status}</span>
 }
 
 export function GrievanceCaseJump() {

@@ -17,7 +17,12 @@ public sealed class WorkflowDeadlineService(IWorkflowDeadlineRepository reposito
     {
         var policy = await repository.GetPolicyAsync(cancellationToken);
         var deliveries = await repository.GetRecentDeliveriesAsync(cancellationToken);
-        return Success(new { Policy = AsSettings(policy), EmailEnabled = mail.IsEnabled,
+        var timeZones = TimeZoneInfo.GetSystemTimeZones()
+            .Select(zone => TimeZoneInfo.TryConvertWindowsIdToIanaId(zone.Id, out var iana) ? iana : zone.Id)
+            .Concat(["UTC", "Asia/Kathmandu", policy.TimeZoneId])
+            .Where(id => TimeZoneInfo.TryFindSystemTimeZoneById(id, out _))
+            .Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal).ToArray();
+        return Success(new { Policy = AsSettings(policy), TimeZones = timeZones, EmailEnabled = mail.IsEnabled,
             Deliveries = deliveries.Select(item => new { Kind = item.Kind.ToString(), item.Reference, item.Occurrence,
                 item.Attempts, item.LastAttemptAt, item.SentAt }) });
     }

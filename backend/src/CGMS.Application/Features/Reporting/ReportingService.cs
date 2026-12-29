@@ -104,7 +104,8 @@ public sealed class ReportingService(IWorkflowStore database)
 
         var cases = Grievances(unassigned, departmentId);
         if (status == "Open")
-            cases = cases.Where(item => item.Status != GrievanceStatus.Resolved && item.Status != GrievanceStatus.Closed);
+            cases = cases.Where(item => item.Status != GrievanceStatus.Resolved && item.Status != GrievanceStatus.Closed &&
+                item.Status != GrievanceStatus.Cancelled);
         else if (Enum.TryParse<GrievanceStatus>(status, out var selected) && Enum.GetName(selected) == status)
             cases = cases.Where(item => item.Status == selected);
         else

@@ -1,23 +1,25 @@
 import { useEffect, useState } from 'react'
 import { FormDialog } from '../../shared/FormDialog'
-import { acknowledgeCase, assignCase, categorizeCase, getIntakeCase } from './intakeApi'
+import { acknowledgeCase, assignCase, cancelGrievance, categorizeCase, getIntakeCase } from './intakeApi'
 import type { IntakeDetails, IntakeQueue } from './intakeApi'
 import { GrievanceCaseHeader, GrievanceNextAction } from './GrievanceCaseHeader'
 import { GrievanceTargetDate } from './GrievanceTargetDate'
+import { CaseAuditHistory } from './CaseAuditHistory'
 
 type IntakeCasePanelProps = Pick<IntakeQueue, 'departments' | 'categories' | 'allowsUnassigned'> & {
   reference: string
   onChanged: (message: string) => void
+  onCancelled: (reference: string) => void
 }
 
 const submittedDate = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' })
 
-export function IntakeCasePanel({ reference, departments, categories, allowsUnassigned, onChanged }: IntakeCasePanelProps) {
+export function IntakeCasePanel({ reference, departments, categories, allowsUnassigned, onChanged, onCancelled }: IntakeCasePanelProps) {
   const [details, setDetails] = useState<IntakeDetails | null>(null)
   const [error, setError] = useState('')
   const [acknowledging, setAcknowledging] = useState(false)
   const [destination, setDestination] = useState('')
-  const [editor, setEditor] = useState<'category' | 'assign' | null>(null)
+  const [editor, setEditor] = useState<'category' | 'assign' | 'cancel' | null>(null)
 
   useEffect(() => {
     const controller = new AbortController()
@@ -70,7 +72,7 @@ export function IntakeCasePanel({ reference, departments, categories, allowsUnas
   return (
     <section id="selected-grievance" tabIndex={-1} className="directory-card grievance-detail" aria-labelledby="intake-case-title">
       <GrievanceCaseHeader headingId="intake-case-title" subject={item.subject} reference={item.reference} status={item.status} />
-      <GrievanceNextAction hint={nextAction}>
+      {details.canCancel && <GrievanceNextAction hint={nextAction}>
         {submitted && <button className="primary-button" type="button" onClick={acknowledge} disabled={acknowledging}>
           {acknowledging ? 'Acknowledging…' : 'Acknowledge'}
         </button>}
@@ -83,9 +85,11 @@ export function IntakeCasePanel({ reference, departments, categories, allowsUnas
         </button>
         {!submitted && <button className={categorizeNext ? 'secondary-button' : 'primary-button'} type="button"
           onClick={() => setEditor('assign')} disabled={(!reassign && !details.categoryReviewed) || details.officers.length === 0}>{action}</button>}
-      </GrievanceNextAction>
+        <button className="secondary-button" type="button" disabled={acknowledging}
+          onClick={() => setEditor('cancel')}>Cancel grievance</button>
+      </GrievanceNextAction>}
       {error && <p className="notice grievance-action-notice" role="alert">{error}</p>}
-      {categories.length === 0 && <p className="field-hint grievance-action-notice">Ask a System Administrator to add an active grievance category.</p>}
+      {details.canCancel && categories.length === 0 && <p className="field-hint grievance-action-notice">Ask a System Administrator to add an active grievance category.</p>}
       <div className="grievance-detail-section">
         <dl className="case-metadata">
           <div><dt>Category</dt><dd>{item.category ?? 'Uncategorized'}{activeCategory && (details.categoryReviewed ? ' (reviewed)' : ' (submitted)')}</dd></div>
@@ -99,6 +103,22 @@ export function IntakeCasePanel({ reference, departments, categories, allowsUnas
         <h3>Description</h3>
         <p className="case-description">{details.description}</p>
       </div>
+      {details.cancellationReason && <div className="grievance-detail-section">
+        <h3>Cancellation reason</h3>
+        <p className="case-description">{details.cancellationReason}</p>
+      </div>}
+      <CaseAuditHistory endpoint="/api/grievance-intake" reference={item.reference} />
+      {editor === 'cancel' && <FormDialog title="Cancel grievance" submitLabel="Confirm cancellation" description={item.reference}
+        onClose={() => setEditor(null)} onSubmit={async (fields) => {
+          await cancelGrievance(item.reference, String(fields.get('reason') ?? '').trim())
+          onCancelled(item.reference)
+        }}>
+        <div className="field">
+          <label htmlFor="intake-cancellation-reason">Cancellation reason</label>
+          <textarea id="intake-cancellation-reason" name="reason" rows={4} maxLength={2000} required />
+          <p className="field-hint">The filer can read this reason. Cancelling ends work on the grievance.</p>
+        </div>
+      </FormDialog>}
       {editor === 'category' && (
         <FormDialog title="Category and department" submitLabel={needsReview ? "Confirm category" : "Save category"} description={item.reference}
           onClose={() => setEditor(null)} onSubmit={async (fields) => {

@@ -1,3 +1,4 @@
+import { tabFetch } from '../../shared/tabSession'
 import { readJsonResponse } from '../../shared/api'
 import type { TaskStatus } from '../compliance/api'
 
@@ -18,7 +19,7 @@ export async function getAdminReport(
   asOf: string, department: string, deadlines: DeadlineFilter, page: number, signal: AbortSignal,
 ) {
   const query = new URLSearchParams({ asOf, department, deadlines, page: String(page) })
-  return readJsonResponse<AdminReport>(await fetch(`/api/admin/reporting?${query}`, { cache: 'no-store', signal }),
+  return readJsonResponse<AdminReport>(await tabFetch(`/api/admin/reporting?${query}`, { cache: 'no-store', signal }),
     'You need System Administrator access to view reports.')
 }
 
@@ -39,7 +40,7 @@ export type CasePage = {
 
 export async function getReportedGrievances(status: string, department: string, page: number, signal: AbortSignal) {
   const query = new URLSearchParams({ status, department, page: String(page) })
-  return readJsonResponse<CasePage>(await fetch('/api/admin/reporting/grievances?' + query, { cache: 'no-store', signal }),
+  return readJsonResponse<CasePage>(await tabFetch('/api/admin/reporting/grievances?' + query, { cache: 'no-store', signal }),
     'You need System Administrator access to view cases.')
 }
 
@@ -52,4 +53,5 @@ export const grievanceLabels: Record<string, string> = {
   AwaitingReview: 'Awaiting review',
   Resolved: 'Resolved',
   Closed: 'Closed',
+  Cancelled: 'Cancelled',
 }

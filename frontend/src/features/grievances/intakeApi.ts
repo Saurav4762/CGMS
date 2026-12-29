@@ -1,7 +1,9 @@
+import { tabFetch } from '../../shared/tabSession'
 import { readJsonResponse, writeWithCsrf } from '../../shared/api'
 import type { GrievanceTargets } from './GrievanceTargetDate'
 
-export type IntakeStatus = 'Submitted' | 'Acknowledged' | 'Assigned' | 'Investigating'
+export type IntakeStatus = 'Submitted' | 'Acknowledged' | 'Assigned' | 'Investigating' |
+  'AwaitingReview' | 'Resolved' | 'Closed' | 'Cancelled'
 export type IntakeCase = {
   reference: string
   subject: string
@@ -19,6 +21,8 @@ export type IntakeQueue = {
 export type IntakeDetails = {
   assignmentId: string | null
   categoryReviewed: boolean
+  canCancel: boolean
+  cancellationReason: string | null
   case: IntakeCase
   description: string
   officers: { id: string; displayName: string; email: string }[]
@@ -33,18 +37,24 @@ function casePath(reference: string) {
 }
 
 export async function getIntakeQueue(signal: AbortSignal) {
-  return readJsonResponse<IntakeQueue>(await fetch(path, { cache: 'no-store', signal }), accessDenied)
+  return readJsonResponse<IntakeQueue>(await tabFetch(path, { cache: 'no-store', signal }), accessDenied)
 }
 
 export async function getIntakeCase(reference: string, signal: AbortSignal) {
   return readJsonResponse<IntakeDetails>(
-    await fetch(casePath(reference), { cache: 'no-store', signal }), accessDenied,
+    await tabFetch(casePath(reference), { cache: 'no-store', signal }), accessDenied,
   )
 }
 
 export async function acknowledgeCase(reference: string) {
   return readJsonResponse<{ status: 'Acknowledged' }>(
     await writeWithCsrf(`${casePath(reference)}/acknowledge`), accessDenied,
+  )
+}
+
+export async function cancelGrievance(reference: string, reason: string) {
+  return readJsonResponse<{ status: 'Cancelled' }>(
+    await writeWithCsrf(`${casePath(reference)}/cancel`, { reason }), accessDenied,
   )
 }
 

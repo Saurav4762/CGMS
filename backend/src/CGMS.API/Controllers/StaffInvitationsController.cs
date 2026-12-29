@@ -23,7 +23,7 @@ public sealed class StaffInvitationsController(StaffInvitationService invitation
     [RequestSizeLimit(8_192)]
     [ValidateCsrf]
     public async Task<IActionResult> Invite(InviteRequest request, CancellationToken cancellationToken) =>
-        Respond(await invitations.InviteAsync(request.Email, request.DepartmentId, cancellationToken));
+        Respond(await invitations.InviteAsync(request.Email, request.DepartmentId, cancellationToken, roleId: request.RoleId));
 
     [HttpPost("api/admin/staff-invitations/{id:guid}/cancel")]
     [Authorize(Roles = RoleNames.SystemAdministrator)]
@@ -46,7 +46,7 @@ public sealed class StaffInvitationsController(StaffInvitationService invitation
     public async Task<IActionResult> Accept(AcceptRequest request, CancellationToken cancellationToken) =>
         Respond(await invitations.AcceptAsync(request.Token, request.DisplayName, request.Password, cancellationToken));
 
-    public sealed record InviteRequest(string? Email, Guid? DepartmentId);
+    public sealed record InviteRequest(string? Email, Guid? DepartmentId, Guid? RoleId = null);
     public sealed record AdministratorInviteRequest(string? Email);
     public sealed record AcceptRequest(string? Token, string? DisplayName, string? Password);
 }

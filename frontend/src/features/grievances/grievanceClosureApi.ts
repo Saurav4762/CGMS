@@ -1,3 +1,4 @@
+import { tabFetch } from '../../shared/tabSession'
 import { readJsonResponse, writeWithCsrf } from '../../shared/api'
 import type { SharedGrievanceOutcome } from './api'
 
@@ -20,12 +21,12 @@ const root = '/api/grievance-closures'
 const denied = 'You need Grievance Reviewer access for this workspace.'
 
 export async function getClosureQueue(signal: AbortSignal) {
-  return readJsonResponse<ClosureItem[]>(await fetch(root, { signal, cache: 'no-store' }), denied)
+  return readJsonResponse<ClosureItem[]>(await tabFetch(root, { signal, cache: 'no-store' }), denied)
 }
 
 export async function getClosureCase(reference: string, signal: AbortSignal) {
   return readJsonResponse<ClosureDetails>(
-    await fetch(`${root}/${encodeURIComponent(reference)}`, { signal, cache: 'no-store' }), denied,
+    await tabFetch(`${root}/${encodeURIComponent(reference)}`, { signal, cache: 'no-store' }), denied,
   )
 }
 
