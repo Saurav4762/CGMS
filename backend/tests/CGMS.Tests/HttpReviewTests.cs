@@ -8,6 +8,7 @@ using CGMS.Infrastructure.Persistence;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Xunit;
 
@@ -265,6 +266,38 @@ public sealed class HttpReviewTests(PostgresFixture fixture) : IClassFixture<Pos
         Assert.Equal(HttpStatusCode.NotFound, (await client.GetAsync(Student + "/" + other)).StatusCode);
         (await Post(client, Student + "/sign-out", new { })).EnsureSuccessStatusCode();
         Assert.Equal(HttpStatusCode.Unauthorized, (await prior.GetAsync(Student + "/session")).StatusCode);
+    }
+
+    [Fact]
+    public async Task StudentsCanSelectOtherDepartmentsAndMappedCategoriesStillRoute()
+    {
+        using var client = Client();
+        var student = await SeedStudent();
+        var destination = await SeedStudent();
+        var category = "Facilities " + Guid.NewGuid().ToString("N");
+        await using var scope = fixture.NewScope();
+        var db = scope.ServiceProvider.GetRequiredService<CgmsDbContext>();
+        db.GrievanceCategories.Add(new GrievanceCategory { Name = category,
+            NormalizedName = GrievanceCategory.NormalizeName(category), DepartmentId = destination.DepartmentId });
+        await db.SaveChangesAsync();
+        (await Post(client, Student + "/request-code", new { studentId = student.StudentNumber })).EnsureSuccessStatusCode();
+        (await Post(client, Student + "/verify-code", new { studentId = student.StudentNumber, code = Assert.Single(inbox.Codes) }))
+            .EnsureSuccessStatusCode();
+        var portal = await client.GetFromJsonAsync<JsonElement>(Student);
+        Assert.Contains(portal.GetProperty("departments").EnumerateArray(),
+            department => department.GetProperty("id").GetGuid() == destination.DepartmentId);
+
+        var manual = await Post(client, Student, new { submissionId = Guid.NewGuid(), subject = "Washroom cleaning",
+            description = "Please clean the washroom.", departmentId = destination.DepartmentId });
+        Assert.Equal(HttpStatusCode.Created, manual.StatusCode);
+        var mapped = await Post(client, Student, new { submissionId = Guid.NewGuid(), subject = "Mapped grievance",
+            description = "Please check the facilities.", category, departmentId = student.DepartmentId });
+        Assert.Equal(HttpStatusCode.Created, mapped.StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await Post(client, Student, new { submissionId = Guid.NewGuid(),
+            subject = "Invalid department", description = "Test invalid destination.", departmentId = Guid.NewGuid() })).StatusCode);
+        Assert.Equal(new[] { destination.DepartmentId, destination.DepartmentId }, await db.Grievances
+            .Where(grievance => grievance.StudentRosterEntryId == student.Id).Select(grievance => grievance.DepartmentId!.Value)
+            .ToArrayAsync());
     }
 
     [Fact]
