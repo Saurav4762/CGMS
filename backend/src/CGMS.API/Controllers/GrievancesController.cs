@@ -1,4 +1,5 @@
 using CGMS.API.Security;
+using CGMS.Application.Features.Audit;
 using CGMS.Application.Features.Grievances;
 using CGMS.Domain.Entities;
 using Microsoft.AspNetCore.Authorization;
@@ -11,8 +12,12 @@ namespace CGMS.API.Controllers;
 [Route("api/grievances")]
 [Authorize]
 [RequireRoleScope(RoleNames.Filer)]
-public sealed class GrievancesController(GrievanceSubmissionService service) : WorkflowController
+public sealed class GrievancesController(GrievanceSubmissionService service, WorkflowAuditService audit) : WorkflowController
 {
+
+    [HttpGet("audit-log")]
+    public async Task<IActionResult> GetAuditLogAsync(long? before, CancellationToken cancellationToken) =>
+        Respond(await audit.ReadForRoleAsync(RoleNames.Filer, Scope, before, cancellationToken));
     [HttpGet]
     public async Task<IActionResult> GetCasesAsync(CancellationToken cancellationToken) =>
         Respond(await service.GetCasesAsync(Scope, cancellationToken));

@@ -11,7 +11,7 @@ namespace CGMS.Application.Features.Grievances;
 
 public sealed class GrievanceCaseService(IWorkflowStore database, WorkflowAuditService audit, WorkflowDeadlineService deadlines)
 {
-    private static IQueryable<Grievance> AssignedCases(IWorkflowStore database, RoleScope scope) =>
+    internal static IQueryable<Grievance> AssignedCases(IWorkflowStore database, RoleScope scope) =>
         database.Query<Grievance>().Where(item =>
             (scope.OrganizationWide || (item.DepartmentId.HasValue && scope.DepartmentIds.Contains(item.DepartmentId.Value))) &&
             database.Query<GrievanceAssignment>().Any(assignment => assignment.GrievanceId == item.Id &&

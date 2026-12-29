@@ -4,13 +4,15 @@ using System.Text;
 using CGMS.Application.Common.Interfaces;
 using CGMS.Application.Common.Models;
 using CGMS.Application.Features.Authentication;
+using CGMS.Application.Features.Audit;
 using CGMS.Domain.Entities;
 using Microsoft.EntityFrameworkCore;
 using static CGMS.Application.Common.Models.WorkflowResult;
 
 namespace CGMS.Application.Features.Administration;
 
-public sealed class StaffInvitationService(IWorkflowStore database, IPasswordHashService passwords, IStaffInvitationMailer mail)
+public sealed class StaffInvitationService(IWorkflowStore database, IPasswordHashService passwords, IStaffInvitationMailer mail,
+    WorkflowAuditService audit)
 {
     private const string Unavailable = "This invitation is invalid, expired, or already used. Ask your administrator for a new invitation.";
 
@@ -37,7 +39,7 @@ public sealed class StaffInvitationService(IWorkflowStore database, IPasswordHas
     }
 
     public async Task<WorkflowResult> InviteAsync(string? email, Guid? departmentId, CancellationToken cancellationToken,
-        bool grantsSystemAdministrator = false, Guid? roleId = null)
+        bool grantsSystemAdministrator = false, Guid? roleId = null, RoleScope? actor = null)
     {
         var normalized = AccountLogin.NormalizeEmail(email);
         if (normalized is null) return Invalid("Enter a valid staff email address.");
@@ -77,6 +79,8 @@ public sealed class StaffInvitationService(IWorkflowStore database, IPasswordHas
             item.RoleId = roleId;
             item.TokenHash = Hash(token);
             item.ExpiresAt = DateTimeOffset.UtcNow.AddHours(24);
+            if (actor is not null)
+                RecordInvitation(actor, item, grantsSystemAdministrator ? "Administrator invitation issued" : "Staff invitation issued");
             await database.SaveChangesAsync(cancellationToken);
             await transaction.CommitAsync(cancellationToken);
         }
@@ -152,6 +156,8 @@ public sealed class StaffInvitationService(IWorkflowStore database, IPasswordHas
                     return Invalid(Unavailable);
                 database.Add(new UserRole { UserId = user.Id, RoleId = role, DepartmentId = item.DepartmentId });
             }
+            RecordInvitation(new RoleScope(user.Id, user.DisplayName, false, []), item,
+                item.GrantsSystemAdministrator ? "Administrator invitation accepted" : "Staff invitation accepted");
             await database.SaveChangesAsync(cancellationToken);
             await transaction.CommitAsync(cancellationToken);
         }
@@ -171,6 +177,10 @@ public sealed class StaffInvitationService(IWorkflowStore database, IPasswordHas
     private Task<bool> IsStaffRoleAsync(Guid roleId, CancellationToken cancellationToken) =>
         database.Query<Role>().AnyAsync(role => role.Id == roleId && role.Name != RoleNames.SuperAdmin &&
             role.Name != RoleNames.SystemAdministrator && role.Name != RoleNames.Auditor, cancellationToken);
+
+    private void RecordInvitation(RoleScope actor, StaffInvitation invitation, string action) =>
+        audit.Record(actor, invitation.GrantsSystemAdministrator ? WorkflowAuditService.PlatformWorkflow : "administration",
+            action, "Invitation", invitation.Id.ToString(), new WorkflowAuditService.Change("Email", invitation.Email));
 
     private static string Hash(string token) => Convert.ToHexString(SHA256.HashData(Encoding.ASCII.GetBytes(token)));
 }

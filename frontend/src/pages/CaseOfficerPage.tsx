@@ -45,7 +45,7 @@ export function CaseOfficerPage({ account, onSignedOut, navigation }: CaseOffice
   const selected = shown.find((item) => item.reference === reference) ?? shown[0]
 
   return (
-    <WorkspaceLayout name={account.displayName} role="Case Officer" onSignedOut={onSignedOut} navigation={<>
+    <WorkspaceLayout auditEndpoint="/api/grievance-cases/audit-log" name={account.displayName} role="Case Officer" onSignedOut={onSignedOut} navigation={<>
       {navigation}
       <WorkspaceNavButton aria-current="page" onClick={() => heading.current?.focus()}>Assigned cases</WorkspaceNavButton>
     </>}>

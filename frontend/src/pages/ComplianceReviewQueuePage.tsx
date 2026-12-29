@@ -63,7 +63,7 @@ export function ComplianceReviewQueuePage({
   const selected = queue?.find((item) => item.taskId === selectedId) ?? queue?.[0]
 
   return (
-    <WorkspaceLayout name={account.displayName} role="Compliance Manager" onSignedOut={onSignedOut}
+    <WorkspaceLayout auditEndpoint="/api/compliance/audit-log" name={account.displayName} role="Compliance Manager" onSignedOut={onSignedOut}
       navigation={
         <ComplianceNavigation current="review" onOpenAdmin={onOpenAdmin} onOpenRegister={onOpenRegister}
           onOpenReviewQueue={() => heading.current?.focus()} onOpenTasks={onOpenTasks} onOpenGrievances={onOpenGrievances}

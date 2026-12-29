@@ -40,7 +40,7 @@ export function GrievanceReviewPage({ account, navigation, onSignedOut }: {
   const selected = queue?.find((item) => item.reference === reference) ?? queue?.[0]
 
   return (
-    <WorkspaceLayout name={account.displayName} role="Grievance Reviewer" onSignedOut={onSignedOut} navigation={navigation}>
+    <WorkspaceLayout auditEndpoint="/api/grievance-reviews/audit-log" name={account.displayName} role="Grievance Reviewer" onSignedOut={onSignedOut} navigation={navigation}>
       <header className="directory-heading">
         <h1 ref={heading} tabIndex={-1}>Grievance review queue</h1>
         <button className="secondary-button" type="button" onClick={() => refresh()} disabled={!queue && !error}>Refresh queue</button>

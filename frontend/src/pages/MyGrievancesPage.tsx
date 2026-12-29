@@ -71,7 +71,7 @@ export function MyGrievancesPage({
   const selected = cases.find((item) => item.reference === selectedReference) ?? cases[0]
 
   return (
-    <WorkspaceLayout name={account.displayName} role="Filer" onSignedOut={onSignedOut}
+    <WorkspaceLayout auditEndpoint="/api/grievances/audit-log" name={account.displayName} role="Filer" onSignedOut={onSignedOut}
       navigation={(
         <>
           {onOpenAdmin && <WorkspaceNavButton onClick={onOpenAdmin}>Administration</WorkspaceNavButton>}

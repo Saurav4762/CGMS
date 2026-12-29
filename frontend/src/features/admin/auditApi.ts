@@ -6,7 +6,7 @@ export type AuditFilter = { workflow: AuditWorkflow | ''; reference: string; sta
 type AuditChange = { field: string; newValue: string | null; previousValue: string | null }
 type AuditEvent = {
   id: number
-  actorId: string
+  actorId: string | null
   actorName: string
   occurredAt: string
   workflow: AuditWorkflow

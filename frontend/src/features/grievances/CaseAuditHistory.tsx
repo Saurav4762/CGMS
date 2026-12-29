@@ -36,7 +36,7 @@ export function CaseAuditHistory({ endpoint, reference }: { endpoint: string; re
 
   return (
     <section className={reference ? 'grievance-detail-section' : 'directory-card grievance-detail-section'}
-      aria-label={reference ? 'Case audit history' : 'Intake audit events'}>
+      aria-label={reference ? 'Case audit history' : 'Audit events'}>
       {reference ? <h3>Audit history</h3> : <button type="button" className="secondary-button" disabled={Boolean(load)}
         onClick={() => request(null)}>Refresh audit log</button>}
       {error && <p className="notice" role="alert">{error}</p>}

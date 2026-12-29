@@ -5,8 +5,10 @@ import { roleLabel } from '../features/admin/api'
 import { AccountPage } from '../pages/AccountPage'
 import { ProfileMenu } from './ProfileMenu'
 import { BrandMark } from './BrandMark'
-import { WorkspaceAccountContext, WorkspaceNavigationContext } from './WorkspaceNavigationContext'
+import { WorkspaceAccountContext, WorkspaceAuditContext, WorkspaceNavigationContext } from './WorkspaceNavigationContext'
 import { readTabSelection, rememberTabSelection } from '../shared/tabNavigation'
+import { CaseAuditHistory } from '../features/grievances/CaseAuditHistory'
+import { WorkspaceNavButton } from './WorkspaceNavButton'
 import './workspace.css'
 
 type WorkspaceLayoutProps = {
@@ -15,6 +17,7 @@ type WorkspaceLayoutProps = {
   role: string
   navigation: ReactNode
   onSignedOut: () => void
+  auditEndpoint?: string
 }
 
 const compactViewport = '(width < 1024px)'
@@ -26,7 +29,7 @@ function subscribeViewport(callback: () => void) {
   return () => query.removeEventListener('change', callback)
 }
 
-export function WorkspaceLayout({ children, name, role, navigation, onSignedOut }: WorkspaceLayoutProps) {
+export function WorkspaceLayout({ children, name, role, navigation, onSignedOut, auditEndpoint }: WorkspaceLayoutProps) {
   const extraNavigation = useContext(WorkspaceNavigationContext)
   const account = useContext(WorkspaceAccountContext)
   const roles = account?.roles.map((grant) => roleLabel(grant.role))
@@ -36,9 +39,11 @@ export function WorkspaceLayout({ children, name, role, navigation, onSignedOut 
   const compact = useSyncExternalStore(subscribeViewport, () => window.matchMedia(compactViewport).matches)
   const [collapsed, setCollapsed] = useState(false)
   const [open, setOpen] = useState(false)
+  const [showAudit, setShowAudit] = useState(false)
   const drawerOpen = compact && open
   const drawerClose = useRef<HTMLButtonElement>(null)
   const menuButton = useRef<HTMLButtonElement>(null)
+  const auditHeading = useRef<HTMLHeadingElement>(null)
 
   useEffect(() => {
     if (drawerOpen) drawerClose.current?.focus()
@@ -71,7 +76,9 @@ export function WorkspaceLayout({ children, name, role, navigation, onSignedOut 
             </button>}
         </div>
         <nav aria-label="Workspace" onClick={(event) => {
-          if (!(event.target instanceof Element && event.target.closest('.admin-nav-link'))) return
+          const button = event.target instanceof Element && event.target.closest('.admin-nav-link')
+          if (!button) return
+          if (!button.hasAttribute('data-workspace-audit')) setShowAudit(false)
           changeProfile(false)
           if (drawerOpen) {
             setOpen(false)
@@ -81,7 +88,13 @@ export function WorkspaceLayout({ children, name, role, navigation, onSignedOut 
               }
             })
           }
-        }}>{navigation}{extraNavigation}</nav>
+        }}><WorkspaceAuditContext.Provider value={showAudit && !showProfile}>
+          {navigation}{extraNavigation}
+          {auditEndpoint && <WorkspaceNavButton auditButton aria-current={showAudit && !showProfile ? 'page' : undefined}
+            onClick={() => { setShowAudit(true); requestAnimationFrame(() => auditHeading.current?.focus()) }}>
+            Audit log
+          </WorkspaceNavButton>}
+        </WorkspaceAuditContext.Provider></nav>
         <ProfileMenu name={account?.displayName ?? name} role={displayRole} onSignedOut={onSignedOut} onOpenProfile={() => {
           setOpen(false)
           changeProfile(true)
@@ -95,7 +108,11 @@ export function WorkspaceLayout({ children, name, role, navigation, onSignedOut 
             aria-expanded={drawerOpen} aria-controls="workspace-sidebar" onClick={() => setOpen(true)}><Menu size={20} aria-hidden="true" /></button>}
         </div>
         <main className="admin-main">
-          <div hidden={showProfile}>{children}</div>
+          <div hidden={showProfile || showAudit}>{children}</div>
+          {showAudit && !showProfile && auditEndpoint && <>
+            <header className="directory-heading"><h1 ref={auditHeading} tabIndex={-1}>Audit log</h1></header>
+            <CaseAuditHistory endpoint={auditEndpoint} />
+          </>}
           {showProfile && account && <section className="directory-card workspace-profile">
             <AccountPage account={account} />
             <button type="button" className="secondary-button" onClick={() => {

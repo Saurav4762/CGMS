@@ -10,7 +10,7 @@ namespace CGMS.Application.Features.Grievances;
 
 public sealed class GrievanceSubmissionService(IWorkflowStore database, WorkflowAuditService audit)
 {
-    private static IQueryable<Grievance> OwnCases(IWorkflowStore database, Guid filerId, bool isRosterStudent) =>
+    internal static IQueryable<Grievance> OwnCases(IWorkflowStore database, Guid filerId, bool isRosterStudent) =>
         database.Query<Grievance>().AsNoTracking().Where(grievance => isRosterStudent
             ? grievance.StudentRosterEntryId == filerId : grievance.FilerId == filerId);
 

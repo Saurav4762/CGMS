@@ -77,7 +77,7 @@ export function SessionRoutes() {
     }
     const isAdmin = account.roles.some((grant) => grant.role === 'SystemAdministrator' && grant.departmentId === null)
     if (account.roles.some((grant) => grant.role === 'SuperAdmin' && grant.departmentId === null)) {
-      return withAccount(<AccessLayout><SuperAdminPage onSignedOut={onSignedOut} /></AccessLayout>)
+      return withAccount(<SuperAdminPage account={account} onSignedOut={onSignedOut} />)
     }
     const managesCompliance = account.roles.some((grant) => grant.role === 'ComplianceManager')
     const ownsTasks = account.roles.some((grant) => grant.role === 'ComplianceOwner')

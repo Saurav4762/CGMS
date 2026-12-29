@@ -76,7 +76,7 @@ export function ComplianceRegisterPage({
   const departments = new Map(register?.departments.map((department) => [department.id, department.name]))
 
   return (
-    <WorkspaceLayout name={account.displayName} role="Compliance Manager" onSignedOut={onSignedOut}
+    <WorkspaceLayout auditEndpoint="/api/compliance/audit-log" name={account.displayName} role="Compliance Manager" onSignedOut={onSignedOut}
       navigation={
         <ComplianceNavigation current="register" onOpenAdmin={onOpenAdmin} onOpenRegister={() => heading.current?.focus()}
           onOpenReviewQueue={onOpenReviewQueue} onOpenTasks={onOpenTasks} onOpenGrievances={onOpenGrievances}

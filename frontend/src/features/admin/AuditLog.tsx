@@ -37,10 +37,10 @@ export function AuditEventEntry({ item, onHistory }: { item: AuditItem; onHistor
           <div>
             <dt>Changed by</dt>
             <dd><strong>{item.actorName}</strong>
-              <details className="audit-actor-id">
+              {item.actorId && <details className="audit-actor-id">
                 <summary>Actor ID</summary>
                 <code>{item.actorId}</code>
-              </details>
+              </details>}
             </dd>
           </div>
           <div>
@@ -58,7 +58,7 @@ export function AuditEventEntry({ item, onHistory }: { item: AuditItem; onHistor
         <button className="secondary-button" type="button" onClick={onHistory}>
           View history<span className="sr-only"> for {item.reference}</span>
         </button>
-      </div> : item.changes.length === 0 ? <p className="audit-changes">No field changes recorded.</p> : (
+      </div> : item.changes.length === 0 ? item.actorId && <p className="audit-changes">No field changes recorded.</p> : (
         <dl className="audit-changes" aria-label="Recorded changes">
           {item.changes.map(({ field, previousValue, newValue }) => (
             <div key={field}>

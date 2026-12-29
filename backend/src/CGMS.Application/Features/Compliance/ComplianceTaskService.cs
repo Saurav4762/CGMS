@@ -10,7 +10,7 @@ namespace CGMS.Application.Features.Compliance;
 
 public sealed class ComplianceTaskService(IWorkflowStore database, WorkflowAuditService audit)
 {
-    private static IQueryable<ComplianceTask> OwnedTasks(IWorkflowStore database, RoleScope scope) =>
+    internal static IQueryable<ComplianceTask> OwnedTasks(IWorkflowStore database, RoleScope scope) =>
         database.Query<ComplianceTask>().Where(task => task.OwnerId == scope.UserId &&
             database.Query<ComplianceObligation>().Any(obligation => obligation.Id == task.ObligationId &&
                 (scope.OrganizationWide || scope.DepartmentIds.Contains(obligation.DepartmentId))));
