@@ -2,6 +2,7 @@ import { WorkspaceNavButton } from '../widgets/WorkspaceNavButton'
 import { useEffect, useRef, useState } from 'react'
 import type { Account } from '../features/auth/api'
 import { IntakeCasePanel } from '../features/grievances/IntakeCasePanel'
+import { CaseAuditHistory } from '../features/grievances/CaseAuditHistory'
 import { getIntakeQueue } from '../features/grievances/intakeApi'
 import type { IntakeQueue, IntakeStatus } from '../features/grievances/intakeApi'
 import { WorkspaceLayout } from '../widgets/WorkspaceLayout'
@@ -24,6 +25,7 @@ export function GrievanceIntakePage({
   account, onSignedOut, onOpenAdmin, onOpenRegister, onOpenTasks, onOpenGrievances,
 }: IntakePageProps) {
   const heading = useRef<HTMLHeadingElement>(null)
+  const [view, setView] = useState<'queue' | 'audit'>('queue')
   const [queue, setQueue] = useState<IntakeQueue | null>(null)
   const [loadError, setLoadError] = useState('')
   const [attempt, setAttempt] = useState(0)
@@ -31,7 +33,7 @@ export function GrievanceIntakePage({
   const [selectedReference, setSelectedReference] = useState('')
   const [status, setStatus] = useState<IntakeStatus | 'active' | ''>('active')
 
-  useEffect(() => { heading.current?.focus() }, [])
+  useEffect(() => { heading.current?.focus() }, [view])
 
   useEffect(() => {
     const controller = new AbortController()
@@ -66,19 +68,23 @@ export function GrievanceIntakePage({
           {onOpenRegister && <WorkspaceNavButton onClick={onOpenRegister}>Obligation register</WorkspaceNavButton>}
           {onOpenTasks && <WorkspaceNavButton onClick={onOpenTasks}>My Tasks</WorkspaceNavButton>}
           {onOpenGrievances && <WorkspaceNavButton onClick={onOpenGrievances}>My grievances</WorkspaceNavButton>}
-          <WorkspaceNavButton aria-current="page" onClick={() => heading.current?.focus()}>
+          <WorkspaceNavButton aria-current={view === 'queue' ? 'page' : undefined} onClick={() => setView('queue')}>
             Intake queue
+          </WorkspaceNavButton>
+          <WorkspaceNavButton aria-current={view === 'audit' ? 'page' : undefined} onClick={() => setView('audit')}>
+            Audit log
           </WorkspaceNavButton>
         </>
       )}>
       <header className="directory-heading">
         <div>
-          <h1 ref={heading} tabIndex={-1}>Grievance intake queue</h1>
+          <h1 ref={heading} tabIndex={-1}>{view === 'audit' ? 'Intake audit log' : 'Grievance intake queue'}</h1>
         </div>
-        <button className="secondary-button" type="button" onClick={() => refresh()} disabled={!queue && !loadError}>
+        {view === 'queue' && <button className="secondary-button" type="button" onClick={() => refresh()} disabled={!queue && !loadError}>
           Refresh queue
-        </button>
+        </button>}
       </header>
+      {view === 'audit' ? <CaseAuditHistory endpoint="/api/grievance-intake/audit-log" /> : <>
       <div role="status">{notice && <p className="directory-success">{notice}</p>}</div>
       {loadError ? <p className="notice" role="alert">{loadError}</p>
         : !queue ? <p className="directory-state" role="status">Loading cases…</p> : (
@@ -141,6 +147,7 @@ export function GrievanceIntakePage({
               }} />}
           </div>
         )}
+      </>}
     </WorkspaceLayout>
   )
 }

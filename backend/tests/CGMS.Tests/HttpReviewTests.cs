@@ -324,6 +324,13 @@ public sealed class HttpReviewTests(PostgresFixture fixture) : IClassFixture<Pos
         var mine = await SeedCase(student);
         var other = await SeedCase(await SeedStudent());
         using var client = Client();
+        await using (var scope = fixture.NewScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<CgmsDbContext>();
+            db.Add(new WorkflowAuditEvent { Workflow = "grievance", TargetType = "Case", Reference = other,
+                Action = "Outside department", ActorName = "Test staff", Changes = "[]" });
+            await db.SaveChangesAsync();
+        }
         var officer = await SeedStaff(RoleNames.GrievanceIntakeOfficer, student.DepartmentId);
         (await Post(client, "/api/auth/sign-in", new { officer.Email, officer.Password })).EnsureSuccessStatusCode();
         var ownCase = "/api/grievance-intake/" + mine;
@@ -340,6 +347,9 @@ public sealed class HttpReviewTests(PostgresFixture fixture) : IClassFixture<Pos
         Assert.False(detail.GetProperty("canCancel").GetBoolean());
         var entries = (await client.GetFromJsonAsync<JsonElement>(ownCase + "/history")).GetProperty("events").EnumerateArray().ToArray();
         Assert.Equal(new[] { "Grievance cancelled", "Grievance acknowledged" }, entries.Select(item => item.GetProperty("action").GetString()));
+        var auditLog = await client.GetFromJsonAsync<JsonElement>("/api/grievance-intake/audit-log");
+        Assert.Equal(new[] { mine, mine },
+            auditLog.GetProperty("events").EnumerateArray().Select(item => item.GetProperty("reference").GetString()));
     }
 
     [Fact]

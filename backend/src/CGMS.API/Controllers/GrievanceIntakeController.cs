@@ -17,6 +17,11 @@ public sealed class GrievanceIntakeController(GrievanceIntakeService service) : 
     public async Task<IActionResult> GetQueueAsync(CancellationToken cancellationToken) =>
         Respond(await service.GetQueueAsync(Scope, cancellationToken));
 
+    [HttpGet("audit-log")]
+    [ResponseCache(NoStore = true)]
+    public async Task<IActionResult> GetAuditLogAsync(long? before, CancellationToken cancellationToken) =>
+        Respond(await service.GetAuditLogAsync(Scope, before, cancellationToken));
+
     [HttpGet("{reference}")]
     public async Task<IActionResult> GetCaseAsync(string reference, CancellationToken cancellationToken) =>
         Respond(await service.GetCaseAsync(Scope, reference, cancellationToken));

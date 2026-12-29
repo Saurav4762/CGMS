@@ -14,6 +14,9 @@ public sealed class GrievanceIntakeService(IGrievanceIntakeRepository intake, IW
     public async Task<WorkflowResult> GetQueueAsync(RoleScope scope, CancellationToken cancellationToken) =>
         Success(await intake.GetQueueAsync(scope, cancellationToken));
 
+    public Task<WorkflowResult> GetAuditLogAsync(RoleScope scope, long? before, CancellationToken cancellationToken) =>
+        audit.ReadAsync("grievance", null, before, cancellationToken, grievanceScope: scope);
+
     public async Task<WorkflowResult> GetCaseAsync(RoleScope scope, string reference,
         CancellationToken cancellationToken)
     {
