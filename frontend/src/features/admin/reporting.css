@@ -72,6 +72,14 @@
 .report-breakdown summary { cursor: pointer; }
 .report-breakdown[open] summary { margin-bottom: 10px; }
 
+.report-deadline-link {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+  text-decoration: underline;
+}
+
 .report-status-list {
   display: grid;
   gap: 8px;
@@ -94,7 +102,13 @@
 .report-bar { height: 6px; border-radius: var(--radius-md); background: var(--color-table-header); }
 .report-bar span { display: block; height: 100%; border-radius: inherit; background: var(--color-primary); }
 
-#report-deadlines-heading { scroll-margin-top: 16px; }
+.user-dialog.report-deadlines {
+  width: min(800px, calc(100% - 28px));
+  padding: 0;
+}
+
+.report-deadlines .report-deadline-controls { padding-top: 0; }
+.report-deadlines > .notice { margin: 0 24px 24px; }
 
 .report-deadline-list { margin: 0; padding: 0; list-style: none; }
 
