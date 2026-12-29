@@ -1,6 +1,7 @@
 using System.Text.Json;
 using CGMS.Application.Common.Models;
 using CGMS.Application.Features.Administration;
+using CGMS.Application.Features.Audit;
 using CGMS.Application.Features.Authentication;
 using CGMS.Application.Features.Compliance;
 using CGMS.Application.Features.Grievances;
@@ -73,6 +74,64 @@ public sealed class AccessRulesTests(PostgresFixture fixture) : IClassFixture<Po
         Assert.Equal(WorkflowOutcome.Succeeded, (await closure.ShareAsync(independent, reference, new(saved.Id, proposal.Text), default)).Outcome);
         Assert.Equal(WorkflowOutcome.Missing, (await closure.CloseAsync(authorScope, reference, new(saved.Id), default)).Outcome);
         Assert.Equal(WorkflowOutcome.Succeeded, (await closure.CloseAsync(independent, reference, new(saved.Id), default)).Outcome);
+    }
+
+    [Fact]
+    public async Task RoleAuditLogsLimitRecordsAndHideInternalFilerDetails()
+    {
+        await using var scope = fixture.NewScope();
+        var db = scope.ServiceProvider.GetRequiredService<CgmsDbContext>();
+        var unit = NewDepartment(db);
+        var otherUnit = NewDepartment(db);
+        var person = NewUser(db, unit.Id);
+        var other = NewUser(db, unit.Id);
+        var actor = ForDepartment(person, unit);
+        var ownCase = new Grievance { FilerId = person.Id, DepartmentId = unit.Id,
+            Reference = Guid.NewGuid().ToString("N"), Subject = "Own case", Description = "Test case" };
+        var otherCase = new Grievance { FilerId = other.Id, DepartmentId = unit.Id,
+            Reference = Guid.NewGuid().ToString("N"), Subject = "Other case", Description = "Test case" };
+        var obligation = new ComplianceObligation { Id = Guid.NewGuid(), DepartmentId = unit.Id, Title = "Internal obligation", Description = "Test" };
+        var external = new ComplianceObligation { Id = Guid.NewGuid(), DepartmentId = otherUnit.Id, Title = "External obligation", Description = "Test" };
+        ComplianceTask TaskFor(User owner, ComplianceObligation item) =>
+            new() { Id = Guid.NewGuid(), OwnerId = owner.Id, ObligationId = item.Id, DueDate = DateOnly.FromDateTime(DateTime.UtcNow) };
+        var assigned = TaskFor(person, obligation);
+        var colleague = TaskFor(other, obligation);
+        var outside = TaskFor(person, external);
+        db.AddRange(ownCase, otherCase, obligation, external, assigned, colleague, outside);
+        db.Add(new GrievanceAssignment { GrievanceId = ownCase.Id, AssigneeId = person.Id, AssignedById = other.Id, Kind = GrievanceAssignmentKind.CaseOfficer });
+        db.Add(new GrievanceOutcomeProposal { GrievanceId = ownCase.Id, ProposedById = person.Id, Text = "Private proposal" });
+        db.Add(new GrievanceOutcomeProposal { GrievanceId = otherCase.Id, ProposedById = other.Id, Text = "Another proposal" });
+
+        void Log(string workflow, string type, string reference, string action) =>
+            db.Add(new WorkflowAuditEvent { ActorId = other.Id, ActorName = "Private staff name", Workflow = workflow,
+                TargetType = type, Reference = reference, Action = action, Changes = """[{"field":"Staff","newValue":"Private value"}]""" });
+        Log("grievance", "Case", ownCase.Reference, "Grievance submitted");
+        Log("grievance", "Case", ownCase.Reference, "Investigation note added");
+        Log("grievance", "Case", otherCase.Reference, "Grievance submitted");
+        Log("compliance", "Task", assigned.Id.ToString(), "Task assigned");
+        Log("compliance", "Task", colleague.Id.ToString(), "Task assigned");
+        Log("compliance", "Task", outside.Id.ToString(), "Task assigned");
+        Log("compliance", "Obligation", obligation.Id.ToString(), "Obligation created");
+        Log("platform", "Invitation", Guid.NewGuid().ToString(), "Administrator invitation issued");
+        await db.SaveChangesAsync();
+
+        var audit = scope.ServiceProvider.GetRequiredService<WorkflowAuditService>();
+        async Task<JsonElement[]> Events(string role) =>
+            Json(await audit.ReadForRoleAsync(role, actor, null, default)).GetProperty("events").EnumerateArray().ToArray();
+        string? Reference(JsonElement entry) => entry.GetProperty("reference").GetString();
+        var filer = Assert.Single(await Events(RoleNames.Filer));
+        Assert.Equal(ownCase.Reference, Reference(filer));
+        Assert.Equal("Grievance submitted", filer.GetProperty("action").GetString());
+        Assert.Equal(JsonValueKind.Null, filer.GetProperty("actorId").ValueKind);
+        Assert.Equal("CGMS", filer.GetProperty("actorName").GetString());
+        Assert.Empty(filer.GetProperty("changes").EnumerateArray());
+        Assert.Equal(new[] { ownCase.Reference, ownCase.Reference }, (await Events(RoleNames.CaseOfficer)).Select(Reference));
+        Assert.Equal(otherCase.Reference, Reference(Assert.Single(await Events(RoleNames.GrievanceReviewer))));
+        Assert.Equal(assigned.Id.ToString(), Reference(Assert.Single(await Events(RoleNames.ComplianceOwner))));
+        Assert.Equal(new[] { assigned.Id, colleague.Id, obligation.Id }.Select(id => id.ToString()).Order(),
+            (await Events(RoleNames.ComplianceManager)).Select(Reference).Order());
+        Assert.Equal("platform", Assert.Single(await Events(RoleNames.SuperAdmin)).GetProperty("workflow").GetString());
+        Assert.DoesNotContain("Administrator invitation issued", Json(await audit.ReadAsync(null, null, null, default)).GetRawText());
     }
 
     [Fact]

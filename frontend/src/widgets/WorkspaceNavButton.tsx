@@ -1,5 +1,7 @@
 import type { ButtonHTMLAttributes } from 'react'
+import { useContext } from 'react'
 import { BarChart3, Building2, ClipboardCheck, ClipboardList, Clock, FileCheck, Inbox, ListChecks, MessageSquareWarning, ScrollText, Send, Settings, Tags, Users } from 'lucide-react'
+import { WorkspaceAuditContext } from './WorkspaceNavigationContext'
 
 const icons = {
   'User management': Users,
@@ -20,11 +22,14 @@ const icons = {
   'Grievance closure': FileCheck,
 }
 
-export function WorkspaceNavButton({ children, ...props }: Omit<ButtonHTMLAttributes<HTMLButtonElement>, 'children'> & { children: string }) {
+export function WorkspaceNavButton({ children, auditButton, ...props }: Omit<ButtonHTMLAttributes<HTMLButtonElement>, 'children'> &
+  { children: string; auditButton?: boolean }) {
   const label = children.trim()
   const Icon = icons[label as keyof typeof icons] ?? ClipboardList
+  const auditActive = useContext(WorkspaceAuditContext)
   return (
-    <button className="admin-nav-link" type="button" title={label} aria-label={label} {...props}>
+    <button className="admin-nav-link" type="button" title={label} aria-label={label} {...props}
+      data-workspace-audit={auditButton ? '' : undefined} aria-current={auditActive && !auditButton ? undefined : props['aria-current']}>
       <Icon size={20} aria-hidden="true" /><span>{label}</span>
     </button>
   )

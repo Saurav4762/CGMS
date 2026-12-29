@@ -1,4 +1,5 @@
 using CGMS.API.Security;
+using CGMS.Application.Features.Audit;
 using CGMS.Application.Features.Compliance;
 using CGMS.Domain.Entities;
 using Microsoft.AspNetCore.Authorization;
@@ -11,8 +12,12 @@ namespace CGMS.API.Controllers;
 [Route("api/compliance/my-tasks")]
 [Authorize]
 [RequireRoleScope(RoleNames.ComplianceOwner)]
-public sealed class ComplianceTasksController(ComplianceTaskService service) : WorkflowController
+public sealed class ComplianceTasksController(ComplianceTaskService service, WorkflowAuditService audit) : WorkflowController
 {
+
+    [HttpGet("audit-log")]
+    public async Task<IActionResult> GetAuditLogAsync(long? before, CancellationToken cancellationToken) =>
+        Respond(await audit.ReadForRoleAsync(RoleNames.ComplianceOwner, Scope, before, cancellationToken));
     [HttpGet]
     public async Task<IActionResult> GetTasksAsync(CancellationToken cancellationToken) =>
         Respond(await service.GetTasksAsync(Scope, cancellationToken));

@@ -67,7 +67,7 @@ export function MyTasksPage({
   const shown = tasks?.filter((task) => !filter || task.status === filter) ?? []
   const selected = shown.find((task) => task.id === selectedId) ?? shown[0]
   return (
-    <WorkspaceLayout name={account.displayName} role="Compliance Owner" onSignedOut={onSignedOut}
+    <WorkspaceLayout auditEndpoint="/api/compliance/my-tasks/audit-log" name={account.displayName} role="Compliance Owner" onSignedOut={onSignedOut}
       navigation={(
         <>
           {onOpenAdmin && <WorkspaceNavButton onClick={onOpenAdmin}>Administration</WorkspaceNavButton>}

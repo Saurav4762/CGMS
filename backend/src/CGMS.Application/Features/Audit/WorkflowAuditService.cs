@@ -2,6 +2,8 @@ using System.Text.Json;
 using CGMS.Application.Common.Models;
 using CGMS.Domain.Entities;
 using CGMS.Application.Common.Interfaces;
+using CGMS.Application.Features.Compliance;
+using CGMS.Application.Features.Grievances;
 using Microsoft.EntityFrameworkCore;
 using static CGMS.Application.Common.Models.WorkflowResult;
 
@@ -10,6 +12,7 @@ namespace CGMS.Application.Features.Audit;
 public sealed class WorkflowAuditService(IWorkflowStore database)
 {
     private const int PageSize = 25;
+    internal const string PlatformWorkflow = "platform";
     private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
 
     internal WorkflowAuditEvent Record(RoleScope scope, string workflow,
@@ -37,13 +40,49 @@ public sealed class WorkflowAuditService(IWorkflowStore database)
     internal void ComplianceTask(RoleScope scope, string action, Guid taskId,
         params Change[] changes) => Record(scope, "compliance", action, "Task", taskId.ToString(), changes);
 
+    public Task<WorkflowResult> ReadForRoleAsync(string role, RoleScope scope, long? before, CancellationToken cancellationToken)
+    {
+        var events = database.Query<WorkflowAuditEvent>().AsNoTracking();
+        var cases = database.Query<Grievance>();
+        var obligations = database.Query<ComplianceObligation>().InScope(scope);
+        var query = role switch
+        {
+            RoleNames.SuperAdmin => events.Where(item => item.Workflow == PlatformWorkflow),
+            RoleNames.CaseOfficer => GrievanceEvents(events, GrievanceCaseService.AssignedCases(database, scope)),
+            RoleNames.GrievanceReviewer => GrievanceEvents(events, cases.Where(item =>
+                (scope.OrganizationWide || (item.DepartmentId.HasValue && scope.DepartmentIds.Contains(item.DepartmentId.Value))) &&
+                database.Query<GrievanceOutcomeProposal>().Where(proposal => proposal.GrievanceId == item.Id)
+                    .OrderByDescending(proposal => proposal.SubmittedAt).ThenByDescending(proposal => proposal.Id)
+                    .Take(1).Any(proposal => proposal.ProposedById != scope.UserId))),
+            RoleNames.Filer => GrievanceEvents(events, GrievanceSubmissionService.OwnCases(database, scope.UserId, false))
+                .Where(item => item.Action == "Grievance submitted" || item.Action == "Grievance acknowledged" ||
+                    item.Action == "Outcome shared" || item.Action == "Grievance closed" || item.Action == "Grievance cancelled"),
+            RoleNames.ComplianceOwner => TaskEvents(events, ComplianceTaskService.OwnedTasks(database, scope)),
+            RoleNames.ComplianceManager => TaskEvents(events, database.Query<ComplianceTask>()
+                .Where(task => obligations.Any(obligation => obligation.Id == task.ObligationId)))
+                .Concat(events.Where(item => item.Workflow == "compliance" && item.TargetType == "Obligation" &&
+                    obligations.Select(obligation => obligation.Id.ToString()).Contains(item.Reference))),
+            _ => null
+        };
+        return query is null ? Task.FromResult(Denied()) :
+            ReadPageAsync(query, before, cancellationToken, publicHistory: role == RoleNames.Filer);
+    }
+
+    private static IQueryable<WorkflowAuditEvent> GrievanceEvents(IQueryable<WorkflowAuditEvent> events, IQueryable<Grievance> cases) =>
+        events.Where(item => item.Workflow == "grievance" && item.TargetType == "Case" &&
+            cases.Select(grievance => grievance.Reference).Contains(item.Reference));
+
+    private static IQueryable<WorkflowAuditEvent> TaskEvents(IQueryable<WorkflowAuditEvent> events, IQueryable<ComplianceTask> tasks) =>
+        events.Where(item => item.Workflow == "compliance" && item.TargetType == "Task" &&
+            tasks.Select(task => task.Id.ToString()).Contains(item.Reference));
+
     public async Task<WorkflowResult> ReadAsync(string? workflow, string? reference, long? before,
         CancellationToken cancellationToken, bool latest = false, string? status = null, RoleScope? grievanceScope = null)
     {
         if (workflow is not (null or "" or "compliance" or "grievance" or "administration") || before is <= 0 || reference?.Length > 50)
             return Invalid("Choose a valid workflow, reference, and page.");
 
-        var query = database.Query<WorkflowAuditEvent>().AsNoTracking();
+        var query = database.Query<WorkflowAuditEvent>().AsNoTracking().Where(item => item.Workflow != PlatformWorkflow);
         if (grievanceScope is { OrganizationWide: false } scope)
         {
             var visibleCases = database.Query<Grievance>().Where(item => item.DepartmentId.HasValue &&
@@ -85,6 +124,13 @@ public sealed class WorkflowAuditService(IWorkflowStore database)
                 .Select(group => group.Max(item => item.Id));
             query = query.Where(item => newest.Contains(item.Id));
         }
+        return await ReadPageAsync(query, before, cancellationToken, latest);
+    }
+
+    private async Task<WorkflowResult> ReadPageAsync(IQueryable<WorkflowAuditEvent> query, long? before,
+        CancellationToken cancellationToken, bool latest = false, bool publicHistory = false)
+    {
+        if (before is <= 0) return Invalid("Choose a valid page.");
         if (before.HasValue) query = query.Where(item => item.Id < before.Value);
 
         var items = await query.OrderByDescending(item => item.Id).Take(PageSize + 1).ToArrayAsync(cancellationToken);
@@ -109,9 +155,10 @@ public sealed class WorkflowAuditService(IWorkflowStore database)
         {
             Events = items.Take(PageSize).Select(item => new
             {
-                item.Id, item.ActorId, item.ActorName, item.OccurredAt, item.Workflow, item.Action, item.TargetType,
+                item.Id, ActorId = publicHistory ? (Guid?)null : item.ActorId,
+                ActorName = publicHistory ? "CGMS" : item.ActorName, item.OccurredAt, item.Workflow, item.Action, item.TargetType,
                 item.Reference, Stage = stages.GetValueOrDefault(item.Reference),
-                Changes = JsonSerializer.Deserialize<Change[]>(item.Changes, JsonOptions)
+                Changes = publicHistory ? [] : JsonSerializer.Deserialize<Change[]>(item.Changes, JsonOptions) ?? []
             }),
             NextBefore = items.Length > PageSize ? items[PageSize - 1].Id : (long?)null
         });
