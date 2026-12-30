@@ -40,6 +40,14 @@ public sealed class PostgresFixture : IAsyncLifetime
         try
         {
             await using var scope = NewScope();
+            foreach (var organization in await scope.ServiceProvider.GetRequiredService<OrganizationRegistry>()
+                .ListAsync(CancellationToken.None))
+            {
+                var tenant = new NpgsqlConnectionStringBuilder(ConnectionString) { Database = organization.DatabaseName };
+                var options = new DbContextOptionsBuilder<CgmsDbContext>().UseNpgsql(tenant.ConnectionString).Options;
+                await using var database = new CgmsDbContext(options);
+                await database.Database.EnsureDeletedAsync();
+            }
             await scope.ServiceProvider.GetRequiredService<CgmsDbContext>().Database.EnsureDeletedAsync();
         }
         finally

@@ -102,12 +102,73 @@ public sealed class HttpReviewTests(PostgresFixture fixture) : IClassFixture<Pos
         return (email, password, roleId);
     }
 
-    private static async Task<HttpResponseMessage> Post(HttpClient client, string url, object data)
+    private static async Task<HttpResponseMessage> Post(HttpClient client, string url, object data, string api = "/api")
     {
-        var csrf = await client.GetFromJsonAsync<JsonElement>("/api/auth/csrf");
+        var csrf = await client.GetFromJsonAsync<JsonElement>(api + "/auth/csrf");
         using var request = new HttpRequestMessage(HttpMethod.Post, url) { Content = JsonContent.Create(data) };
         request.Headers.Add("X-CSRF-TOKEN", csrf.GetProperty("token").GetString());
         return await client.SendAsync(request);
+    }
+
+    [Fact]
+    public async Task OrganizationAdministratorsAndTheirRecordsStayInTheirOwnDatabases()
+    {
+        using var client = Client();
+        using var admin = Client();
+        await using var scope = fixture.NewScope();
+        var database = scope.ServiceProvider.GetRequiredService<CgmsDbContext>();
+        var platformEmail = "platform-" + Guid.NewGuid().ToString("N") + "@example.test";
+        const string platformPassword = "Platform-password-for-test";
+        database.SuperAdminAccounts.Add(new SuperAdminAccount
+        {
+            Id = Guid.NewGuid(), DisplayName = "Platform test administrator", Email = platformEmail,
+            NormalizedEmail = platformEmail.ToUpperInvariant(),
+            PasswordHash = scope.ServiceProvider.GetRequiredService<IPasswordHashService>().Hash(platformPassword)
+        });
+        await database.SaveChangesAsync();
+
+        Assert.Equal(HttpStatusCode.NoContent, (await Post(client, "/api/auth/sign-in", new
+            { email = platformEmail, password = platformPassword })).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await client.GetAsync("/api/org")).StatusCode);
+        const string adminEmail = "shared-address@example.test";
+        const string firstPassword = "First-organization-password";
+        const string secondPassword = "Second-organization-password";
+        foreach (var (slug, password) in new[] { ("test-first", firstPassword), ("test-second", secondPassword) })
+        {
+            var api = "/api/org/" + slug;
+            Assert.Equal(HttpStatusCode.OK, (await Post(client, "/api/super-admin/organizations", new { name = slug, slug })).StatusCode);
+            Assert.Equal(HttpStatusCode.Unauthorized, (await client.GetAsync(api + "/auth/me")).StatusCode);
+            Assert.Equal(HttpStatusCode.OK, (await Post(client, $"/api/super-admin/organizations/{slug}/administrator-invitation",
+                new { email = adminEmail })).StatusCode);
+            var token = invitations.Tokens.Last();
+            var other = slug == "test-first" ? "/api/org/test-second" : "/api/org/test-first";
+            Assert.Equal(slug == "test-first" ? HttpStatusCode.NotFound : HttpStatusCode.BadRequest,
+                (await Post(admin, other + "/auth/staff-invitations/accept",
+                    new { token, password, displayName = slug }, slug == "test-first" ? "/api" : other)).StatusCode);
+            Assert.Equal(HttpStatusCode.OK, (await Post(admin, api + "/auth/staff-invitations/accept",
+                new { token, password, displayName = slug }, api)).StatusCode);
+            Assert.Equal(HttpStatusCode.NoContent, (await Post(admin, api + "/auth/sign-in",
+                new { email = adminEmail, password }, api)).StatusCode);
+            Assert.Equal(HttpStatusCode.Unauthorized, (await admin.GetAsync("/api/admin/departments")).StatusCode);
+            Assert.Equal(HttpStatusCode.NotFound, (await admin.GetAsync(api + "/super-admin/organizations")).StatusCode);
+        }
+
+        const string first = "/api/org/test-first";
+        const string second = "/api/org/test-second";
+        Assert.Equal(HttpStatusCode.Created, (await Post(admin, first + "/admin/departments",
+            new { name = "First org department" }, first)).StatusCode);
+        Assert.Equal(HttpStatusCode.Created, (await Post(admin, second + "/admin/departments",
+            new { name = "Second org department" }, second)).StatusCode);
+        var firstDepartments = await admin.GetFromJsonAsync<JsonElement>(first + "/admin/departments");
+        var secondDepartments = await admin.GetFromJsonAsync<JsonElement>(second + "/admin/departments");
+        Assert.Equal("First org department", Assert.Single(firstDepartments.EnumerateArray()).GetProperty("name").GetString());
+        Assert.Equal("Second org department", Assert.Single(secondDepartments.EnumerateArray()).GetProperty("name").GetString());
+        Assert.False(await database.Users.AnyAsync(item => item.Email == adminEmail));
+        var organizations = await database.Organizations.AsNoTracking().ToArrayAsync();
+        Assert.Equal(2, organizations.Select(item => item.DatabaseName).Distinct().Count());
+        using var foreign = Client();
+        Assert.Equal(HttpStatusCode.Unauthorized, (await Post(foreign, second + "/auth/sign-in",
+            new { email = adminEmail, password = firstPassword }, second)).StatusCode);
     }
 
     private async Task<StudentRosterEntry> SeedStudent()

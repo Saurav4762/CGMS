@@ -1,11 +1,12 @@
 using System.Net.Mail;
 using CGMS.Application.Common.Interfaces;
+using CGMS.Infrastructure.Persistence;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 
 namespace CGMS.Infrastructure.Notifications;
 
-internal sealed class SmtpStaffInvitationMailer(IOptions<StaffInvitationEmailOptions> options,
+internal sealed class SmtpStaffInvitationMailer(IOptions<StaffInvitationEmailOptions> options, OrganizationScope organization,
     ILogger<SmtpStaffInvitationMailer> logger) : IStaffInvitationMailer
 {
     public bool IsEnabled => options.Value.Enabled;
@@ -14,6 +15,8 @@ internal sealed class SmtpStaffInvitationMailer(IOptions<StaffInvitationEmailOpt
     {
         var config = options.Value;
         var link = new UriBuilder(config.PublicOrigin) { Fragment = "staff-invite=" + token }.Uri;
+        if (organization.Slug is { } slug)
+            link = new UriBuilder(link) { Path = $"/org/{slug}/" }.Uri;
         using var message = new MailMessage(config.Sender, email, "Your CGMS staff invitation",
             $"Open this link to set your name and password:\n\n{link}\n\nThis link expires after 24 hours and can be used once.");
 

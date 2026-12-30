@@ -5,6 +5,7 @@ namespace CGMS.Infrastructure.Persistence;
 
 public class CgmsDbContext(DbContextOptions<CgmsDbContext> options) : DbContext(options)
 {
+    public DbSet<Organization> Organizations => Set<Organization>();
     public DbSet<Department> Departments => Set<Department>();
     public DbSet<User> Users => Set<User>();
     public DbSet<SuperAdminAccount> SuperAdminAccounts => Set<SuperAdminAccount>();

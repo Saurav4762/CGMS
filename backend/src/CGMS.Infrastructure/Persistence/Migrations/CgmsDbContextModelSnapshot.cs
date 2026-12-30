@@ -492,6 +492,33 @@ namespace CGMS.Infrastructure.Persistence.Migrations
                     b.ToTable("GrievanceOutcomeReviews");
                 });
 
+            modelBuilder.Entity("CGMS.Domain.Entities.Organization", b =>
+                {
+                    b.Property<string>("Slug")
+                        .HasMaxLength(48)
+                        .HasColumnType("character varying(48)");
+
+                    b.Property<string>("DatabaseName")
+                        .IsRequired()
+                        .HasMaxLength(63)
+                        .HasColumnType("character varying(63)");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<bool>("Ready")
+                        .HasColumnType("boolean");
+
+                    b.HasKey("Slug");
+
+                    b.HasIndex("DatabaseName")
+                        .IsUnique();
+
+                    b.ToTable("Organizations");
+                });
+
             modelBuilder.Entity("CGMS.Domain.Entities.Role", b =>
                 {
                     b.Property<Guid>("Id")
