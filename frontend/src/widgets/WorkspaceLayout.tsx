@@ -7,6 +7,8 @@ import { ProfileMenu } from './ProfileMenu'
 import { BrandMark } from './BrandMark'
 import { WorkspaceAccountContext, WorkspaceAuditContext, WorkspaceNavigationContext } from './WorkspaceNavigationContext'
 import { readTabSelection, rememberTabSelection } from '../shared/tabNavigation'
+import { OrganizationContext } from '../shared/organizationContext'
+import { organizationSlug } from '../shared/tabSession'
 import { CaseAuditHistory } from '../features/grievances/CaseAuditHistory'
 import { WorkspaceNavButton } from './WorkspaceNavButton'
 import './workspace.css'
@@ -32,6 +34,7 @@ function subscribeViewport(callback: () => void) {
 export function WorkspaceLayout({ children, name, role, navigation, onSignedOut, auditEndpoint }: WorkspaceLayoutProps) {
   const extraNavigation = useContext(WorkspaceNavigationContext)
   const account = useContext(WorkspaceAccountContext)
+  const organization = useContext(OrganizationContext)
   const roles = account?.roles.map((grant) => roleLabel(grant.role))
   const displayRole = roles?.find((label) => label === role) ?? roles?.[0] ?? role
   const [showProfile, setShowProfile] = useState(() => account != null &&
@@ -67,7 +70,9 @@ export function WorkspaceLayout({ children, name, role, navigation, onSignedOut,
             !(event.target instanceof Element && event.target.closest('dialog'))) closeDrawer()
         }}>
         <div className="admin-sidebar-header">
-          <a className="admin-brand" href="/" aria-label="CGMS home"><BrandMark /><span>CGMS</span></a>
+          <a className="admin-brand" href={organizationSlug ? '/org/' + organizationSlug + '/' : '/'}
+            aria-label={organization ? organization + ' home' : 'CGMS home'} title={organization ?? 'CGMS'}>
+            <BrandMark /><span>CGMS</span></a>
           {compact ? <button ref={drawerClose} type="button" className="sidebar-toggle" aria-label="Close navigation"
             onClick={closeDrawer}><X size={20} aria-hidden="true" /></button>
             : <button type="button" className="sidebar-toggle" aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
@@ -106,6 +111,7 @@ export function WorkspaceLayout({ children, name, role, navigation, onSignedOut,
         <div className="admin-topbar">
           {compact && <button ref={menuButton} className="workspace-menu-button" type="button" aria-label="Open navigation"
             aria-expanded={drawerOpen} aria-controls="workspace-sidebar" onClick={() => setOpen(true)}><Menu size={20} aria-hidden="true" /></button>}
+          {organization && <strong>{organization}</strong>}
         </div>
         <main className="admin-main">
           <div hidden={showProfile || showAudit}>{children}</div>

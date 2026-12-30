@@ -2,6 +2,7 @@ using System.Security.Claims;
 using CGMS.API.Security;
 using CGMS.Application.Features.Authentication;
 using CGMS.Domain.Entities;
+using CGMS.Infrastructure.Persistence;
 using Microsoft.AspNetCore.Antiforgery;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authorization;
@@ -13,7 +14,8 @@ namespace CGMS.API.Controllers;
 [ApiController]
 [Route("api/auth")]
 [Authorize]
-public sealed class AuthController(IAntiforgery antiforgery, AccountAuthenticationService authentication) : ControllerBase
+public sealed class AuthController(IAntiforgery antiforgery, AccountAuthenticationService authentication,
+    OrganizationScope organization) : ControllerBase
 {
     internal const string SignInRateLimit = "SignIn";
 
@@ -26,7 +28,7 @@ public sealed class AuthController(IAntiforgery antiforgery, AccountAuthenticati
     [AllowAnonymous]
     [ResponseCache(NoStore = true)]
     public async Task<IActionResult> UniversityStatus([FromServices] IAuthenticationSchemeProvider schemes) =>
-        Ok(new { Enabled = await schemes.GetSchemeAsync(UniversitySignIn.Scheme) is not null });
+        Ok(new { Enabled = organization.Slug is null && await schemes.GetSchemeAsync(UniversitySignIn.Scheme) is not null });
 
     [HttpGet("university/sign-in")]
     [AllowAnonymous]

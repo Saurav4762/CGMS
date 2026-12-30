@@ -5,6 +5,7 @@ using CGMS.Application.Common.Models;
 using CGMS.Application.Features.Authentication;
 using CGMS.Application.Features.Grievances;
 using CGMS.Domain.Entities;
+using CGMS.Infrastructure.Persistence;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.Mvc;
@@ -17,7 +18,8 @@ namespace CGMS.API.Controllers;
 [Route("api/student-grievances")]
 [ResponseCache(NoStore = true)]
 public sealed class StudentGrievancesController(StudentVerificationService verification, GrievanceSubmissionService submissions,
-    IDataProtectionProvider protection, IHostEnvironment environment, IConfiguration config, IMemoryCache cache, TimeProvider clock) : WorkflowController
+    IDataProtectionProvider protection, IHostEnvironment environment, IConfiguration config, IMemoryCache cache, TimeProvider clock,
+    OrganizationScope organization) : WorkflowController
 {
     private string Address => HttpContext.Connection.RemoteIpAddress?.ToString() ?? "unknown";
 
@@ -41,9 +43,16 @@ public sealed class StudentGrievancesController(StudentVerificationService verif
     internal const string CodeRequestLimit = "StudentCodeRequest";
     internal const string CodeAttemptLimit = "StudentCodeAttempt";
     private const string CookieName = "CGMS.StudentVerification";
-    private readonly ITimeLimitedDataProtector _sessionProtector =
-        protection.CreateProtector("CGMS.StudentGrievances.Session.v4",
-            environment.IsDevelopment() ? AccountSession.DevelopmentRunId : "shared").ToTimeLimitedDataProtector();
+    private readonly ITimeLimitedDataProtector _sessionProtector = StudentProtector(protection, environment, organization);
+
+    private static ITimeLimitedDataProtector StudentProtector(IDataProtectionProvider protection,
+        IHostEnvironment environment, OrganizationScope organization)
+    {
+        var protector = protection.CreateProtector("CGMS.StudentGrievances.Session.v4",
+            environment.IsDevelopment() ? AccountSession.DevelopmentRunId : "shared");
+        if (organization.Slug is { } slug) protector = protector.CreateProtector(slug);
+        return protector.ToTimeLimitedDataProtector();
+    }
 
     private bool Enabled => config.GetValue("StudentGrievances:Enabled", environment.IsDevelopment());
 
@@ -60,13 +69,13 @@ public sealed class StudentGrievancesController(StudentVerificationService verif
 
         await RevokeAsync();
         // Identical cooldown responses for known and unknown IDs. Repeats do not spend quota.
-        var key = (CodeRequestLimit, studentNumber);
+        var key = (CodeRequestLimit, organization.Slug, studentNumber);
         lock (QuotaLock)
         {
             var now = clock.GetUtcNow();
             if (cache.TryGetValue<DateTimeOffset>(key, out var until) && until > now)
                 return Accepted(new { Message = "A code was requested recently. Check your email for the previous code or wait one minute before resending." });
-            if (!Take((CodeRequestLimit, studentNumber, Address), 8, TimeSpan.FromMinutes(10)))
+            if (!Take((CodeRequestLimit, organization.Slug, studentNumber, Address), 8, TimeSpan.FromMinutes(10)))
                 return StatusCode(429, new { Error = "Too many requests. Try again in ten minutes." });
             cache.Set(key, now.AddMinutes(1), TimeSpan.FromMinutes(1));
         }
@@ -87,7 +96,7 @@ public sealed class StudentGrievancesController(StudentVerificationService verif
             return BadRequest(new { Error = "Enter your college-issued student ID and six-digit code." });
 
         var studentId = await verification.VerifyAsync(studentNumber, code,
-            issued => Take((CodeAttemptLimit, studentNumber, Address, issued), 5, TimeSpan.FromMinutes(10)), cancellationToken);
+            issued => Take((CodeAttemptLimit, organization.Slug, studentNumber, Address, issued), 5, TimeSpan.FromMinutes(10)), cancellationToken);
         if (studentId is null) return BadRequest(new { Error = "The verification code is invalid or expired. Request a new one if needed." });
 
         WriteSession(new Ticket(studentId.Value.StudentId, studentId.Value.SessionId, clock.GetUtcNow().AddHours(1)));
@@ -200,7 +209,7 @@ public sealed class StudentGrievancesController(StudentVerificationService verif
 
     private CookieOptions SessionCookie() => new()
     {
-        Path = "/api/student-grievances",
+        Path = organization.Slug is { } slug ? $"/api/org/{slug}/student-grievances" : "/api/student-grievances",
         HttpOnly = true,
         SameSite = SameSiteMode.Strict,
         Secure = !environment.IsDevelopment() || Request.IsHttps,

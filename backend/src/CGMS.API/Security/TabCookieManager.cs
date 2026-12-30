@@ -1,4 +1,5 @@
 using Microsoft.AspNetCore.Authentication.Cookies;
+using CGMS.Infrastructure.Persistence;
 
 namespace CGMS.API.Security;
 
@@ -15,7 +16,12 @@ internal sealed class TabCookieManager : ICookieManager
         context.Request.Headers.TryGetValue("X-CGMS-Tab", out var header) ? Normalize(header.ToString()) :
         Normalize(context.Request.Query[TabKey].ToString());
 
-    private static string Name(HttpContext context, string name) => Tab(context) is { } tab ? $"{name}.{tab}" : name;
+    private static string Name(HttpContext context, string name)
+    {
+        if (context.RequestServices.GetRequiredService<OrganizationScope>().Slug is { } slug)
+            name = $"{name}.org-{slug}";
+        return Tab(context) is { } tab ? $"{name}.{tab}" : name;
+    }
 
     public string? GetRequestCookie(HttpContext context, string key) => cookies.GetRequestCookie(context, Name(context, key));
 

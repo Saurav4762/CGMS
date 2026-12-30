@@ -1,6 +1,12 @@
 const storageKey = 'cgms:staff-tab'
 let tabId = newTabId()
 
+export const organizationSlug = /^\/org\/([a-z0-9-]{2,48})(?:\/|$)/.exec(window.location.pathname)?.[1]
+
+function organizationApiPath(path: string) {
+  return organizationSlug && path.startsWith('/api/') ? '/api/org/' + organizationSlug + path.slice(4) : path
+}
+
 function newTabId() {
   return Array.from(crypto.getRandomValues(new Uint8Array(16)), (byte) => byte.toString(16).padStart(2, '0')).join('')
 }
@@ -33,9 +39,9 @@ export async function initializeTabSession() {
 export function tabFetch(path: string, init?: RequestInit) {
   const headers = new Headers(init?.headers)
   headers.set('X-CGMS-Tab', tabId)
-  return fetch(path, { ...init, headers })
+  return fetch(organizationApiPath(path), { ...init, headers })
 }
 
 export function tabSessionUrl(path: string) {
-  return path + (path.includes('?') ? '&' : '?') + 'cgmsTab=' + tabId
+  return organizationApiPath(path) + (path.includes('?') ? '&' : '?') + 'cgmsTab=' + tabId
 }

@@ -120,7 +120,7 @@ builder.Services.AddScoped<AccountSession>();
 var app = builder.Build();
 
 // Configure the HTTP request pipeline.
-if (app.Environment.IsDevelopment())
+if (app.Environment.IsDevelopment() || args.FirstOrDefault() == "migrate-organizations")
 {
     await using var scope = app.Services.CreateAsyncScope();
     var database = scope.ServiceProvider.GetRequiredService<CgmsDbContext>();
@@ -128,7 +128,15 @@ if (app.Environment.IsDevelopment())
     if (demo.Enabled)
         await demo.SeedAsync(database, scope.ServiceProvider.GetRequiredService<IPasswordHashService>(), CancellationToken.None);
 
-    app.MapOpenApi().AllowAnonymous();
+    if (app.Environment.IsDevelopment()) app.MapOpenApi().AllowAnonymous();
+}
+
+if (args.FirstOrDefault() == "migrate-organizations")
+{
+    var registry = app.Services.GetRequiredService<OrganizationRegistry>();
+    foreach (var organization in await registry.ListAsync(CancellationToken.None))
+        await registry.MigrateAsync(organization, CancellationToken.None);
+    return;
 }
 
 if (args.FirstOrDefault() is "create-super-admin" or "create-admin")
@@ -141,6 +149,8 @@ if (knownProxies.Length > 0)
     app.UseForwardedHeaders();
 app.UseHttpsRedirection();
 
+app.Use(OrganizationRouting.RouteAsync);
+app.UseRouting();
 app.UseRateLimiter();
 app.UseAuthentication();
 app.UseAuthorization();

@@ -18,7 +18,10 @@ public static class DependencyInjection
 {
     public static IServiceCollection AddInfrastructure(this IServiceCollection services, string connectionString)
     {
-        services.AddDbContext<CgmsDbContext>(options => options.UseNpgsql(connectionString));
+        services.AddScoped<OrganizationScope>();
+        services.AddSingleton(new OrganizationRegistry(connectionString));
+        services.AddDbContext<CgmsDbContext>((provider, options) => options.UseNpgsql(OrganizationRegistry
+            .ConnectionFor(connectionString, provider.GetRequiredService<OrganizationScope>().DatabaseName)));
         services.AddScoped<IWorkflowStore, EfWorkflowStore>();
         services.AddScoped<IComplianceReviewRepository, ComplianceReviewRepository>();
         services.AddScoped<IGrievanceIntakeRepository, GrievanceIntakeRepository>();
@@ -45,7 +48,7 @@ public static class DependencyInjection
         services.AddOptions<StaffInvitationEmailOptions>().Bind(section)
             .Validate(options => options.IsValid(), "Configure a valid staff invitation relay, sender, and public origin.")
             .ValidateOnStart();
-        services.AddSingleton<IStaffInvitationMailer, SmtpStaffInvitationMailer>();
+        services.AddScoped<IStaffInvitationMailer, SmtpStaffInvitationMailer>();
         services.AddSingleton<IStudentVerificationMailer, SmtpStudentVerificationMailer>();
         return services;
     }

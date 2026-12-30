@@ -1,4 +1,4 @@
-import { tabFetch } from '../shared/tabSession'
+import { organizationSlug, tabFetch } from '../shared/tabSession'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import { getFilerWorkspace, studentGrievancesPath } from '../features/grievances/api'
@@ -11,7 +11,7 @@ import { AccessLayout } from '../widgets/AccessLayout'
 import { GrievanceSubmissionPage } from './GrievanceSubmissionPage'
 import './grievances.css'
 
-const studentSessionChannel = 'cgms-student-session'
+const studentSessionChannel = 'cgms-student-session:' + (organizationSlug ?? 'default')
 
 export function StudentGrievancesPage({ onExit }: { onExit: () => void }) {
   const [workspace, setWorkspace] = useState<FilerWorkspace | null>(null)
