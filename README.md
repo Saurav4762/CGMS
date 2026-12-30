@@ -16,6 +16,8 @@ CGMS helps college staff track compliance obligations and resolve student grieva
 
 ## Local development on Windows
 
+For mobile, see the [CGMS Android setup and test guide](mobile/README.md).
+
 Install the .NET 10 SDK, Node.js 24 with npm, PostgreSQL and Mailpit. Start PostgreSQL. For one-click startup, put `mailpit.exe` in `%LOCALAPPDATA%\CGMS\Mailpit` or make it available on `PATH`. Rider is optional.
 
 ### 1. Prepare the project

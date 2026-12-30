@@ -14,7 +14,8 @@ internal sealed class LocalDevelopmentServices(IHostEnvironment environment, Dem
         var frontend = Path.GetFullPath(Path.Combine(environment.ContentRootPath, "..", "..", "..", "frontend"));
         var vite = Path.Combine(frontend, "node_modules", "vite", "bin", "vite.js");
         var frontendPort = demo.Enabled ? DemoWorkspace.FrontendPort : 5174;
-        var frontendUrl = $"http://localhost:{frontendPort}/";
+        var frontendHost = demo.Enabled ? "127.0.0.1" : "localhost";
+        var frontendUrl = $"http://{frontendHost}:{frontendPort}/";
         var mailDirectory = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "CGMS", "Mailpit");
         var mailpit = Path.Combine(mailDirectory, "mailpit.exe");
         using var client = new HttpClient { Timeout = TimeSpan.FromSeconds(1) };
@@ -33,7 +34,7 @@ internal sealed class LocalDevelopmentServices(IHostEnvironment environment, Dem
             if (!Listening(frontendPort))
             {
                 if (!File.Exists(vite)) throw new InvalidOperationException($"Run npm install in {frontend} first.");
-                StartFrontend(frontend, vite, frontendPort);
+                StartFrontend(frontend, vite, frontendHost, frontendPort);
             }
             await WaitForService(client, frontendUrl, "/@vite/client", cancellationToken);
             logger.LogInformation("CGMS {FrontendUrl}   Mailpit http://127.0.0.1:8025/", frontendUrl);
@@ -55,10 +56,10 @@ internal sealed class LocalDevelopmentServices(IHostEnvironment environment, Dem
         started.Add(Process.Start(settings) ?? throw new InvalidOperationException($"Could not start {executable}."));
     }
 
-    private void StartFrontend(string frontend, string vite, int frontendPort)
+    private void StartFrontend(string frontend, string vite, string frontendHost, int frontendPort)
     {
         var settings = new ProcessStartInfo("node") { WorkingDirectory = frontend, CreateNoWindow = true };
-        foreach (var argument in new[] { vite, "--host", "localhost", "--port", frontendPort.ToString(), "--strictPort" })
+        foreach (var argument in new[] { vite, "--host", frontendHost, "--port", frontendPort.ToString(), "--strictPort" })
             settings.ArgumentList.Add(argument);
         if (demo.Enabled)
         {
