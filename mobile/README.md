@@ -7,6 +7,11 @@ workspace opens when you leave the slug blank.
 
 ## Build and install the demo APK
 
+The APK supports Android 9 (API 28) and newer, including the BlueStacks
+Pie 64-bit instance. Use version 0.1.1 or later on Android 9 and keep
+Android System WebView up to date. On Android 9, evidence downloads use
+the app's own storage and can be opened from the download notification.
+
 Open `mobile/` in Android Studio. Use the Android 17 SDK platform and Android
 SDK Build Tools 36.0.0. Use the bundled JDK for Gradle. Start **CGMS Viva Demo**
 as described in the [root guide](../README.md). The React server runs on port
@@ -27,6 +32,17 @@ device is connected, add `-s <serial>` after `adb`. The reverse connection
 allows the app to reach the computer’s loopback-only development server. Keep
 the demo running while testing. Retrieve one-time codes from Mailpit on the
 computer. Sign in with a demo staff role or use the student portal.
+
+In BlueStacks, you can install the APK using **Install APK** on the side
+toolbar. For the local demo connection, enable **Android Debug Bridge**
+under **Settings > Advanced**, connect the instance using its displayed
+localhost ADB port, and set up the same reverse connection. For example,
+if BlueStacks displays port 5555:
+
+```powershell
+adb connect 127.0.0.1:5555
+adb -s 127.0.0.1:5555 reverse tcp:5176 tcp:5176
+```
 
 Run the Android smoke test with the demo and reverse connection active:
 

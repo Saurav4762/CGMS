@@ -178,8 +178,12 @@ public final class MainActivity extends Activity {
         String filename = URLUtil.guessFileName(url, disposition, mime);
         DownloadManager.Request request = new DownloadManager.Request(Uri.parse(url))
             .setTitle(filename)
-            .setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
-            .setDestinationInExternalPublicDir(Environment.DIRECTORY_DOWNLOADS, filename);
+            .setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED);
+        if (Build.VERSION.SDK_INT >= 29) {
+            request.setDestinationInExternalPublicDir(Environment.DIRECTORY_DOWNLOADS, filename);
+        } else {
+            request.setDestinationInExternalFilesDir(this, Environment.DIRECTORY_DOWNLOADS, filename);
+        }
         if (mime != null) request.setMimeType(mime);
         if (agent != null) request.addRequestHeader("User-Agent", agent);
         String cookies = CookieManager.getInstance().getCookie(url);
